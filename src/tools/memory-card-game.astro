@@ -1,0 +1,44 @@
+---
+---
+
+<div class="controls">
+  <label class="muted" for="size">Board</label>
+  <select id="size" class="select"><option value="12">Easy (12 cards)</option><option value="16" selected>Medium (16 cards)</option><option value="24">Hard (24 cards)</option></select>
+  <button type="button" class="btn" id="new">New game</button>
+  <span class="muted" id="moves" role="status" aria-live="polite">Moves: 0</span>
+</div>
+<div class="game-board" id="board" style="grid-template-columns:repeat(4,1fr);max-width:520px"></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { shuffle } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const faces = ['🍎', '🚀', '🐱', '🌵', '⚽', '🎧', '🍕', '🌈', '🐙', '🎲', '🔔', '🍩'];
+  let open: HTMLButtonElement[] = [], moves = 0, found = 0, lock = false, pairs = 8;
+  function start() {
+    const n = Number($<HTMLSelectElement>('size').value); pairs = n / 2; moves = 0; found = 0; lock = false; open = [];
+    $('moves').textContent = 'Moves: 0'; clearStatus($('status'));
+    const board = $('board'); board.style.gridTemplateColumns = `repeat(${n === 24 ? 6 : 4},1fr)`;
+    board.replaceChildren(...shuffle([...faces.slice(0, pairs), ...faces.slice(0, pairs)]).map((f) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'game-cell'; b.textContent = '?'; b.dataset.face = f; b.setAttribute('aria-label', 'Hidden card');
+      b.addEventListener('click', () => flip(b)); return b;
+    }));
+  }
+  function flip(b: HTMLButtonElement) {
+    if (lock || b.disabled || open.includes(b)) return;
+    b.textContent = b.dataset.face!; b.dataset.on = '1'; b.setAttribute('aria-label', 'Card ' + b.dataset.face); open.push(b);
+    if (open.length < 2) return;
+    moves++; $('moves').textContent = 'Moves: ' + moves;
+    const [x, y] = open; open = [];
+    if (x.dataset.face === y.dataset.face) {
+      x.disabled = y.disabled = true; found++;
+      if (found === pairs) setStatus($('status'), 'success', `You matched every pair in ${moves} moves.`);
+    } else {
+      lock = true;
+      setTimeout(() => { [x, y].forEach((c) => { c.textContent = '?'; delete c.dataset.on; c.setAttribute('aria-label', 'Hidden card'); }); lock = false; }, 800);
+    }
+  }
+  $('new').addEventListener('click', start); $('size').addEventListener('change', start);
+  start();
+</script>

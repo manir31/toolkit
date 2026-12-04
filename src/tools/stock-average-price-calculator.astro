@@ -1,0 +1,67 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Buys (shares price)<textarea id="b" class="textarea" rows="5" spellcheck="false">10 50
+5 42
+8 47</textarea></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const ids = ["b"] as string[];
+  const read = () => Object.fromEntries(ids.map((id) => {
+    const el = $<HTMLInputElement | HTMLSelectElement>(id);
+    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
+  })) as Record<string, any>;
+  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
+  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+  type Row = [string, string, boolean?];
+
+  function compute(v: Record<string, any>): Row[] {
+    const rows = String(v.b).split(/\r?\n/).map((l) => l.trim().split(/[\s,@x]+/).map(Number)).filter((r) => r.length >= 2 && r.every((n) => !isNaN(n)));
+    if (!rows.length) throw new Error('Type each buy like: 10 50 (10 shares at 50).');
+    const sh = rows.reduce((s, r) => s + r[0], 0), cost = rows.reduce((s, r) => s + r[0] * r[1], 0);
+    return [['Average price', fmt(cost / sh, 4), true], ['Total shares', fmt(sh, 4)], ['Total cost', fmt(cost, 2)]];
+  }
+
+  function render() {
+    const box = $('results');
+    try {
+      const rows = compute(read());
+      box.replaceChildren(...rows.map(([label, value, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }));
+      clearStatus(status);
+    } catch (e) {
+      box.replaceChildren();
+      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+    }
+  }
+  ids.forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      render();
+    });
+    el.addEventListener('change', render);
+  });
+  render();
+</script>

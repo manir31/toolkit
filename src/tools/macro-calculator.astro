@@ -1,0 +1,69 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Sex<select id="s" class="select" style="width: 100%"><option value="m">Male</option><option value="f">Female</option></select></label>
+    <label class="field">Age<input id="age" class="input" type="number" min="1" max="120" step="any" inputmode="decimal" value="30" /></label>
+    <label class="field">Height (cm)<input id="h" class="input" type="number" min="50" max="260" step="any" inputmode="decimal" value="170" /></label>
+    <label class="field">Weight (kg)<input id="w" class="input" type="number" min="10" max="400" step="any" inputmode="decimal" value="70" /></label>
+    <label class="field">Activity<select id="a" class="select" style="width: 100%"><option value="1.2">Little or no exercise</option><option value="1.375">Light exercise 1 to 3 days</option><option value="1.55">Moderate exercise 3 to 5 days</option><option value="1.725">Hard exercise 6 to 7 days</option><option value="1.9">Very hard exercise or physical job</option></select></label>
+    <label class="field">Goal<select id="g" class="select" style="width: 100%"><option value="0">Keep weight</option><option value="-500">Lose weight</option><option value="300">Gain muscle</option></select></label>
+    <label class="field">Split<select id="m" class="select" style="width: 100%"><option value="30,40,30">Balanced 30 / 40 / 30</option><option value="40,30,30">High protein 40 / 30 / 30</option><option value="20,50,30">Higher carb 20 / 50 / 30</option><option value="30,20,50">Low carb 30 / 20 / 50</option></select></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const ids = ["s", "age", "h", "w", "a", "g", "m"] as string[];
+  const read = () => Object.fromEntries(ids.map((id) => {
+    const el = $<HTMLInputElement | HTMLSelectElement>(id);
+    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
+  })) as Record<string, any>;
+  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
+  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+  type Row = [string, string, boolean?];
+  const bmr = (v: Record<string, any>) => 10 * v.w + 6.25 * v.h - 5 * v.age + (v.s === 'm' ? 5 : -161);
+  function compute(v: Record<string, any>): Row[] {
+    const cal = bmr(v) * Number(v.a) + Number(v.g), [p, c, f] = String(v.m).split(',').map(Number);
+    return [['Daily calories', fmt(cal, 0) + ' kcal', true], ['Protein', fmt(cal * p / 100 / 4, 0) + ' g'], ['Carbs', fmt(cal * c / 100 / 4, 0) + ' g'], ['Fat', fmt(cal * f / 100 / 9, 0) + ' g']];
+  }
+
+  function render() {
+    const box = $('results');
+    try {
+      const rows = compute(read());
+      box.replaceChildren(...rows.map(([label, value, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }));
+      clearStatus(status);
+    } catch (e) {
+      box.replaceChildren();
+      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+    }
+  }
+  ids.forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      render();
+    });
+    el.addEventListener('change', render);
+  });
+  render();
+</script>

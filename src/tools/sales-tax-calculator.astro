@@ -1,0 +1,67 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Price<input id="p" class="input" type="number" min="0" step="any" inputmode="decimal" value="100" /></label>
+    <label class="field">Tax rate (%)<input id="r" class="input" type="number" min="0" max="100" step="any" inputmode="decimal" value="8.25" /></label>
+    <label class="field">Price<select id="m" class="select" style="width: 100%"><option value="ex">does not include tax</option><option value="in">already includes tax</option></select></label>
+    <label class="field">Currency<select id="cur" class="select" style="width: 100%"><option value="USD">US dollar</option><option value="EUR">Euro</option><option value="GBP">British pound</option><option value="INR">Indian rupee</option><option value="CAD">Canadian dollar</option><option value="AUD">Australian dollar</option><option value="JPY">Japanese yen</option></select></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const ids = ["p", "r", "m", "cur"] as string[];
+  const read = () => Object.fromEntries(ids.map((id) => {
+    const el = $<HTMLInputElement | HTMLSelectElement>(id);
+    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
+  })) as Record<string, any>;
+  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
+  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+  type Row = [string, string, boolean?];
+
+  function compute(v: Record<string, any>): Row[] {
+    const net = v.m === 'ex' ? v.p : v.p / (1 + v.r / 100);
+    const tax = net * (v.r / 100);
+    return [['Total with tax', money(net + tax, v.cur), true], ['Price before tax', money(net, v.cur)], ['Tax', money(tax, v.cur)]];
+  }
+
+  function render() {
+    const box = $('results');
+    try {
+      const rows = compute(read());
+      box.replaceChildren(...rows.map(([label, value, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }));
+      clearStatus(status);
+    } catch (e) {
+      box.replaceChildren();
+      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+    }
+  }
+  ids.forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      render();
+    });
+    el.addEventListener('change', render);
+  });
+  render();
+</script>

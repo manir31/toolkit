@@ -1,0 +1,107 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Indent
+    <select id="ind" class="select"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="t">Tab</option></select>
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">JavaScript</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Formatted JavaScript</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const unit = val('ind') === 't' ? '\t' : ' '.repeat(Number(val('ind')));
+    let out = '', depth = 0, i = 0, line = '';
+    const push = () => { const t = line.trim(); if (t) out += unit.repeat(Math.max(0, depth)) + t + '\n'; line = ''; };
+    let paren = 0;
+    while (i < text.length) {
+      const c = text[i], n = text[i + 1];
+      if (c === '"' || c === "'" || c === '`') { let j = i + 1; while (j < text.length && text[j] !== c) { if (text[j] === '\\') j++; j++; } line += text.slice(i, j + 1); i = j + 1; continue; }
+      if (c === '/' && n === '/') { let j = text.indexOf('\n', i); if (j < 0) j = text.length; line += text.slice(i, j); push(); i = j + 1; continue; }
+      if (c === '/' && n === '*') { let j = text.indexOf('*/', i + 2); j = j < 0 ? text.length : j + 2; line += text.slice(i, j); i = j; continue; }
+      if (c === '(') paren++; if (c === ')') paren--;
+      if (c === '{') { line = line.trimEnd() + ' {'; push(); depth++; }
+      else if (c === '}') { push(); depth--; line = '}'; if (/^\s*(else|catch|finally)\b/.test(text.slice(i + 1, i + 12))) { line = '} '; i++; continue; } push(); }
+      else if (c === ';' && paren <= 0) { line += ';'; push(); }
+      else if (c === '\n' || c === '\r') { if (!line.trim()) { /* skip blank */ } else line += ' '; }
+      else line += c;
+      i++;
+    }
+    push();
+    return out.replace(/\}\s*\n(\s*)(else|catch|finally)/g, '} $2').trim();
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['ind'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = "function a(x){if(x>1){return x*2}else{return 0}}const b=[1,2,3].map(n=>n+1);";
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('formatted.js', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

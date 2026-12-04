@@ -1,0 +1,32 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">First name<input id="a" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Second name<input id="b" class="input" type="text" autocomplete="off" /></label>
+</div>
+<div class="controls"><button type="button" class="btn" id="go"><Icon name="dices" size={16} />Calculate</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="result-box" id="out" hidden><b id="score"></b></div>
+<p class="muted">This is just for fun. The same two names always give the same score, in any order.</p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const clean = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  function score(a: string, b: string) {
+    const [x, y] = [clean(a), clean(b)].sort();
+    let h = 2166136261;
+    for (const ch of x + '&' + y) { h ^= ch.codePointAt(0)!; h = Math.imul(h, 16777619) >>> 0; }
+    return 40 + (h % 61); // 40 to 100
+  }
+  $('go').addEventListener('click', () => {
+    const a = $<HTMLInputElement>('a').value, b = $<HTMLInputElement>('b').value;
+    if (!clean(a) || !clean(b)) return setStatus($('status'), 'error', 'Type both names.');
+    clearStatus($('status'));
+    const s = score(a, b);
+    const note = s >= 90 ? 'A perfect match!' : s >= 75 ? 'Great chemistry.' : s >= 60 ? 'Good potential.' : 'Opposites can attract.';
+    $('score').textContent = `${a.trim()} and ${b.trim()}: ${s}%. ${note}`; $('out').hidden = false;
+  });
+</script>

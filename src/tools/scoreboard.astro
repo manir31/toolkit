@@ -1,0 +1,45 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls">
+  <input id="name" class="input" type="text" placeholder="Add a player or team" style="max-width:260px" autocomplete="off" aria-label="Player name" />
+  <button type="button" class="btn" id="add">Add</button>
+  <label class="muted" for="step">Points per tap</label>
+  <input id="step" class="input" type="number" value="1" min="1" style="width:80px" />
+  <button type="button" class="btn btn-ghost" id="zero">Reset scores</button>
+  <button type="button" class="btn btn-ghost" id="clear">Clear all</button>
+</div>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Player</th><th>Score</th><th>Change</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted" id="empty">No players yet.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  type P = { n: string; s: number };
+  const KEY = 'toolkit:scoreboard';
+  let players: P[] = [];
+  try { players = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { players = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(players)); } catch { /* storage blocked */ } };
+  const step = () => Math.max(1, Math.floor(Number($<HTMLInputElement>('step').value) || 1));
+  function render() {
+    const top = Math.max(...players.map((p) => p.s));
+    $('rows').replaceChildren(...players.map((p, i) => {
+      const tr = document.createElement('tr');
+      const n = document.createElement('td'); n.textContent = p.n + (players.length > 1 && p.s === top && top > 0 ? ' (leading)' : '');
+      const s = document.createElement('td'); s.textContent = String(p.s); s.style.fontWeight = '800';
+      const c = document.createElement('td');
+      const mk = (label: string, aria: string, d: number) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.textContent = label; b.setAttribute('aria-label', `${aria} ${p.n}`); b.addEventListener('click', () => { p.s += d * step(); save(); render(); }); return b; };
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn btn-ghost'; rm.textContent = 'Remove'; rm.setAttribute('aria-label', `Remove ${p.n}`);
+      rm.addEventListener('click', () => { players.splice(i, 1); save(); render(); });
+      c.append(mk('+', 'Add points to', 1), ' ', mk('-', 'Take points from', -1), ' ', rm);
+      tr.append(n, s, c); return tr;
+    }));
+    $('empty').hidden = players.length > 0;
+  }
+  function add() { const v = $<HTMLInputElement>('name').value.trim(); if (!v) return; players.push({ n: v, s: 0 }); $<HTMLInputElement>('name').value = ''; save(); render(); }
+  $('add').addEventListener('click', add);
+  $('name').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') add(); });
+  $('zero').addEventListener('click', () => { players.forEach((p) => (p.s = 0)); save(); render(); });
+  $('clear').addEventListener('click', () => { players = []; save(); render(); });
+  render();
+</script>

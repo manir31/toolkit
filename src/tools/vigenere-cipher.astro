@@ -1,0 +1,95 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Keyword
+    <input id="key" class="input" type="text" value="LEMON" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Action
+    <select id="mode" class="select"><option value="enc">Encode</option><option value="dec">Decode</option></select>
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Text</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Result</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const key = val('key').toLowerCase().replace(/[^a-z]/g, '');
+    if (!key) throw new Error('Type a keyword using letters.');
+    let i = 0;
+    return text.replace(/[a-z]/gi, (c) => { const b = c <= 'Z' ? 65 : 97, s = key.charCodeAt(i++ % key.length) - 97; return String.fromCharCode((((c.charCodeAt(0) - b + (val('mode') === 'dec' ? -s : s)) % 26) + 26) % 26 + b); });
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['key', 'mode'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = "Attack at dawn";
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('vigenere.txt', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

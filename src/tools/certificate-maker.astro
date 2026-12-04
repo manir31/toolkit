@@ -1,0 +1,61 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Certificate title<input id="title" class="input" type="text" value="Certificate of Achievement" autocomplete="off" /></label>
+  <label class="field">Name of the person<input id="who" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Line under the name<input id="line" class="input" type="text" value="for outstanding effort and dedication" autocomplete="off" /></label>
+  <label class="field">Date<input id="date" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Signed by<input id="signer" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Signer role<input id="srole" class="input" type="text" placeholder="Director" autocomplete="off" /></label>
+  <label class="field">Colour<select id="color" class="select"><option value="1d4ed8">Blue</option><option value="a16207">Gold</option><option value="15803d">Green</option><option value="7c3aed">Purple</option><option value="b91c1c">Red</option></select></label>
+  <label class="field">Paper<select id="paper" class="select"><option value="a4">A4 landscape</option><option value="letter">US Letter landscape</option></select></label>
+</div>
+<div class="controls"><button type="button" class="btn" id="go"><Icon name="file-text" size={16} />Make certificate PDF</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import { firstBadChar } from '../scripts/pdf-utils';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement>(id).value.trim();
+  $<HTMLInputElement>('date').value = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('go').addEventListener('click', async () => {
+    const status = $('status');
+    try {
+      if (!val('who')) throw new Error('Type the name of the person.');
+      const bad = firstBadChar(['title', 'who', 'line', 'date', 'signer', 'srole'].map(val).join(' '));
+      if (bad) throw new Error(`The letter "${bad}" cannot be drawn by the built in PDF fonts. Please use Latin letters.`);
+      const doc = await PDFDocument.create();
+      const serif = await doc.embedFont(StandardFonts.TimesRoman), bold = await doc.embedFont(StandardFonts.TimesRomanBold), ital = await doc.embedFont(StandardFonts.TimesRomanItalic);
+      const [W, H] = val('paper') === 'letter' ? [792, 612] : [842, 595];
+      const hex = val('color'), c = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4), 16) / 255);
+      const page = doc.addPage([W, H]);
+      page.drawRectangle({ x: 24, y: 24, width: W - 48, height: H - 48, borderColor: c, borderWidth: 6 });
+      page.drawRectangle({ x: 38, y: 38, width: W - 76, height: H - 76, borderColor: c, borderWidth: 1.5 });
+      const centre = (t: string, y: number, size: number, f = serif, color = rgb(0.1, 0.1, 0.1)) => {
+        let s = size; while (f.widthOfTextAtSize(t, s) > W - 140 && s > 10) s -= 1;
+        page.drawText(t, { x: (W - f.widthOfTextAtSize(t, s)) / 2, y, size: s, font: f, color });
+      };
+      centre(val('title').toUpperCase(), H - 140, 34, bold, c);
+      centre('This certificate is proudly presented to', H - 195, 16, ital);
+      centre(val('who'), H - 262, 48, bold);
+      page.drawLine({ start: { x: W / 2 - 200, y: H - 276 }, end: { x: W / 2 + 200, y: H - 276 }, thickness: 1.2, color: c });
+      if (val('line')) centre(val('line'), H - 318, 18, ital);
+      const baseY = 100;
+      page.drawLine({ start: { x: 100, y: baseY + 18 }, end: { x: 290, y: baseY + 18 }, thickness: 1, color: rgb(0.2, 0.2, 0.2) });
+      page.drawText(val('date'), { x: 100, y: baseY + 24, size: 14, font: serif });
+      page.drawText('Date', { x: 100, y: baseY, size: 11, font: ital });
+      page.drawLine({ start: { x: W - 290, y: baseY + 18 }, end: { x: W - 100, y: baseY + 18 }, thickness: 1, color: rgb(0.2, 0.2, 0.2) });
+      if (val('signer')) page.drawText(val('signer'), { x: W - 290, y: baseY + 24, size: 14, font: serif });
+      page.drawText(val('srole') || 'Signature', { x: W - 290, y: baseY, size: 11, font: ital });
+      doc.setTitle(val('title'));
+      const bytes = await doc.save();
+      downloadBlob('certificate.pdf', new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', 'Your certificate is ready.');
+    } catch (err) { setStatus(status, 'error', (err as Error).message); }
+  });
+</script>

@@ -1,0 +1,90 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Brand name
+    <input id="n" class="input" type="text" value="Pebblebox" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Shape
+    <select id="s" class="select"><option value="circle">Circle</option><option value="square">Rounded square</option><option value="none">No shape</option></select>
+  </label>
+  <label class="field">Shape colour
+    <input id="a" class="input" type="color" value="#7c3aed" />
+  </label>
+  <label class="field">Text colour
+    <input id="t" class="input" type="color" value="#0a0a0a" />
+  </label>
+  <label class="field">Font style
+    <select id="f" class="select"><option value="system-ui, sans-serif">Clean</option><option value="Georgia, serif">Classic</option><option value="ui-monospace, Menlo, monospace">Code</option></select>
+  </label>
+</div>
+<div id="pv" style="max-width:420px;margin-bottom:12px;border:2px solid #0a0a0a;border-radius:12px;overflow:hidden;background:#fff" aria-hidden="true"></div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">SVG</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const name = (val('n') || 'Brand').trim(), e = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const letter = e([...name][0].toUpperCase()), w = 80 + name.length * 22;
+    const shape = val('s') === 'circle' ? `<circle cx="40" cy="40" r="36" fill="${val('a')}"/>` : val('s') === 'square' ? `<rect x="4" y="4" width="72" height="72" rx="18" fill="${val('a')}"/>` : '';
+    const mark = val('s') === 'none' ? '' : `${shape}<text x="40" y="53" text-anchor="middle" font-size="38" font-weight="800" font-family="${e(val('f'))}" fill="#ffffff">${letter}</text>`;
+    const x = val('s') === 'none' ? 8 : 92;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w + x} 80" style="width:100%;height:auto">${mark}<text x="${x}" y="54" font-size="36" font-weight="800" font-family="${e(val('f'))}" fill="${val('t')}">${e(name)}</text></svg>`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      { const p = document.getElementById('pv'); if (p) p.innerHTML = out; }
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['n', 's', 'a', 't', 'f'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('logo.svg', output.value);
+  });
+  update();
+</script>

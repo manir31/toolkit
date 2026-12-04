@@ -1,0 +1,88 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Flip a picture into a mirror image. Nothing is uploaded.</span>
+</div>
+
+<div class="field-grid">
+  <label class="field">Mirror
+    <select id="mode" class="select"><option value="h">Left to right (flip)</option><option value="l">Copy left half to right</option><option value="r">Copy right half to left</option><option value="t">Copy top half to bottom</option><option value="b">Copy bottom half to top</option></select>
+  </label>
+  <label class="field">Save as
+    <select id="fmt" class="select"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select>
+  </label>
+</div>
+<div class="controls">
+  <div class="grow panel-actions">
+    <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<ul class="file-list" id="list"></ul>
+
+<script>
+  import { setupBatch } from '../scripts/batch';
+  import { loadImage, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const watch = ['mode', 'fmt'].map((id) => $(id));
+  watch.forEach((el) => {
+    const out = document.getElementById(el.id + '-label');
+    if (out) el.addEventListener('input', () => (out.textContent = (el as HTMLInputElement).value));
+  });
+  /** A blank canvas; white behind the picture when saving as JPG, which has no see through areas. */
+  function blank(w: number, h: number, fill?: string) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    const bg = fill ?? (val('fmt') === 'image/jpeg' ? '#ffffff' : '');
+    if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); }
+    return { c, x };
+  }
+  async function save(c: HTMLCanvasElement, file: File, suffix: string, type = val('fmt')) {
+    const blob = await canvasToBlob(c, type, 0.92);
+    if (!blob) throw new Error('This browser could not save that picture.');
+    return { name: `${baseName(file.name)}-${suffix}.${extFor(blob.type)}`, blob };
+  }
+
+  setupBatch({
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch,
+    zipName: 'mirrored.zip',
+    accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+    async process(file) {
+      const img = await loadImage(file);
+      try {
+        const { c, x } = blank(img.width, img.height);
+        const W = c.width, H = c.height, m = val('mode');
+        x.drawImage(img.source, 0, 0);
+        const half = (sx: number, sy: number, sw: number, sh: number, flipX: boolean, dx: number, dy: number) => {
+          x.save(); x.translate(flipX ? dx + sw : dx, flipX ? dy : dy + sh); x.scale(flipX ? -1 : 1, flipX ? 1 : -1);
+          x.drawImage(img.source, sx, sy, sw, sh, 0, 0, sw, sh); x.restore();
+        };
+        if (m === 'h') { x.clearRect(0, 0, W, H); const b = blank(W, H); b.x.translate(W, 0); b.x.scale(-1, 1); b.x.drawImage(img.source, 0, 0); x.drawImage(b.c, 0, 0); }
+        else if (m === 'l') half(0, 0, Math.floor(W / 2), H, true, W - Math.floor(W / 2), 0);
+        else if (m === 'r') half(W - Math.floor(W / 2), 0, Math.floor(W / 2), H, true, 0, 0);
+        else if (m === 't') half(0, 0, W, Math.floor(H / 2), false, 0, H - Math.floor(H / 2));
+        else half(0, H - Math.floor(H / 2), W, Math.floor(H / 2), false, 0, 0);
+        return save(c, file, 'mirror');
+      } finally {
+        img.close();
+      }
+    },
+  });
+</script>

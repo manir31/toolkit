@@ -1,0 +1,79 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Shape
+    <select id="t" class="select"><option value="curve">Curve</option><option value="tilt">Tilt</option><option value="triangle">Triangle</option><option value="zigzag">Zigzag</option><option value="steps">Steps</option></select>
+  </label>
+  <label class="field">Colour
+    <input id="c" class="input" type="color" value="#7c3aed" />
+  </label>
+  <label class="field check"><input id="f" type="checkbox" /> Flip upside down</label>
+</div>
+<div id="pv" style="max-width:420px;margin-bottom:12px;border:2px solid #0a0a0a;border-radius:12px;overflow:hidden;background:#fff" aria-hidden="true"></div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">SVG</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const W = 1200, H = 120, t = val('t');
+    const d: Record<string, string> = { curve: `M0 0 Q${W / 2} ${H * 2} ${W} 0 V${H} H0 Z`, tilt: `M0 ${H} L${W} 0 V${H} Z`, triangle: `M0 ${H} H${W} V${H} L${W / 2} 0 L0 ${H} Z`, zigzag: `M0 ${H} ${Array.from({ length: 20 }, (_, i) => `L${i * 60 + 30} ${i % 2 ? H : 20} L${i * 60 + 60} ${H}`).join(' ')} V${H} Z`, steps: `M0 ${H} V80 H300 V50 H600 V30 H900 V10 H${W} V${H} Z` };
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:auto;display:block${chk('f') ? ';transform:scaleY(-1)' : ''}"><path d="${d[t]}" fill="${val('c')}"/></svg>`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      { const p = document.getElementById('pv'); if (p) p.innerHTML = out; }
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['t', 'c', 'f'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('divider.svg', output.value);
+  });
+  update();
+</script>

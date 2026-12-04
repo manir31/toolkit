@@ -1,0 +1,28 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">Names, one per line<textarea id="list" class="textarea" rows="8" placeholder="Anna&#10;Ben&#10;Chloe"></textarea></label>
+<div class="controls">
+  <label class="muted" for="n">Winners</label>
+  <input id="n" class="input" type="number" min="1" value="1" style="width:90px" />
+  <label class="muted"><input type="checkbox" id="rm" /> Remove winners from the list</label>
+  <button type="button" class="btn" id="go"><Icon name="dices" size={16} />Pick</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="result-box" id="out" hidden><b id="winner"></b></div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { lines, shuffle } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  $('go').addEventListener('click', () => {
+    const names = lines($<HTMLTextAreaElement>('list').value);
+    if (!names.length) return setStatus($('status'), 'error', 'Add some names first.');
+    clearStatus($('status'));
+    const n = Math.max(1, Math.min(names.length, Math.floor(Number($<HTMLInputElement>('n').value) || 1)));
+    const win = shuffle(names).slice(0, n);
+    $('winner').textContent = win.join(', '); $('out').hidden = false;
+    if ($<HTMLInputElement>('rm').checked) $<HTMLTextAreaElement>('list').value = names.filter((x) => !win.includes(x)).join('\n');
+  });
+</script>

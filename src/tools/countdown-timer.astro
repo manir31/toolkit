@@ -1,0 +1,39 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Hours<input id="h" class="input" type="number" min="0" max="99" value="0" /></label>
+  <label class="field">Minutes<input id="m" class="input" type="number" min="0" max="999" value="5" /></label>
+  <label class="field">Seconds<input id="s" class="input" type="number" min="0" max="59" value="0" /></label>
+</div>
+<p class="stat" id="time" role="timer" style="font-size:3.5rem;font-weight:800;margin:0" aria-live="off">05:00</p>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="timer" size={16} />Start</button>
+  <button type="button" class="btn btn-ghost" id="reset">Reset</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const n = (id: string) => Math.max(0, Number($<HTMLInputElement>(id).value) || 0);
+  const total = () => n('h') * 3600 + n('m') * 60 + n('s');
+  let left = total(), timer = 0, endAt = 0;
+  const original = document.title;
+  const fmt = (t: number) => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return (h ? `${String(h).padStart(2, '0')}:` : '') + `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; };
+  const show = () => ($('time').textContent = fmt(left));
+  function stop() { clearInterval(timer); timer = 0; $('go').lastChild!.textContent = 'Start'; document.title = original; }
+  function beep() { try { const ac = new AudioContext(); for (let i = 0; i < 3; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.3, ac.currentTime + i * 0.4); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + i * 0.4 + 0.3); o.connect(g).connect(ac.destination); o.start(ac.currentTime + i * 0.4); o.stop(ac.currentTime + i * 0.4 + 0.3); } } catch { /* no sound */ } }
+  $('go').addEventListener('click', () => {
+    if (timer) { stop(); return; }
+    if (left <= 0) left = total();
+    if (left <= 0) { setStatus($('status'), 'error', 'Set a time above zero.'); return; }
+    clearStatus($('status')); endAt = Date.now() + left * 1000; $('go').lastChild!.textContent = 'Pause';
+    timer = window.setInterval(() => { left = Math.max(0, Math.round((endAt - Date.now()) / 1000)); show(); document.title = `${fmt(left)} left`; if (left <= 0) { stop(); beep(); setStatus($('status'), 'success', 'Time is up.'); } }, 250);
+  });
+  $('reset').addEventListener('click', () => { stop(); left = total(); show(); clearStatus($('status')); });
+  ['h', 'm', 's'].forEach((id) => $(id).addEventListener('input', () => { if (!timer) { left = total(); show(); } }));
+  window.addEventListener('pagehide', () => { document.title = original; });
+  show();
+</script>

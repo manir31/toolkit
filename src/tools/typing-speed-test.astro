@@ -1,0 +1,56 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls">
+  <label class="muted" for="len">Test length</label>
+  <select id="len" class="select"><option value="30">30 seconds</option><option value="60" selected>60 seconds</option><option value="120">2 minutes</option></select>
+  <button type="button" class="btn" id="new"><Icon name="timer" size={16} />New text</button>
+</div>
+<p class="result-box" id="prompt" style="display:block;font-size:1.15rem;line-height:1.7" aria-label="Text to type"></p>
+<label class="field">Type here. The clock starts with your first key.<textarea id="typed" class="textarea" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+<div class="field-grid">
+  <p class="stat">Time left: <b id="left">60</b>s</p>
+  <p class="stat">Speed: <b id="wpm">0</b> words per minute</p>
+  <p class="stat">Accuracy: <b id="acc">100</b>%</p>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { pick } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const texts = [
+    'The quick brown fox jumps over the lazy dog while the sun sets behind the quiet hills and the river runs on.',
+    'Good habits are built one small step at a time, and each day you practice makes the next day a little easier.',
+    'She opened the old wooden door and found a small garden full of bright flowers, busy bees and a patient cat.',
+    'Learning to type well saves hours every week, so keep your eyes on the screen and let your fingers find the keys.',
+    'A calm mind is like clear water, it shows the bottom of things and lets you see exactly what needs to be done next.',
+    'The train left the station at noon, carrying families, students and travellers toward the coast and the warm sea air.',
+    'Every great project begins with a rough idea, a blank page and the courage to put the first honest words down.',
+  ];
+  let target = '', start = 0, timer = 0, total = 60, finished = false;
+  function fresh() {
+    clearInterval(timer); timer = 0; start = 0; finished = false; target = pick(texts) + ' ' + pick(texts);
+    $('prompt').textContent = target; $<HTMLTextAreaElement>('typed').value = ''; $<HTMLTextAreaElement>('typed').disabled = false;
+    total = Number($<HTMLSelectElement>('len').value); $('left').textContent = String(total); $('wpm').textContent = '0'; $('acc').textContent = '100'; clearStatus($('status'));
+  }
+  function stats() {
+    const typed = $<HTMLTextAreaElement>('typed').value; let ok = 0;
+    for (let i = 0; i < typed.length; i++) if (typed[i] === target[i]) ok++;
+    const mins = Math.max((Date.now() - start) / 60000, 1 / 600);
+    return { wpm: Math.round(ok / 5 / mins), acc: typed.length ? Math.round((ok / typed.length) * 100) : 100 };
+  }
+  function end(reason: string) {
+    if (finished) return; finished = true; clearInterval(timer); $<HTMLTextAreaElement>('typed').disabled = true;
+    const s = stats(); $('wpm').textContent = String(s.wpm); $('acc').textContent = String(s.acc);
+    setStatus($('status'), 'success', `${reason} You typed ${s.wpm} words per minute with ${s.acc}% accuracy.`);
+  }
+  $<HTMLTextAreaElement>('typed').addEventListener('input', () => {
+    if (finished) return;
+    if (!start) { start = Date.now(); timer = window.setInterval(() => { const left = Math.max(0, total - Math.round((Date.now() - start) / 1000)); $('left').textContent = String(left); const s = stats(); $('wpm').textContent = String(s.wpm); $('acc').textContent = String(s.acc); if (left <= 0) end('Time is up.'); }, 250); }
+    if ($<HTMLTextAreaElement>('typed').value.length >= target.length) end('Finished.');
+  });
+  $('new').addEventListener('click', fresh); $('len').addEventListener('change', fresh);
+  fresh();
+</script>

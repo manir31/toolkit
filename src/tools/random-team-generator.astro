@@ -1,0 +1,40 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">Names, one per line<textarea id="list" class="textarea" rows="8" placeholder="Anna&#10;Ben&#10;Chloe&#10;Dev"></textarea></label>
+<div class="controls">
+  <label class="muted" for="n">Number of teams</label>
+  <input id="n" class="input" type="number" min="2" max="50" value="2" style="width:90px" />
+  <button type="button" class="btn" id="go"><Icon name="shuffle" size={16} />Make teams</button>
+  <button type="button" class="btn btn-secondary" id="copy">Copy teams</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div id="out" class="field-grid"></div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { lines, shuffle } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let text = '';
+  $('go').addEventListener('click', () => {
+    const names = lines($<HTMLTextAreaElement>('list').value);
+    const n = Math.floor(Number($<HTMLInputElement>('n').value) || 2);
+    if (n < 2) return setStatus($('status'), 'error', 'Use at least two teams.');
+    if (names.length < n) return setStatus($('status'), 'error', `Add at least ${n} names for ${n} teams.`);
+    clearStatus($('status'));
+    const teams: string[][] = Array.from({ length: n }, () => []);
+    shuffle(names).forEach((p, i) => teams[i % n].push(p));
+    $('out').replaceChildren(...teams.map((t, i) => {
+      const box = document.createElement('div'); box.className = 'stat';
+      const h = document.createElement('b'); h.textContent = `Team ${i + 1} (${t.length})`;
+      const ul = document.createElement('ul'); t.forEach((p) => { const li = document.createElement('li'); li.textContent = p; ul.append(li); });
+      box.append(h, ul); return box;
+    }));
+    text = teams.map((t, i) => `Team ${i + 1}: ${t.join(', ')}`).join('\n');
+  });
+  $('copy').addEventListener('click', async () => {
+    if (!text) return setStatus($('status'), 'error', 'Make teams first.');
+    await navigator.clipboard.writeText(text).catch(() => {}); setStatus($('status'), 'success', 'Teams copied.');
+  });
+</script>

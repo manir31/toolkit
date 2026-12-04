@@ -1,0 +1,72 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Mood
+    <select id="m" class="select"><option value="mod">Modern and clean</option><option value="cls">Classic and elegant</option><option value="fun">Friendly and playful</option><option value="bld">Bold and punchy</option><option value="tec">Technical</option></select>
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Pairs</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const P: Record<string, [string, string][]> = { mod: [['Inter', 'Inter'], ['Poppins', 'Open Sans'], ['Montserrat', 'Source Sans 3'], ['DM Sans', 'DM Sans']], cls: [['Playfair Display', 'Lato'], ['Cormorant Garamond', 'Montserrat'], ['Libre Baskerville', 'Source Sans 3'], ['Lora', 'Merriweather Sans']], fun: [['Fredoka', 'Nunito'], ['Baloo 2', 'Quicksand'], ['Pacifico', 'Poppins'], ['Comfortaa', 'Nunito']], bld: [['Archivo Black', 'Work Sans'], ['Bebas Neue', 'Roboto'], ['Anton', 'Open Sans'], ['Oswald', 'Lato']], tec: [['JetBrains Mono', 'Inter'], ['Space Grotesk', 'Space Mono'], ['IBM Plex Sans', 'IBM Plex Mono'], ['Roboto', 'Roboto Mono']] };
+    return P[val('m')].map(([h, b], i) => `${i + 1}. Heading: ${h}, body: ${b}\n<link href="https://fonts.googleapis.com/css2?family=${h.replace(/ /g, '+')}&family=${b.replace(/ /g, '+')}&display=swap" rel="stylesheet">\nh1, h2 { font-family: '${h}', sans-serif; }\nbody { font-family: '${b}', sans-serif; }`).join('\n\n');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['m'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('font-pairs.txt', output.value);
+  });
+  update();
+</script>

@@ -1,0 +1,112 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info" style="white-space:pre-line"></p>
+  <div class="field-grid">
+    <label class="field">Stamp<select id="preset" class="select"><option value="APPROVED" selected>APPROVED</option><option value="DRAFT">DRAFT</option><option value="PAID">PAID</option><option value="CONFIDENTIAL">CONFIDENTIAL</option><option value="REJECTED">REJECTED</option><option value="COPY">COPY</option><option value="URGENT">URGENT</option><option value="custom">My own text</option></select></label>
+    <label class="field">Own text<input id="own" class="input" type="text" maxlength="30" autocomplete="off" /></label>
+    <label class="field">Position<select id="pos" class="select"><option value="tr" selected>Top right</option><option value="tl">Top left</option><option value="c">Centre</option><option value="br">Bottom right</option><option value="bl">Bottom left</option></select></label>
+    <label class="field">Colour<select id="color" class="select"><option value="d92d20" selected>Red</option><option value="15803d">Green</option><option value="1d4ed8">Blue</option><option value="111111">Black</option></select></label>
+    <label class="field">Text size<input id="size" class="input" type="number" value="36" min="12" max="120" inputmode="numeric" /></label>
+    <label class="field">Tilt in degrees<input id="rot" class="input" type="number" value="-12" min="-90" max="90" inputmode="numeric" /></label>
+    <label class="field">Pages<select id="which" class="select"><option value="all" selected>All pages</option><option value="first">First page only</option><option value="last">Last page only</option></select></label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="stamp" size={16} />Add stamp</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb, degrees, PDFName, PDFHexString, PDFString, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFTextField } from 'pdf-lib';
+  import { isPdf, openPdfJs, openPdfWithPassword, renderPage, canvasBlob, closePdf, parseRanges, pageLines, rowText, paragraphs, rasterPdf, wrapText, firstBadChar } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, downloadText, setStatus, clearStatus, baseName, formatBytes, nextFrame } from '../scripts/tool-utils';
+  void [StandardFonts, rgb, degrees, PDFName, PDFHexString, PDFString, openPdfJs, openPdfWithPassword, renderPage, canvasBlob, closePdf, parseRanges, pageLines, rowText, paragraphs, rasterPdf, wrapText, firstBadChar, downloadText, formatBytes, nextFrame];
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let file: File | null = null;
+  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id)).value;
+  const checked = (id: string) => $<HTMLInputElement>(id).checked;
+  const progress = (m: string) => setStatus(status, 'info', m);
+  type Result = { blob: Blob; name: string; msg: string };
+
+  /** Runs when a file is chosen. Returns text for the info line. */
+  async function load(f: File): Promise<string> {
+    const doc = await PDFDocument.load(await f.arrayBuffer());
+    return `${f.name}: ${doc.getPageCount()} page${doc.getPageCount() === 1 ? '' : 's'}.`;
+  }
+  /** Runs when the main button is pressed. */
+  async function run(f: File): Promise<Result> {
+    const doc = await PDFDocument.load(await f.arrayBuffer());
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const text = (val('preset') === 'custom' ? val('own').trim().toUpperCase() : val('preset'));
+    if (!text) throw new Error('Type the text for your stamp.');
+    const bad = firstBadChar(text); if (bad) throw new Error(`The letter "${bad}" cannot be used in a stamp. Use English letters.`);
+    const size = Math.min(120, Math.max(12, Number(val('size')) || 36)), rot = Number(val('rot')) || 0;
+    const hex = val('color'), col = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4), 16) / 255);
+    const pad = size * 0.3, w = font.widthOfTextAtSize(text, size) + pad * 2, h = size + pad * 1.4;
+    const t = (rot * Math.PI) / 180, cos = Math.cos(t), sin = Math.sin(t);
+    const pages = doc.getPages(), which = val('which');
+    pages.forEach((pg, i) => {
+      if ((which === 'first' && i) || (which === 'last' && i !== pages.length - 1)) return;
+      const { width, height } = pg.getSize(), edge = Math.max(w, h) * 0.75 + 20, p = val('pos');
+      const cx = p.includes('l') ? edge : p.includes('r') ? width - edge : width / 2;
+      const cy = p.startsWith('t') ? height - edge : p.startsWith('b') ? edge : height / 2;
+      // Turn around the middle of the stamp: find the lower left corner after the turn.
+      const ox = cx - (w / 2) * cos + (h / 2) * sin, oy = cy - (w / 2) * sin - (h / 2) * cos;
+      pg.drawRectangle({ x: ox, y: oy, width: w, height: h, rotate: degrees(rot), borderColor: col, borderWidth: Math.max(2, size / 14), opacity: 0.9, borderOpacity: 0.9 });
+      const tx = ox + pad * cos - pad * 0.55 * sin, ty = oy + pad * sin + pad * 0.55 * cos;
+      pg.drawText(text, { x: tx, y: ty, size, font, color: col, rotate: degrees(rot), opacity: 0.9 });
+    });
+    const bytes = await doc.save();
+    return { blob: new Blob([bytes as BlobPart], { type: 'application/pdf' }), name: `${baseName(f.name)}-stamped.pdf`, msg: `Stamped "${text}" on ${which === 'all' ? pages.length + ' pages' : '1 page'}.` };
+  }
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const info = await load(f);
+        file = f;
+        $('info').textContent = info;
+        $('work').hidden = false;
+        clearStatus(status);
+      } catch (err) {
+        file = null;
+        $('work').hidden = true;
+        setStatus(status, 'error', (err as Error).message || `"${f.name}" could not be opened. It may be damaged or protected with a password.`);
+      }
+    },
+    isPdf,
+  );
+  $('clear').addEventListener('click', () => {
+    file = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+  const goBtn = document.getElementById('go');
+  goBtn?.addEventListener('click', async () => {
+    if (!file) return;
+    (goBtn as HTMLButtonElement).disabled = true;
+    try {
+      const r = await run(file);
+      downloadBlob(r.name, r.blob);
+      setStatus(status, 'success', r.msg);
+    } catch (err) {
+      setStatus(status, 'error', (err as Error).message || 'Something went wrong. Please try another file.');
+    } finally {
+      (goBtn as HTMLButtonElement).disabled = false;
+    }
+  });
+</script>

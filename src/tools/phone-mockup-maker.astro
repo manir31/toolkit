@@ -1,0 +1,87 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Put screenshots inside a phone frame. Nothing is uploaded.</span>
+</div>
+
+<div class="field-grid">
+  <label class="field">Phone colour
+    <input id="col" class="input" type="color" value="#111111" />
+  </label>
+  <label class="field">Background
+    <input id="bg" class="input" type="color" value="#ffffff" />
+  </label>
+  <label class="field">Save as
+    <select id="fmt" class="select"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select>
+  </label>
+</div>
+<div class="controls">
+  <div class="grow panel-actions">
+    <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<ul class="file-list" id="list"></ul>
+
+<script>
+  import { setupBatch } from '../scripts/batch';
+  import { loadImage, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const watch = ['col', 'bg', 'fmt'].map((id) => $(id));
+  watch.forEach((el) => {
+    const out = document.getElementById(el.id + '-label');
+    if (out) el.addEventListener('input', () => (out.textContent = (el as HTMLInputElement).value));
+  });
+  /** A blank canvas; white behind the picture when saving as JPG, which has no see through areas. */
+  function blank(w: number, h: number, fill?: string) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    const bg = fill ?? (val('fmt') === 'image/jpeg' ? '#ffffff' : '');
+    if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); }
+    return { c, x };
+  }
+  async function save(c: HTMLCanvasElement, file: File, suffix: string, type = val('fmt')) {
+    const blob = await canvasToBlob(c, type, 0.92);
+    if (!blob) throw new Error('This browser could not save that picture.');
+    return { name: `${baseName(file.name)}-${suffix}.${extFor(blob.type)}`, blob };
+  }
+
+  setupBatch({
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch,
+    zipName: 'phone-mockups.zip',
+    accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+    async process(file) {
+      const img = await loadImage(file);
+      try {
+        const b = Math.round(img.width * 0.045), r = img.width * 0.14, pad = Math.round(img.width * 0.08);
+        const W = img.width + (b + pad) * 2, H = img.height + (b + pad) * 2;
+        const { c, x } = blank(W, H, val('bg'));
+        x.shadowColor = 'rgba(0,0,0,0.3)'; x.shadowBlur = pad * 0.6; x.shadowOffsetY = pad * 0.2;
+        x.fillStyle = val('col'); x.beginPath(); x.roundRect(pad, pad, img.width + b * 2, img.height + b * 2, r + b); x.fill();
+        x.shadowColor = 'transparent';
+        x.save(); x.beginPath(); x.roundRect(pad + b, pad + b, img.width, img.height, r); x.clip(); x.drawImage(img.source, pad + b, pad + b); x.restore();
+        x.fillStyle = val('col'); x.beginPath(); x.roundRect(W / 2 - img.width * 0.14, pad + b * 1.4, img.width * 0.28, b * 1.5, b); x.fill();
+        return save(c, file, 'phone');
+      } finally {
+        img.close();
+      }
+    },
+  });
+</script>
