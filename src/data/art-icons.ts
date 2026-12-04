@@ -264,4 +264,5 @@ export const artIcons: Record<string, string> = {
   'dice-roller': `<rect x="3.5" y="5.5" width="25" height="21" rx="4" ${o('y')}/><text x="16" y="20.0" text-anchor="middle" font-size="11" font-weight="800" font-family="ui-monospace,Menlo,monospace" fill="#0a0a0a">D20</text>`,
   'coin-flip': `<rect x="3.5" y="5.5" width="25" height="21" rx="4" ${o('g')}/><text x="16" y="20.0" text-anchor="middle" font-size="11" font-weight="800" font-family="ui-monospace,Menlo,monospace" fill="#0a0a0a">H/T</text>`,
   'random-color-generator': `<rect x="3.5" y="5.5" width="25" height="21" rx="4" ${o('p')}/><text x="16" y="20.0" text-anchor="middle" font-size="11" font-weight="800" font-family="ui-monospace,Menlo,monospace" fill="#0a0a0a">RGB</text>`,
+  'nav-blog': `<path d="M6.5 3.5h15l4 4v21h-19Z" ${o('w')}/><path d="M21.500 3.500v4h4" ${o()}/><path d="M10.500 12h11M10.500 16.500h11M10.500 21h6" ${o()}/><path d="M20 26l7-7 2.500 2.500-7 7H20Z" ${o('y')}/>`,
 };

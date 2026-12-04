@@ -21,7 +21,8 @@ interface Props {
 const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false } = Astro.props;
 const siteName = 'Pebblebox';
 const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
-const contextLabel = Astro.url.pathname === '/' ? 'Dashboard' : currentCategory ? categoryOf(currentCategory).name : 'All tools';
+const hasFilter = !!currentCategory || Astro.url.pathname === '/tools/';
+const contextLabel = Astro.url.pathname === '/' ? 'Dashboard' : currentCategory ? categoryOf(currentCategory).name : Astro.url.pathname.startsWith('/blog') ? 'Blog' : 'All tools';
 const pathname = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 
 // Small search index, read by src/scripts/app.ts
@@ -100,7 +101,7 @@ const searchIndex = tools.map((t) => ({
               <span class="ctx-label">{contextLabel}</span>
               <span class="ctx-sep" aria-hidden="true"></span>
               <span class="ctx-hint"><kbd data-mod>Ctrl</kbd><kbd>K</kbd> search</span>
-              {Astro.url.pathname !== '/' && <span class="ctx-hint"><kbd>/</kbd> filter tools</span>}
+              {hasFilter && <span class="ctx-hint"><kbd>/</kbd> filter tools</span>}
             </div>
           )}
           <div class="header-actions">
@@ -127,6 +128,7 @@ const searchIndex = tools.map((t) => ({
           <p>Your files never leave your browser. No sign up needed.</p>
           <nav aria-label="Footer">
             <a href="/tools/">All tools</a>
+            <a href="/blog/">Blog</a>
             <a href="/privacy/">Privacy</a>
             <a href="/contact/">Contact</a>
           </nav>
@@ -178,6 +180,7 @@ const searchIndex = tools.map((t) => ({
         const off = root.dataset.sidebar !== 'collapsed';
         if (off) root.dataset.sidebar = 'collapsed'; else delete root.dataset.sidebar;
         try { localStorage.setItem('toolkit:sidebar', off ? 'collapsed' : 'open'); } catch {}
+        document.querySelector('.sb-scroll')?.scrollTo({ top: 0 });
         sync();
       });
       sync();
