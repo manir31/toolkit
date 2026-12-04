@@ -1,0 +1,76 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">CSV (first row is the header)
+  <textarea id="csv" class="textarea mono" rows="7" spellcheck="false"></textarea>
+</label>
+<div class="field-grid">
+  <label class="field">Chart
+    <select id="type" class="select"><option value="bar">Bars</option><option value="line">Line</option><option value="pie">Pie</option></select>
+  </label>
+  <label class="field">Labels from column <input id="lc" class="input" type="number" min="1" value="1" /></label>
+  <label class="field">Values from column <input id="vc" class="input" type="number" min="1" value="2" /></label>
+  <label class="field">Colour<input id="color" class="color-input" type="color" value="#7c5cff" /></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+  <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PNG</button>
+</div>
+<div class="stage"><canvas id="cv" width="900" height="520" style="max-width:100%;height:auto" role="img" aria-label="Chart made from your CSV"></canvas></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { canvasToBlob } from '../scripts/image-utils';
+  import { downloadBlob, setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id).value;
+  function parse(text: string): string[][] {
+    const rows: string[][] = []; let row: string[] = [], cur = '', q = false;
+    const d = text.split('\n')[0].includes(';') && !text.split('\n')[0].includes(',') ? ';' : text.split('\n')[0].includes('\t') ? '\t' : ',';
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true; else if (c === d) { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += c;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter((r) => r.some((x) => x.trim()));
+  }
+  const PAL = ['#7c5cff', '#ff7ac8', '#ffd84d', '#4dd2ff', '#6ee7a1', '#ff9a4d', '#b28bff', '#8892a6'];
+  function render() {
+    const c = $<HTMLCanvasElement>('cv'), x = c.getContext('2d')!, W = c.width, H = c.height;
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+    clearStatus($('status'));
+    const rows = parse(v('csv'));
+    if (rows.length < 2) { x.fillStyle = '#888'; x.font = '20px sans-serif'; x.textAlign = 'center'; x.fillText('Paste a CSV to see the chart', W / 2, H / 2); return; }
+    const lc = Math.max(1, Number(v('lc'))) - 1, vc = Math.max(1, Number(v('vc'))) - 1;
+    const data = rows.slice(1).map((r) => ({ l: (r[lc] ?? '').trim(), n: Number((r[vc] ?? '').replace(/[^\d.\-eE]/g, '')) })).filter((d) => d.l && !isNaN(d.n));
+    if (!data.length) { setStatus($('status'), 'error', 'No numbers found in that value column.'); return; }
+    const title = rows[0][vc] ?? '';
+    x.fillStyle = '#111'; x.font = 'bold 24px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText(title, 40, 44);
+    const type = v('type'), color = v('color');
+    if (type === 'pie') {
+      const total = data.reduce((s, d) => s + Math.max(0, d.n), 0) || 1; let a = -Math.PI / 2;
+      const cx = W * 0.35, cy = H / 2 + 20, r = Math.min(W * 0.28, H * 0.38);
+      data.forEach((d, i) => { const s = (Math.max(0, d.n) / total) * Math.PI * 2; x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, r, a, a + s); x.closePath(); x.fillStyle = PAL[i % PAL.length]; x.fill(); x.strokeStyle = '#111'; x.lineWidth = 2; x.stroke(); a += s; });
+      x.font = '18px sans-serif'; x.textBaseline = 'middle';
+      data.slice(0, 14).forEach((d, i) => { const y = 90 + i * 30; x.fillStyle = PAL[i % PAL.length]; x.fillRect(W * 0.68, y - 10, 20, 20); x.strokeRect(W * 0.68, y - 10, 20, 20); x.fillStyle = '#111'; x.fillText(`${d.l}: ${d.n} (${Math.round((Math.max(0, d.n) / total) * 100)}%)`, W * 0.68 + 30, y); });
+      return;
+    }
+    const L = 80, R = W - 30, T = 70, B = H - 80, max = Math.max(...data.map((d) => d.n), 0), min = Math.min(...data.map((d) => d.n), 0);
+    const span = max - min || 1, yOf = (n: number) => B - ((n - min) / span) * (B - T);
+    x.strokeStyle = '#ddd'; x.fillStyle = '#555'; x.font = '14px sans-serif'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) { const val = min + (span * i) / 5, y = yOf(val); x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); x.fillText(String(+val.toFixed(2)), L - 8, y); }
+    const step = (R - L) / data.length;
+    x.textAlign = 'center'; x.textBaseline = 'top';
+    data.forEach((d, i) => { const cx = L + step * (i + 0.5); x.fillStyle = '#555'; x.save(); x.translate(cx, B + 10); if (data.length > 8) x.rotate(-0.6), (x.textAlign = 'right'); x.fillText(d.l.length > 14 ? d.l.slice(0, 13) + '…' : d.l, 0, 0); x.restore(); });
+    if (type === 'bar') data.forEach((d, i) => { const bw = Math.min(70, step * 0.7), cx = L + step * (i + 0.5); x.fillStyle = color; const y0 = yOf(Math.max(0, min)), y1 = yOf(d.n); x.fillRect(cx - bw / 2, Math.min(y0, y1), bw, Math.abs(y1 - y0) || 1); x.strokeStyle = '#111'; x.lineWidth = 2; x.strokeRect(cx - bw / 2, Math.min(y0, y1), bw, Math.abs(y1 - y0) || 1); });
+    else { x.strokeStyle = color; x.lineWidth = 4; x.beginPath(); data.forEach((d, i) => { const cx = L + step * (i + 0.5), y = yOf(d.n); i ? x.lineTo(cx, y) : x.moveTo(cx, y); }); x.stroke(); data.forEach((d, i) => { x.beginPath(); x.arc(L + step * (i + 0.5), yOf(d.n), 6, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.strokeStyle = '#111'; x.lineWidth = 2; x.stroke(); }); }
+  }
+  ['csv', 'type', 'lc', 'vc', 'color'].forEach((id) => $(id).addEventListener('input', render));
+  $('example').addEventListener('click', () => { $<HTMLTextAreaElement>('csv').value = 'Month,Sales\nJan,120\nFeb,150\nMar,90\nApr,210\nMay,180'; render(); });
+  $('save').addEventListener('click', async () => { const b = await canvasToBlob($<HTMLCanvasElement>('cv'), 'image/png'); if (b) downloadBlob('chart.png', b); });
+  $('example').click();
+</script>

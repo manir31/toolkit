@@ -1,0 +1,51 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Method
+    <select id="method" class="select"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option></select>
+  </label>
+  <label class="field" style="grid-column:1/-1">URL<input id="url" class="input" type="url" value="https://jsonplaceholder.typicode.com/todos/1" /></label>
+  <label class="field" style="grid-column:1/-1">Headers (one per line, Name: value)<textarea id="hdr" class="textarea mono" rows="3" spellcheck="false"></textarea></label>
+  <label class="field" style="grid-column:1/-1">Body (optional)<textarea id="body" class="textarea mono" rows="4" spellcheck="false"></textarea></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="send"><Icon name="send" size={16} />Send request</button>
+</div>
+<p class="muted">The request goes straight from your browser to the address you type, so the other server must allow it (CORS). Nothing passes through Pebblebox.</p>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div id="res" hidden>
+  <h2 class="panel-head">Response</h2>
+  <pre class="result-box" id="head" style="white-space:pre-wrap"></pre>
+  <pre class="result-box" id="out" style="white-space:pre-wrap;max-height:26rem;overflow:auto"></pre>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(id).value;
+  $('send').addEventListener('click', async () => {
+    clearStatus($('status'));
+    $<HTMLButtonElement>('send').disabled = true;
+    const t0 = performance.now();
+    try {
+      const headers = new Headers();
+      v('hdr').split(/\r?\n/).forEach((l) => { const i = l.indexOf(':'); if (i > 0) headers.append(l.slice(0, i).trim(), l.slice(i + 1).trim()); });
+      const m = v('method');
+      const res = await fetch(v('url'), { method: m, headers, body: m === 'GET' || m === 'HEAD' || !v('body') ? undefined : v('body') });
+      const raw = await res.text();
+      let out = raw;
+      try { out = JSON.stringify(JSON.parse(raw), null, 2); } catch { /* not JSON */ }
+      $('head').textContent = `${res.status} ${res.statusText}\n` + [...res.headers].map(([k, val]) => `${k}: ${val}`).join('\n');
+      $('out').textContent = out.length > 200000 ? out.slice(0, 200000) + '\n... (cut off)' : out;
+      $('res').hidden = false;
+      setStatus($('status'), res.ok ? 'success' : 'info', `${res.status} in ${Math.round(performance.now() - t0)} ms.`);
+    } catch (e) {
+      $('res').hidden = true;
+      setStatus($('status'), 'error', 'The request failed. Check the address, your connection, and that the server allows requests from other sites (CORS). ' + ((e as Error).message ?? ''));
+    } finally {
+      $<HTMLButtonElement>('send').disabled = false;
+    }
+  });
+</script>

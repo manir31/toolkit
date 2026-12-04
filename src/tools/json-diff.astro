@@ -1,0 +1,50 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <label class="field">Original JSON<textarea id="a" class="textarea mono" rows="12" spellcheck="false"></textarea></label>
+  <label class="field">Changed JSON<textarea id="b" class="textarea mono" rows="12" spellcheck="false"></textarea></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="git-compare" size={16} />Compare</button>
+  <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+  <label class="field check"><input id="order" type="checkbox" checked /> Ignore the order of keys</label>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<pre class="result-box" id="out" hidden style="white-space:pre-wrap"></pre>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const show = (v: unknown) => JSON.stringify(v);
+  function diff(a: any, b: any, path: string, out: string[]) {
+    if (a === b) return;
+    const isObj = (x: unknown) => x !== null && typeof x === 'object';
+    if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) {
+      const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+      keys.forEach((k) => {
+        const p = path ? (Array.isArray(a) ? `${path}[${k}]` : `${path}.${k}`) : Array.isArray(a) ? `[${k}]` : k;
+        if (!(k in a)) out.push(`+ ${p}: ${show(b[k])}`);
+        else if (!(k in b)) out.push(`- ${p}: ${show(a[k])}`);
+        else diff(a[k], b[k], p, out);
+      });
+    } else out.push(`~ ${path || '(root)'}: ${show(a)} -> ${show(b)}`);
+  }
+  $('go').addEventListener('click', () => {
+    clearStatus($('status'));
+    let a: unknown, b: unknown;
+    try { a = JSON.parse($<HTMLTextAreaElement>('a').value); } catch (e) { return setStatus($('status'), 'error', 'The original is not valid JSON: ' + (e as Error).message); }
+    try { b = JSON.parse($<HTMLTextAreaElement>('b').value); } catch (e) { return setStatus($('status'), 'error', 'The changed version is not valid JSON: ' + (e as Error).message); }
+    const out: string[] = [];
+    diff(a, b, '', out);
+    $('out').hidden = false;
+    $('out').textContent = out.length ? out.join('\n') : 'No differences. The two JSON texts have the same content.';
+    setStatus($('status'), 'info', out.length ? `${out.length} difference${out.length === 1 ? '' : 's'}. + added, - removed, ~ changed.` : 'They match.');
+  });
+  $('example').addEventListener('click', () => {
+    $<HTMLTextAreaElement>('a').value = '{"name":"Ada","age":36,"tags":["a","b"],"city":"London"}';
+    $<HTMLTextAreaElement>('b').value = '{"name":"Ada","age":37,"tags":["a","c","d"],"country":"UK"}';
+    $('go').click();
+  });
+</script>

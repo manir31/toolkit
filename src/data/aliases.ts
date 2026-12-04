@@ -160,4 +160,7 @@ export const aliasDefs: [string, string, string, string][] = [
   ['pdf-size-analyzer', 'PDF Size Analyzer', 'See what makes a PDF file big: pictures, fonts or content.', 'pdf-inspector'],
   ['pdf-presentation', 'PDF Presentation Mode', 'Show a PDF full screen like a slide deck.', 'pdf-viewer'],
   ['csv-to-tsv', 'CSV to TSV', 'Turn a CSV file into tab separated values.', 'csv-delimiter-converter'],
+  ['css-playground', 'CSS Playground', 'Try CSS on your own HTML and see the result live.', 'html-playground'],
+  ['javascript-playground', 'JavaScript Playground', 'Run JavaScript in your browser and see the result.', 'html-playground'],
+  ['markdown-preview', 'Markdown Preview', 'See how your Markdown will look as you type it.', 'markdown-editor'],
 ];

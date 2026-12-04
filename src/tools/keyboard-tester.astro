@@ -1,0 +1,44 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="stage" id="pad" tabindex="0" style="min-height:12rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;cursor:pointer" aria-label="Click here, then press any key">
+  <b style="font-size:3rem;line-height:1" id="big">Press a key</b>
+  <span class="muted" id="hint">Click this box first, then press keys on your keyboard.</span>
+</div>
+<div class="stat-grid" id="stats" aria-live="polite"></div>
+<div class="panel">
+  <div class="panel-head"><h2>Keys you have pressed</h2><button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button></div>
+  <ul class="file-list" id="seen" style="display:flex;flex-wrap:wrap;gap:.4rem"></ul>
+</div>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const seen = new Map<string, string>();
+  function stat(label: string, value: string) {
+    const d = document.createElement('div'); d.className = 'stat';
+    const b = document.createElement('b'); b.textContent = value;
+    const s = document.createElement('span'); s.textContent = label;
+    d.append(b, s); return d;
+  }
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'F5' || (e.ctrlKey && /^[rwtnl]$/i.test(e.key))) return;
+    e.preventDefault();
+    $('big').textContent = e.key === ' ' ? 'Space' : e.key;
+    $('hint').textContent = e.type === 'keydown' ? 'Key is down' : 'Key was released';
+    const st = $('stats'); st.replaceChildren(
+      stat('key', e.key === ' ' ? '(space)' : e.key), stat('code (which key)', e.code || 'none'), stat('keyCode', String(e.keyCode)),
+      stat('location', ['standard', 'left', 'right', 'numpad'][e.location] ?? String(e.location)),
+      stat('modifiers', [e.shiftKey && 'Shift', e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.metaKey && 'Meta'].filter(Boolean).join(' + ') || 'none'),
+      stat('repeating', e.repeat ? 'yes' : 'no'));
+    if (e.type === 'keydown') {
+      seen.set(e.code || e.key, e.key === ' ' ? 'Space' : e.key);
+      const ul = $('seen'); ul.replaceChildren();
+      seen.forEach((label) => { const li = document.createElement('li'); li.className = 'tag'; li.style.cssText = 'padding:.2rem .6rem;border:2px solid currentColor;border-radius:6px;font-family:ui-monospace,monospace'; li.textContent = label; ul.append(li); });
+    }
+  }
+  const pad = $('pad');
+  pad.addEventListener('keydown', onKey); pad.addEventListener('keyup', onKey);
+  pad.addEventListener('click', () => pad.focus());
+  $('clear').addEventListener('click', () => { seen.clear(); $('seen').replaceChildren(); $('stats').replaceChildren(); $('big').textContent = 'Press a key'; });
+</script>
