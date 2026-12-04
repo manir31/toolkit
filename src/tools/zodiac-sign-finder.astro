@@ -1,0 +1,69 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Birth date<input id="d" class="input" type="date" value="1995-06-15" /></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const ids = ["d"] as string[];
+  const read = () => Object.fromEntries(ids.map((id) => {
+    const el = $<HTMLInputElement | HTMLSelectElement>(id);
+    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
+  })) as Record<string, any>;
+  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
+  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+  type Row = [string, string, boolean?];
+  const pd = (s: string) => { const d = new Date(s + 'T00:00:00'); if (isNaN(+d)) throw new Error('Pick a valid date.'); return d; };
+  const lt = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const days = (a: Date, b: Date) => Math.round((+b - +a) / 864e5);
+  function compute(v: Record<string, any>): Row[] {
+    const d = pd(v.d), m = d.getMonth() + 1, day = d.getDate();
+    const z: [string, number, number][] = [['Capricorn', 12, 22], ['Aquarius', 1, 20], ['Pisces', 2, 19], ['Aries', 3, 21], ['Taurus', 4, 20], ['Gemini', 5, 21], ['Cancer', 6, 21], ['Leo', 7, 23], ['Virgo', 8, 23], ['Libra', 9, 23], ['Scorpio', 10, 23], ['Sagittarius', 11, 22]];
+    let sign = 'Capricorn'; for (const [n, mm, dd] of z) if (m > mm || (m === mm && day >= dd)) sign = n;
+    if (m === 12 && day < 22) sign = 'Sagittarius';
+    const el: Record<string, string> = { Aries: 'Fire', Leo: 'Fire', Sagittarius: 'Fire', Taurus: 'Earth', Virgo: 'Earth', Capricorn: 'Earth', Gemini: 'Air', Libra: 'Air', Aquarius: 'Air', Cancer: 'Water', Scorpio: 'Water', Pisces: 'Water' };
+    return [['Sun sign', sign, true], ['Element', el[sign]]];
+  }
+
+  function render() {
+    const box = $('results');
+    try {
+      const rows = compute(read());
+      box.replaceChildren(...rows.map(([label, value, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }));
+      clearStatus(status);
+    } catch (e) {
+      box.replaceChildren();
+      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+    }
+  }
+  ids.forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      render();
+    });
+    el.addEventListener('change', render);
+  });
+  render();
+</script>
