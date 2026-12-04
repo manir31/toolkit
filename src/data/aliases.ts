@@ -159,4 +159,5 @@ export const aliasDefs: [string, string, string, string][] = [
   ['pdf-page-dimensions', 'PDF Page Dimensions', 'Find the exact page sizes in a PDF, in millimetres.', 'pdf-inspector'],
   ['pdf-size-analyzer', 'PDF Size Analyzer', 'See what makes a PDF file big: pictures, fonts or content.', 'pdf-inspector'],
   ['pdf-presentation', 'PDF Presentation Mode', 'Show a PDF full screen like a slide deck.', 'pdf-viewer'],
+  ['csv-to-tsv', 'CSV to TSV', 'Turn a CSV file into tab separated values.', 'csv-delimiter-converter'],
 ];
