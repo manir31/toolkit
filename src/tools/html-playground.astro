@@ -46,7 +46,7 @@ import Icon from '../components/Icon.astro';
   function show(t: 'html' | 'css' | 'js') {
     if (started) code[tab] = area.value;
     started = true; tab = t; area.value = code[t];
-    document.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', String(on)); b.classList.toggle('btn-primary', on); b.classList.toggle('btn-secondary', !on); });
+    document.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', String(on)); b.style.textDecoration = on ? 'underline' : 'none'; b.style.textUnderlineOffset = '4px'; });
   }
   document.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab as 'html' | 'css' | 'js')));
   area.addEventListener('input', () => { code[tab] = area.value; clearTimeout(timer); timer = window.setTimeout(render, 250); });
