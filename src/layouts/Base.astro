@@ -21,6 +21,7 @@ interface Props {
 const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false } = Astro.props;
 const siteName = 'Pebblebox';
 const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
+const contextLabel = Astro.url.pathname === '/' ? 'Dashboard' : currentCategory ? categoryOf(currentCategory).name : 'All tools';
 const pathname = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 
 // Small search index, read by src/scripts/app.ts
@@ -89,23 +90,29 @@ const searchIndex = tools.map((t) => ({
             <Icon name="menu" size={20} />
           </button>
           <a class="brand mobile-brand" href="/"><span class="brand-mark"><ArtIcon name="nav-brand" size={22} /></span>Pebblebox</a>
-          <button
-            type="button"
-            class="icon-btn collapse-btn"
-            id="collapse-btn"
-            aria-controls="sidebar"
-            aria-expanded="true"
-            aria-label="Hide side panel"
-          >
-            <Icon name="panel-left" size={20} />
-          </button>
           {!hideHeaderSearch && (
             <div class="header-search">
               <SearchBox id="header-search" />
             </div>
           )}
+          {hideHeaderSearch && (
+            <div class="header-context" aria-hidden="false">
+              <span class="ctx-label">{contextLabel}</span>
+              <span class="ctx-sep" aria-hidden="true"></span>
+              <span class="ctx-hint"><kbd data-mod>Ctrl</kbd><kbd>K</kbd> search</span>
+              {Astro.url.pathname !== '/' && <span class="ctx-hint"><kbd>/</kbd> filter tools</span>}
+            </div>
+          )}
           <div class="header-actions">
-            <a class="local-badge" href="/privacy/" title="Your files never leave this device"><span class="dot" aria-hidden="true"></span>Local<span class="local-long"> · Runs on your device</span></a>
+            <div class="local-wrap">
+              <a class="local-badge" href="/privacy/" aria-describedby="local-tip"><span class="dot" aria-hidden="true"></span>Local</a>
+              <div class="local-tip" id="local-tip" role="tooltip">
+                <div class="tip-head"><span class="tip-ico"><Icon name="shield-check" size={20} /></span><b>Processing locally</b></div>
+                <p>This operation runs inside your browser. Your files are not uploaded.</p>
+                <p class="muted">No account and no cookies. Favourites and recent tools stay in this browser until you clear them.</p>
+                <a class="tip-link" href="/privacy/">How it works →</a>
+              </div>
+            </div>
             {coffeeUrl && <a class="coffee-btn" href={coffeeUrl} target="_blank" rel="noopener noreferrer"><Icon name="coffee" size={16} /><span>Buy me a coffee</span></a>}
             <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark theme"><Icon name="moon" size={18} /></button>
             <a class="icon-btn" href="/contact/" aria-label="Contact"><Icon name="mail" size={18} /></a>
@@ -160,8 +167,12 @@ const searchIndex = tools.map((t) => ({
       const sync = () => {
         const off = root.dataset.sidebar === 'collapsed';
         btn.setAttribute('aria-expanded', String(!off));
-        btn.setAttribute('aria-label', off ? 'Show side panel' : 'Hide side panel');
-        document.getElementById('sidebar')!.inert = off && window.matchMedia('(min-width: 1024px)').matches;
+        const label = off ? 'Expand side panel' : 'Collapse side panel';
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+        btn.querySelector('svg')!.innerHTML = off
+          ? '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>'
+          : '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>';
       };
       btn.addEventListener('click', () => {
         const off = root.dataset.sidebar !== 'collapsed';
@@ -169,13 +180,30 @@ const searchIndex = tools.map((t) => ({
         try { localStorage.setItem('toolkit:sidebar', off ? 'collapsed' : 'open'); } catch {}
         sync();
       });
-      window.matchMedia('(min-width: 1024px)').addEventListener('change', sync);
       sync();
-      document.getElementById('tab-search')!.addEventListener('click', () => {
-        const input = Array.from(document.querySelectorAll<HTMLInputElement>('[data-global-search] input')).find((i) => i.offsetParent !== null);
-        if (input) { window.scrollTo({ top: 0, behavior: 'smooth' }); input.focus(); }
-        else location.href = '/tools/';
+      const focusSearch = () => {
+        const input = Array.from(document.querySelectorAll<HTMLInputElement>('[data-global-search] input, [data-filter-search]')).find((i) => i.offsetParent !== null);
+        if (input) { window.scrollTo({ top: 0, behavior: 'smooth' }); input.focus(); return true; }
+        return false;
+      };
+      document.getElementById('tab-search')!.addEventListener('click', () => { if (!focusSearch()) location.href = '/tools/'; });
+      document.getElementById('rail-search')?.addEventListener('click', () => { if (!focusSearch()) location.href = '/tools/'; });
+      // Show the right modifier key for this computer.
+      if (/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelectorAll('[data-mod]').forEach((k) => (k.textContent = '⌘'));
+      // The hover card can be dismissed with Escape.
+      const wrap = document.querySelector<HTMLElement>('.local-wrap');
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wrap) { wrap.dataset.dismissed = 'true'; } });
+      wrap?.addEventListener('mouseleave', () => delete wrap.dataset.dismissed);
+      wrap?.addEventListener('focusout', () => delete wrap.dataset.dismissed);
+      // "/" jumps to the page's tool filter, like search.
+      document.addEventListener('keydown', (e) => {
+        const t = e.target as HTMLElement;
+        if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !t.isContentEditable && document.querySelector('[data-filter-search]')) {
+          e.preventDefault();
+          focusSearch();
+        }
       });
+      sync();
     </script>
   </body>
 </html>

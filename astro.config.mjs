@@ -7,6 +7,8 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://pebblebox.site',
   integrations: [sitemap()],
+  // Pages start loading when a link is hovered or touched, so moving around feels instant.
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   vite: {
     plugins: [tailwindcss()],
   },

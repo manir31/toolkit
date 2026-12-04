@@ -837,13 +837,9 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
 .recorder { display: grid; gap: var(--space-4); justify-items: start; }
 .rec-time { font-family: var(--font-mono); font-size: 48px; font-weight: 700; line-height: 1; }
 
-/* ---------- Collapsible side panel (desktop) ---------- */
+/* ---------- Collapse button (desktop, lives in the side panel) ---------- */
 .collapse-btn { display: none; }
-@media (min-width: 1024px) {
-  .collapse-btn { display: inline-grid; }
-  html[data-sidebar="collapsed"] .app-shell { grid-template-columns: minmax(0, 1fr); }
-  html[data-sidebar="collapsed"] .sidebar { display: none; }
-}
+@media (min-width: 1024px) { .collapse-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; } }
 
 /* ---------- Select boxes: chevron with room from the edge ---------- */
 .select {
@@ -937,4 +933,68 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
 @media (min-width: 1024px) { .coffee-btn { display: inline-flex; } }
 @media (min-width: 1024px) and (max-width: 1279px) { .coffee-btn span { display: none; } .coffee-btn { padding: 0 10px; } }
 .sidebar .coffee-link .nav-ico { background: #ffd84d; color: #000; }
-@media (min-width: 1024px) { .sidebar .coffee-link { display: none; } }
+
+/* ---------- Side panel: top, scrolling middle, sticky bottom ---------- */
+.sidebar { overflow: hidden; gap: 0; padding: var(--space-4) var(--space-3) 0; }
+.sb-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-3); }
+.sb-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-5); padding-bottom: var(--space-3); scrollbar-width: thin; }
+.sb-foot { flex: none; border-top: 2px solid var(--ink); padding: var(--space-2) 0 var(--space-3); background: var(--paper); }
+button.nav-link { width: 100%; text-align: left; background: none; border: 0; font: inherit; }
+.rail-search { display: none; }
+.nav-sub .show-all { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Collapsed: an icon rail */
+.app-shell { transition: grid-template-columns 0.2s ease; }
+@media (min-width: 1024px) {
+  html[data-sidebar="collapsed"] .app-shell { grid-template-columns: 76px minmax(0, 1fr); }
+  html[data-sidebar="collapsed"] .sidebar { padding: var(--space-3) 10px 0; align-items: stretch; }
+  html[data-sidebar="collapsed"] .sb-top { flex-direction: column; justify-content: center; gap: var(--space-2); }
+  html[data-sidebar="collapsed"] .sidebar .label,
+  html[data-sidebar="collapsed"] .sidebar .nav-sub,
+  html[data-sidebar="collapsed"] .sidebar summary > .icon:last-child { display: none; }
+  html[data-sidebar="collapsed"] .sidebar .brand { padding: 0; justify-content: center; }
+  html[data-sidebar="collapsed"] .sidebar .brand-mark { width: 40px; height: 40px; }
+  html[data-sidebar="collapsed"] .sidebar .nav-link,
+  html[data-sidebar="collapsed"] .sidebar .nav-group > summary { justify-content: center; padding: 6px 0; }
+  html[data-sidebar="collapsed"] .sidebar .rail-search { display: flex; }
+  html[data-sidebar="collapsed"] .sidebar .nav { gap: 2px; }
+}
+
+/* ---------- Header: context hints and the Local hover card ---------- */
+.header-context { display: none; align-items: center; gap: var(--space-4); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.8125rem; }
+@media (min-width: 1100px) { .header-context { display: flex; } }
+.ctx-label { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
+.ctx-sep { width: 2px; height: 20px; background: var(--ink); }
+.ctx-hint { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-family: inherit; }
+.ctx-hint kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); box-shadow: 2px 2px 0 var(--shadow-ink); font: 700 0.75rem ui-monospace, Menlo, Consolas, monospace; color: var(--ink); }
+.local-wrap { position: relative; }
+.local-tip {
+  position: absolute; right: 0; top: calc(100% + 12px); width: min(340px, 90vw); z-index: 80;
+  background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 16px; padding: var(--space-4);
+  box-shadow: 4px 4px 0 var(--shadow-ink); visibility: hidden; opacity: 0; transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+.local-tip::before { content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px; }
+.local-tip p { margin: 0 0 var(--space-2); font-size: 0.9375rem; line-height: 1.5; }
+.local-tip p.muted { font-size: 0.875rem; }
+.tip-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.tip-head b { text-transform: uppercase; letter-spacing: 0.02em; font-size: 1rem; }
+.tip-ico { display: grid; place-items: center; width: 40px; height: 40px; background: #86e3a8; color: #000; border: 2px solid var(--ink); border-radius: 10px; }
+.tip-link { display: inline-block; margin-top: var(--space-1); font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.local-wrap:hover .local-tip, .local-wrap:focus-within .local-tip { visibility: visible; opacity: 1; transform: none; }
+.local-wrap[data-dismissed] .local-tip { visibility: hidden; opacity: 0; }
+@media (hover: none) { .local-tip { display: none; } }
+
+/* ---------- Smooth page changes ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .sidebar { view-transition-name: sidebar; }
+  .app-header { view-transition-name: header; }
+  .tabbar { view-transition-name: tabbar; }
+  ::view-transition-old(sidebar), ::view-transition-old(header), ::view-transition-old(tabbar) { display: none; }
+  ::view-transition-new(sidebar), ::view-transition-new(header), ::view-transition-new(tabbar) { animation: none; }
+  ::view-transition-old(root) { animation: 120ms ease-out both pb-fade-out; }
+  ::view-transition-new(root) { animation: 180ms ease-in both pb-fade-in; }
+}
+@keyframes pb-fade-out { to { opacity: 0; } }
+@keyframes pb-fade-in { from { opacity: 0; } }
