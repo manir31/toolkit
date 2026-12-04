@@ -6,6 +6,7 @@ import FavButton from '../../components/FavButton.astro';
 import ArtIcon from '../../components/ArtIcon.astro';
 import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
+import FormatConverter from '../../components/FormatConverter.astro';
 import { readyTools, categoryOf } from '../../data/tools';
 
 export function getStaticPaths() {
@@ -14,10 +15,10 @@ export function getStaticPaths() {
 
 const { tool } = Astro.props;
 const cat = categoryOf(tool.category);
-const related = readyTools.filter((t) => t.category === tool.category && t.slug !== tool.slug).slice(0, 4);
+const related = readyTools.filter((t) => t.category === tool.category && t.slug !== tool.slug && !t.variantOf).slice(0, 4);
 
 const modules = import.meta.glob('../../tools/*.astro', { eager: true }) as Record<string, any>;
-const ToolUI = modules[`../../tools/${tool.slug}.astro`].default;
+const ToolUI = tool.convert ? FormatConverter : modules[`../../tools/${tool.slug}.astro`].default;
 ---
 
 <Base
@@ -46,7 +47,7 @@ const ToolUI = modules[`../../tools/${tool.slug}.astro`].default;
   </div>
 
   <section class="workspace" aria-label={`${tool.name} workspace`}>
-    <ToolUI />
+    <ToolUI convert={tool.convert} />
   </section>
 
   <div class="info-grid">

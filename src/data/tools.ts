@@ -30,9 +30,13 @@ export type Tool = {
   popular?: boolean;
   /** Short steps shown under the tool on its page. */
   howTo?: string[];
+  /** Search friendly page that reuses another tool's icon and is left out of the sidebar list. */
+  variantOf?: string;
+  /** Set on "X to Y" picture pages, which use the shared FormatConverter. */
+  convert?: { fromLabel: string; toLabel: string; to: 'jpg' | 'png' | 'webp'; exts: string[] };
 };
 
-export const tools: Tool[] = [
+const baseTools: Tool[] = [
   {
     slug: 'image-compressor',
     name: 'Image Compressor',
@@ -584,6 +588,45 @@ export const tools: Tool[] = [
     ],
   },
 ];
+
+// "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.
+const formats = {
+  png: { label: 'PNG', exts: ['png'] },
+  jpg: { label: 'JPG', exts: ['jpg', 'jpeg', 'jfif'] },
+  webp: { label: 'WebP', exts: ['webp'] },
+  heic: { label: 'HEIC', exts: ['heic', 'heif'] },
+  avif: { label: 'AVIF', exts: ['avif'] },
+  gif: { label: 'GIF', exts: ['gif'] },
+  bmp: { label: 'BMP', exts: ['bmp'] },
+} as const;
+const pairs: [keyof typeof formats, 'jpg' | 'png' | 'webp'][] = [
+  ['png', 'jpg'], ['jpg', 'png'], ['webp', 'jpg'], ['webp', 'png'], ['jpg', 'webp'], ['png', 'webp'],
+  ['heic', 'jpg'], ['heic', 'png'], ['heic', 'webp'], ['avif', 'jpg'], ['avif', 'png'], ['avif', 'webp'],
+  ['gif', 'jpg'], ['gif', 'png'], ['gif', 'webp'], ['bmp', 'jpg'], ['bmp', 'png'],
+];
+const converterTools: Tool[] = pairs.map(([from, to]) => {
+  const f = formats[from];
+  const t = formats[to];
+  const extra = from === 'heic' ? 'Works with iPhone photos.' : to === 'jpg' ? 'Transparent areas become white.' : to === 'png' ? 'Keeps every pixel as it is.' : 'Makes smaller files for the web.';
+  return {
+    slug: `${from}-to-${to}`,
+    name: `${f.label} to ${t.label} Converter`,
+    category: 'images',
+    description: `Convert ${f.label} pictures to ${t.label}. ${extra}`,
+    icon: 'repeat',
+    status: 'ready',
+    variantOf: 'image-converter',
+    convert: { fromLabel: f.label, toLabel: t.label, to, exts: [...f.exts] },
+    howTo: [
+      `Drop your ${f.label} pictures onto the box, or tap it to choose them.`,
+      `They are turned into ${t.label} right away, on your device.`,
+      'Each converted picture shows its new size.',
+      'Download them one by one, or all together as a ZIP.',
+    ],
+  };
+});
+
+export const tools: Tool[] = [...baseTools, ...converterTools];
 
 export const readyTools = tools.filter((t) => t.status === 'ready');
 export const categoryOf = (slug: string) => categories.find((c) => c.slug === slug)!;

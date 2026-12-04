@@ -2,13 +2,14 @@
 // Pebblebox's own icon set. Usage: <ArtIcon name="json-formatter" size={28} />
 // Names are tool slugs, "cat-<category>" and "nav-<item>". See src/data/art-icons.ts.
 import { artIcons } from '../data/art-icons';
+import { tools } from '../data/tools';
 
 interface Props {
   name: string;
   size?: number;
 }
 const { name, size = 28 } = Astro.props;
-const inner = artIcons[name];
+const inner = artIcons[name] ?? artIcons[tools.find((t) => t.slug === name)?.variantOf ?? ''];
 if (!inner) throw new Error(`Unknown art icon: ${name}`);
 ---
 

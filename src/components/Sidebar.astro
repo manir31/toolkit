@@ -41,7 +41,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
             </summary>
             <div class="nav-sub">
               <a href={`/${c.slug}/`} aria-current={here(`/${c.slug}/`)}>All {c.name} tools</a>
-              {ready.map((t) => (
+              {ready.filter((t) => !t.variantOf).map((t) => (
                 <a href={`/tools/${t.slug}/`} aria-current={currentTool === t.slug ? 'page' : undefined}>{t.name}</a>
               ))}
               {soon > 0 && <span class="soon">{soon} coming soon</span>}
