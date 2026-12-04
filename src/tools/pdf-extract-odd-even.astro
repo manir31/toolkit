@@ -1,0 +1,82 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info"></p>
+  <div class="field-grid">
+    <label class="field">Keep
+      <select id="which" class="select"><option value="odd">Odd pages (1, 3, 5...)</option><option value="even">Even pages (2, 4, 6...)</option></select>
+    </label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="file-output" size={16} />Extract pages</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import { isPdf } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let file: File | null = null;
+  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement>(id)).value;
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const doc = await PDFDocument.load(await f.arrayBuffer());
+        file = f;
+        $('info').textContent = `${f.name}: ${doc.getPageCount()} pages.`;
+        $('work').hidden = false;
+        clearStatus(status);
+      } catch {
+        file = null;
+        $('work').hidden = true;
+        setStatus(status, 'error', `"${f.name}" could not be opened. It may be damaged or protected with a password.`);
+      }
+    },
+    isPdf,
+  );
+  $('clear').addEventListener('click', () => {
+    file = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('go').addEventListener('click', async () => {
+    if (!file) return;
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      let doc = await PDFDocument.load(await file.arrayBuffer());
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      let msg = '';
+      const out = await PDFDocument.create();
+      const total = doc.getPageCount(), want = val('which') === 'odd' ? 0 : 1, idx: number[] = [];
+      for (let i = want; i < total; i += 2) idx.push(i);
+      if (!idx.length) throw new Error('There are no pages of that kind in this file.');
+      (await out.copyPages(doc, idx)).forEach((p) => out.addPage(p));
+      doc = out;
+      msg = `Kept ${idx.length} ${val('which')} pages.`;
+      const bytes = await doc.save();
+      downloadBlob(`${baseName(file.name)}-odd-even.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', msg);
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'The PDF could not be saved. It may be protected with a password.');
+    } finally {
+      $<HTMLButtonElement>('go').disabled = false;
+    }
+  });
+</script>

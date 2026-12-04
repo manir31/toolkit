@@ -1,0 +1,97 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info"></p>
+  <div class="field-grid">
+    <label class="field">Prefix
+      <input id="prefix" class="input" type="text" value="ABC"  />
+    </label>
+    <label class="field">Start at
+      <input id="start" class="input" type="number" value="1" min="0" />
+    </label>
+    <label class="field">Number of digits
+      <input id="digits" class="input" type="number" value="6" min="1" max="10" />
+    </label>
+    <label class="field">Position
+      <select id="pos" class="select"><option value="br">Bottom right</option><option value="bc">Bottom centre</option><option value="bl">Bottom left</option><option value="tc">Top centre</option><option value="tr">Top right</option><option value="tl">Top left</option></select>
+    </label>
+    <label class="field">Text size
+      <input id="size" class="input" type="number" value="10" min="6" max="40" />
+    </label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="file-text" size={16} />Add Bates numbers</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import { isPdf } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let file: File | null = null;
+  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement>(id)).value;
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const doc = await PDFDocument.load(await f.arrayBuffer());
+        file = f;
+        $('info').textContent = `${f.name}: ${doc.getPageCount()} pages.`;
+        $('work').hidden = false;
+        clearStatus(status);
+      } catch {
+        file = null;
+        $('work').hidden = true;
+        setStatus(status, 'error', `"${f.name}" could not be opened. It may be damaged or protected with a password.`);
+      }
+    },
+    isPdf,
+  );
+  $('clear').addEventListener('click', () => {
+    file = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('go').addEventListener('click', async () => {
+    if (!file) return;
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      let doc = await PDFDocument.load(await file.arrayBuffer());
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      let msg = '';
+            const place = (page: any, text: string, pos: string, size: number) => {
+        const { width, height } = page.getSize();
+        const w = font.widthOfTextAtSize(text, size), margin = 28;
+        const x = pos[1] === 'l' ? margin : pos[1] === 'r' ? width - margin - w : (width - w) / 2;
+        const y = pos[0] === 'b' ? margin - size / 2 : height - margin - size / 2;
+        page.drawText(text, { x, y, size, font, color: rgb(0.1, 0.1, 0.1) });
+      };
+      const size = Math.min(40, Math.max(6, Number(val('size')) || 10)), start = Math.max(0, Math.floor(Number(val('start')) || 0)), dg = Math.min(10, Math.max(1, Math.floor(Number(val('digits')) || 6)));
+      doc.getPages().forEach((p, i) => place(p, val('prefix') + String(start + i).padStart(dg, '0'), val('pos'), size));
+      msg = `Numbered ${doc.getPageCount()} pages, from ${val('prefix')}${String(start).padStart(dg, '0')}.`;
+      const bytes = await doc.save();
+      downloadBlob(`${baseName(file.name)}-bates.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', msg);
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'The PDF could not be saved. It may be protected with a password.');
+    } finally {
+      $<HTMLButtonElement>('go').disabled = false;
+    }
+  });
+</script>

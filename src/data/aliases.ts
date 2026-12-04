@@ -150,4 +150,13 @@ export const aliasDefs: [string, string, string, string][] = [
   ['compound-interest', 'Compound Interest', 'See how savings grow with compound interest.', 'compound-interest-calculator'],
   ['percentage-change', 'Percentage Change', 'Find how much a number went up or down in percent.', 'percentage-increase-calculator'],
   ['bytes-converter', 'Bytes Converter', 'Change bytes into KB, MB, GB and back.', 'data-storage-converter'],
+  // More PDF names
+  ['pdf-structure', 'PDF Structure Viewer', 'See how a PDF is built: pages, pictures, fonts and form fields.', 'pdf-inspector'],
+  ['pdf-version', 'PDF Version Checker', 'Find out which PDF version a file uses.', 'pdf-inspector'],
+  ['pdf-fonts', 'PDF Font Checker', 'List the fonts used in a PDF.', 'pdf-inspector'],
+  ['pdf-attachments', 'PDF Attachments Viewer', 'See which files are attached inside a PDF.', 'pdf-inspector'],
+  ['pdf-color-space', 'PDF Color Space Checker', 'See which colour spaces the pictures in a PDF use.', 'pdf-inspector'],
+  ['pdf-page-dimensions', 'PDF Page Dimensions', 'Find the exact page sizes in a PDF, in millimetres.', 'pdf-inspector'],
+  ['pdf-size-analyzer', 'PDF Size Analyzer', 'See what makes a PDF file big: pictures, fonts or content.', 'pdf-inspector'],
+  ['pdf-presentation', 'PDF Presentation Mode', 'Show a PDF full screen like a slide deck.', 'pdf-viewer'],
 ];

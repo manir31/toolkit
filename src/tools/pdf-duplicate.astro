@@ -1,0 +1,86 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info"></p>
+  <div class="field-grid">
+    <label class="field">Copies
+      <input id="times" class="input" type="number" value="2" min="1" max="50" />
+    </label>
+    <label class="field">Repeat
+      <select id="mode" class="select"><option value="each">Each page in a row (1, 1, 2, 2)</option><option value="all">The whole file (1, 2, 1, 2)</option></select>
+    </label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="copy" size={16} />Duplicate pages</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import { isPdf } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let file: File | null = null;
+  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement>(id)).value;
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const doc = await PDFDocument.load(await f.arrayBuffer());
+        file = f;
+        $('info').textContent = `${f.name}: ${doc.getPageCount()} pages.`;
+        $('work').hidden = false;
+        clearStatus(status);
+      } catch {
+        file = null;
+        $('work').hidden = true;
+        setStatus(status, 'error', `"${f.name}" could not be opened. It may be damaged or protected with a password.`);
+      }
+    },
+    isPdf,
+  );
+  $('clear').addEventListener('click', () => {
+    file = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('go').addEventListener('click', async () => {
+    if (!file) return;
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      let doc = await PDFDocument.load(await file.arrayBuffer());
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      let msg = '';
+      const times = Math.min(50, Math.max(1, Math.floor(Number(val('times')) || 2))), total = doc.getPageCount(), idx: number[] = [];
+      if (total * times > 2000) throw new Error('That would make more than 2000 pages. Use fewer copies.');
+      if (val('mode') === 'each') for (let i = 0; i < total; i++) for (let k = 0; k < times; k++) idx.push(i);
+      else for (let k = 0; k < times; k++) for (let i = 0; i < total; i++) idx.push(i);
+      const out = await PDFDocument.create();
+      (await out.copyPages(doc, idx)).forEach((p) => out.addPage(p));
+      doc = out;
+      msg = `Made a PDF with ${idx.length} pages.`;
+      const bytes = await doc.save();
+      downloadBlob(`${baseName(file.name)}-copies.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', msg);
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'The PDF could not be saved. It may be protected with a password.');
+    } finally {
+      $<HTMLButtonElement>('go').disabled = false;
+    }
+  });
+</script>

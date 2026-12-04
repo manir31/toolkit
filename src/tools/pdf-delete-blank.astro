@@ -1,0 +1,69 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+<div id="work" hidden>
+  <p class="muted" id="info"></p>
+  <div class="field-grid">
+    <label class="field">How strict: <b id="tol-label">2</b>
+      <input id="tol" class="range" type="range" min="1" max="10" value="2" />
+    </label>
+  </div>
+  <p class="muted">Low keeps pages with even a faint mark. High also removes pages that only have a speck or a scan shadow.</p>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="file-minus" size={16} />Remove blank pages</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { isPdf, openPdfJs, renderPage, closePdf } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, nextFrame } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let file: File | null = null;
+  $('tol').addEventListener('input', () => ($('tol-label').textContent = $<HTMLInputElement>('tol').value));
+  setupDropzone($('zone'), ([f]) => { file = f; $('info').textContent = f.name; $('work').hidden = false; clearStatus(status); }, isPdf);
+  $('clear').addEventListener('click', () => { file = null; $('work').hidden = true; clearStatus(status); });
+
+  $('go').addEventListener('click', async () => {
+    if (!file) return;
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      const view = await openPdfJs(file);
+      const n = view.numPages, tol = Number($<HTMLInputElement>('tol').value);
+      // A page counts as blank when almost no pixel is darker than light grey.
+      const limit = tol * 0.0004;
+      const keep: number[] = [];
+      for (let p = 1; p <= n; p++) {
+        setStatus(status, 'info', `Looking at page ${p} of ${n}...`);
+        await nextFrame();
+        const c = await renderPage(view, p, 0.5);
+        const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+        let ink = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] < 215 || d[i + 1] < 215 || d[i + 2] < 215) ink++;
+        if (ink / (d.length / 4) > limit) keep.push(p - 1);
+      }
+      await closePdf(view);
+      if (keep.length === n) { setStatus(status, 'success', 'No blank pages found, so nothing was changed.'); return; }
+      if (!keep.length) { setStatus(status, 'error', 'Every page looks blank. Try a lower strictness.'); return; }
+      const src = await PDFDocument.load(await file.arrayBuffer());
+      const out = await PDFDocument.create();
+      (await out.copyPages(src, keep)).forEach((pg) => out.addPage(pg));
+      downloadBlob(`${baseName(file.name)}-no-blanks.pdf`, new Blob([(await out.save()) as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', `Removed ${n - keep.length} blank page${n - keep.length === 1 ? '' : 's'}. ${keep.length} left.`);
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'Could not read this PDF.');
+    } finally {
+      $<HTMLButtonElement>('go').disabled = false;
+    }
+  });
+</script>

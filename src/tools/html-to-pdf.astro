@@ -1,0 +1,53 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">HTML
+  <textarea id="src" class="textarea" rows="12" spellcheck="false" placeholder="Paste HTML here" aria-label="HTML"></textarea>
+</label>
+<div class="controls">
+  <label class="btn btn-secondary btn-sm" for="file"><Icon name="file-up" size={16} />Open a file</label>
+  <input type="file" id="file" accept=".html,.htm,text/html" class="sr-only" aria-label="Open a file" />
+</div>
+<div class="field-grid">
+  <label class="field">Page
+    <select id="orient" class="select"><option value="p">A4 portrait</option><option value="l">A4 landscape</option></select>
+  </label>
+  <label class="field">Text size
+    <input id="size" class="input" type="number" min="8" max="36" value="11" inputmode="numeric" />
+  </label>
+</div>
+<p class="muted">This makes a clean text PDF. Pictures and styling are not kept.</p>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="file-down" size={16} />Make PDF</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { blocksToPdf, htmlToBlocks } from '../scripts/doc-pdf';
+
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let name = 'page';
+  $('file').addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    name = f.name.replace(/\.[^.]+$/, '') || name;
+    $<HTMLTextAreaElement>('src').value = await f.text();
+  });
+  $('go').addEventListener('click', async () => {
+    const text = $<HTMLTextAreaElement>('src').value;
+    if (!text.trim()) return setStatus($('status'), 'error', 'Paste or open some HTML first.');
+    try {
+      const html = text;
+      const blocks = htmlToBlocks(html);
+      if (!blocks.length) throw new Error('No text was found.');
+      const size = Math.min(36, Math.max(8, Number($<HTMLInputElement>('size').value) || 11));
+      const { bytes, pages } = await blocksToPdf(blocks, { landscape: $<HTMLSelectElement>('orient').value === 'l', size });
+      downloadBlob(`${name}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus($('status'), 'success', `Your PDF has ${pages} page${pages === 1 ? '' : 's'}.`);
+    } catch (e) {
+      setStatus($('status'), 'error', (e as Error).message || 'Could not make the PDF.');
+    }
+  });
+</script>
