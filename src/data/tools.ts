@@ -1450,6 +1450,48 @@ const baseTools: Tool[] = [
       'Download each picture as PNG or JPG.',
     ],
   },
+  {
+    slug: 'text-to-speech',
+    name: 'Text to Speech',
+    category: 'media',
+    description: 'Have your browser read text out loud.',
+    icon: 'audio-lines',
+    status: 'ready',
+    howTo: [
+      'Type or paste your text.',
+      'Pick a voice, a speed and a pitch.',
+      'Press Read aloud. Pause or stop whenever you like.',
+      'Voices come from your device, so the list can differ between browsers.',
+    ],
+  },
+  {
+    slug: 'placeholder-image-generator',
+    name: 'Placeholder Image Generator',
+    category: 'design',
+    description: 'Make a plain placeholder picture of any size.',
+    icon: 'image',
+    status: 'ready',
+    howTo: [
+      'Type the width and height you need.',
+      'Pick the colours and, if you like, your own text.',
+      'Check the preview.',
+      'Download it as PNG, JPG or WebP.',
+    ],
+  },
+  {
+    slug: 'image-color-picker',
+    name: 'Image Color Picker',
+    category: 'design',
+    description: 'Click a picture to read the exact colour of any spot.',
+    icon: 'pipette',
+    status: 'ready',
+    howTo: [
+      'Drop a picture onto the box.',
+      'Click or tap any spot on it.',
+      'Copy the HEX or RGB value.',
+      'Every colour you pick stays in the row below.',
+    ],
+  },
 ];
 
 // "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.

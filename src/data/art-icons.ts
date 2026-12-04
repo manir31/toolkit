@@ -36,6 +36,9 @@ export const artIcons: Record<string, string> = {
   'video-to-mp3': `<circle cx="10" cy="23.5" r="4" ${o('n')}/><circle cx="23" cy="20.5" r="4" ${o('n')}/><path d="M14 23.5V7.5l13-3v16M14 12.5l13-3" ${o()}/>`,
   'voice-recorder': `<rect x="11" y="3.5" width="10" height="16" rx="5" ${o('p')}/><path d="M6.5 15a9.5 9.5 0 0 0 19 0M16 24.5v4M11.5 28.5h9" ${o()}/>`,
   'screen-recorder': `<rect x="3.5" y="5.5" width="25" height="17" rx="3.5" ${o('c')}/><circle cx="16" cy="14" r="4.5" ${o('k')}/><path d="M10 28h12M16 22.5V28" ${o()}/>`,
+  'text-to-speech': `<path d="M4.5 12.5h5l7-6v19l-7-6h-5Z" ${o('y')}/><path d="M21 11a6.5 6.5 0 0 1 0 10M24.5 7.5a11.5 11.5 0 0 1 0 17" ${o()}/>`,
+  'placeholder-image-generator': `<rect x="3.5" y="5.5" width="25" height="21" rx="3.5" ${o('n')}/><path d="M3.5 5.5l25 21M28.5 5.5l-25 21" ${o()}/><circle cx="21.5" cy="11.5" r="2.5" ${o('y')}/>`,
+  'image-color-picker': `<rect x="3.5" y="9.5" width="19" height="19" rx="3.5" ${o('c')}/><path d="M12 22l9-9 3 3-9 9ZM21 13l3.5-3.5a2.1 2.1 0 0 1 3 3L24 16" ${o('w')}/>`,
   'video-to-gif': `<rect x="3.5" y="6.5" width="25" height="19" rx="3.5" ${o('c')}/><path d="M10 13v6a3 3 0 0 0 5 0M12 16h3M19 13v6M22 19v-6h3" ${o()}/>`,
   'video-frame-extractor': `<rect x="3.5" y="5.5" width="25" height="21" rx="3.5" ${o('y')}/><path d="M3.5 11h25M3.5 21h25M9 5.5v5.5M16 5.5v5.5M23 5.5v5.5M9 21v5.5M16 21v5.5M23 21v5.5" ${o()}/><circle cx="16" cy="16" r="2.5" ${o('w')}/>`,
 
