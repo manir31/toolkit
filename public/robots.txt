@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://pebblebox.site/sitemap-index.xml
