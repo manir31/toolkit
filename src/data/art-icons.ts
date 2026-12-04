@@ -39,6 +39,11 @@ export const artIcons: Record<string, string> = {
   'text-to-speech': `<path d="M4.5 12.5h5l7-6v19l-7-6h-5Z" ${o('y')}/><path d="M21 11a6.5 6.5 0 0 1 0 10M24.5 7.5a11.5 11.5 0 0 1 0 17" ${o()}/>`,
   'placeholder-image-generator': `<rect x="3.5" y="5.5" width="25" height="21" rx="3.5" ${o('n')}/><path d="M3.5 5.5l25 21M28.5 5.5l-25 21" ${o()}/><circle cx="21.5" cy="11.5" r="2.5" ${o('y')}/>`,
   'image-color-picker': `<rect x="3.5" y="9.5" width="19" height="19" rx="3.5" ${o('c')}/><path d="M12 22l9-9 3 3-9 9ZM21 13l3.5-3.5a2.1 2.1 0 0 1 3 3L24 16" ${o('w')}/>`,
+  'wifi-qr-code-generator': `<path d="M4.5 12a16 16 0 0 1 23 0M8.5 16.5a10.5 10.5 0 0 1 15 0M12.5 21a5 5 0 0 1 7 0" ${o()}/><circle cx="16" cy="25.5" r="2.4" ${o('p')}/>`,
+  'text-diff-checker': `<rect x="3.5" y="5.5" width="11" height="21" rx="2.5" ${o('k')}/><rect x="17.5" y="5.5" width="11" height="21" rx="2.5" ${o('g')}/><path d="M6.5 11h5M6.5 16h5M20.5 11h5M20.5 21h5" ${o()}/>`,
+  'stopwatch-timer': `<circle cx="16" cy="18" r="10" ${o('y')}/><path d="M16 18v-5.5M12.5 3.5h7M16 3.5V8M25 8l-2 2" ${o()}/>`,
+  'text-to-pdf': `<path d="M7.5 3.5h12l6 6v19h-18Z" ${o('w')}/><path d="M19.5 3.5v6h6" ${o()}/><path d="M11 15h10M11 19h10M11 23h6" ${o()}/>`,
+  'list-randomizer': `<rect x="4.5" y="4.5" width="23" height="23" rx="5" ${o('c')}/><circle cx="11" cy="11" r="1.8" ${o('w')}/><circle cx="21" cy="11" r="1.8" ${o('w')}/><circle cx="16" cy="16" r="1.8" ${o('w')}/><circle cx="11" cy="21" r="1.8" ${o('w')}/><circle cx="21" cy="21" r="1.8" ${o('w')}/>`,
   'video-to-gif': `<rect x="3.5" y="6.5" width="25" height="19" rx="3.5" ${o('c')}/><path d="M10 13v6a3 3 0 0 0 5 0M12 16h3M19 13v6M22 19v-6h3" ${o()}/>`,
   'video-frame-extractor': `<rect x="3.5" y="5.5" width="25" height="21" rx="3.5" ${o('y')}/><path d="M3.5 11h25M3.5 21h25M9 5.5v5.5M16 5.5v5.5M23 5.5v5.5M9 21v5.5M16 21v5.5M23 21v5.5" ${o()}/><circle cx="16" cy="16" r="2.5" ${o('w')}/>`,
 
