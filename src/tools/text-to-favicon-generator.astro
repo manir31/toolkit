@@ -1,0 +1,85 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Letter or emoji
+    <input id="t" class="input" type="text" value="P" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Background
+    <input id="bg" class="input" type="color" value="#7c3aed" />
+  </label>
+  <label class="field">Text colour
+    <input id="fg" class="input" type="color" value="#ffffff" />
+  </label>
+  <label class="field">Shape
+    <select id="s" class="select"><option value="round">Rounded square</option><option value="circle">Circle</option><option value="square">Square</option></select>
+  </label>
+</div>
+<div id="pv" style="width:96px;height:96px;margin-bottom:12px" aria-hidden="true"></div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">SVG and link tag</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const t = [...(val('t') || 'P')].slice(0, 2).join('').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const r = val('s') === 'circle' ? 50 : val('s') === 'round' ? 18 : 0;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="${r}" fill="${val('bg')}"/><text x="50" y="68" text-anchor="middle" font-size="${[...t].length > 1 ? 46 : 64}" font-weight="800" font-family="system-ui, sans-serif" fill="${val('fg')}">${t}</text></svg>`;
+    return `${svg}\n\n<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(svg)}">`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      { const p = document.getElementById('pv'); const m = out.match(/<svg[\s\S]*?<\/svg>/); if (p) p.innerHTML = m ? m[0] : ''; }
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['t', 'bg', 'fg', 's'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('favicon.svg', output.value);
+  });
+  update();
+</script>

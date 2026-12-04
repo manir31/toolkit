@@ -1,0 +1,86 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Points: <b id="p-label">6</b>
+    <input id="p" class="range" type="range" min="3" max="12" value="6" />
+  </label>
+  <label class="field">Randomness: <b id="r-label">30</b>
+    <input id="r" class="range" type="range" min="5" max="60" value="30" />
+  </label>
+  <label class="field">Colour
+    <input id="c" class="input" type="color" value="#f472b6" />
+  </label>
+</div>
+<div class="controls"><button type="button" class="btn" id="regen"><Icon name="refresh-cw" size={16} />Generate again</button></div>
+<div id="pv" style="max-width:420px;margin-bottom:12px;border:2px solid #0a0a0a;border-radius:12px;overflow:hidden;background:#fff" aria-hidden="true"></div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">SVG</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const n = num('p'), rnd = num('r') / 100, R = 100, pts: [number, number][] = [];
+    const u = crypto.getRandomValues(new Uint32Array(n));
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, r = R * (1 - rnd / 2 + (u[i] / 4294967295) * rnd); pts.push([110 + Math.cos(a) * r, 110 + Math.sin(a) * r]); }
+    const m = (i: number) => pts[(i + n) % n];
+    let d = `M${((m(0)[0] + m(n - 1)[0]) / 2).toFixed(1)} ${((m(0)[1] + m(n - 1)[1]) / 2).toFixed(1)}`;
+    for (let i = 0; i < n; i++) { const p = m(i), q = m(i + 1); d += ` Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${((p[0] + q[0]) / 2).toFixed(1)} ${((p[1] + q[1]) / 2).toFixed(1)}`; }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" style="width:100%;max-width:320px;height:auto"><path d="${d} Z" fill="${val('c')}"/></svg>`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      { const p = document.getElementById('pv'); if (p) p.innerHTML = out; }
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['p', 'r', 'c'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('blob.svg', output.value);
+  });
+  update();
+</script>

@@ -1,0 +1,83 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Colour 1
+    <input id="a" class="input" type="color" value="#7c3aed" />
+  </label>
+  <label class="field">Colour 2
+    <input id="b" class="input" type="color" value="#ec4899" />
+  </label>
+  <label class="field">Colour 3
+    <input id="c" class="input" type="color" value="#f59e0b" />
+  </label>
+  <label class="field check"><input id="u3" type="checkbox" checked /> Use the third colour</label>
+  <label class="field">Angle: <b id="g-label">90</b>
+    <input id="g" class="range" type="range" min="0" max="360" value="90" />
+  </label>
+</div>
+<p id="pv" style="font:800 3rem/1.2 system-ui;margin:0 0 1rem" aria-hidden="true">Gradient text</p>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">CSS</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    return `background: linear-gradient(${num('g')}deg, ${val('a')}, ${val('b')}${chk('u3') ? ', ' + val('c') : ''});\n-webkit-background-clip: text;\nbackground-clip: text;\n-webkit-text-fill-color: transparent;\ncolor: transparent;`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      { const p = document.getElementById('pv'); if (p) p.setAttribute('style', 'font:800 3rem/1.2 system-ui;margin:0 0 1rem;' + out.replace(/\n\s*/g, ' ')); }
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['a', 'b', 'c', 'u3', 'g'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('gradient-text.css', output.value);
+  });
+  update();
+</script>
