@@ -163,4 +163,5 @@ export const aliasDefs: [string, string, string, string][] = [
   ['css-playground', 'CSS Playground', 'Try CSS on your own HTML and see the result live.', 'html-playground'],
   ['javascript-playground', 'JavaScript Playground', 'Run JavaScript in your browser and see the result.', 'html-playground'],
   ['markdown-preview', 'Markdown Preview', 'See how your Markdown will look as you type it.', 'markdown-editor'],
+  ['file-size-analyzer', 'File Size Analyzer', 'See how big your files are and which types take the most space.', 'folder-inspector'],
 ];

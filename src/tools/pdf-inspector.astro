@@ -32,7 +32,7 @@ import Icon from '../components/Icon.astro';
 
   function section(title: string, rows: [string, string][]) {
     const h = document.createElement('h2'); h.className = 'panel-head'; h.textContent = title;
-    const wrap = document.createElement('div'); wrap.className = 'table-wrap';
+    const wrap = document.createElement('div'); wrap.className = 'table-wrap'; wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', title);
     const t = document.createElement('table'); t.className = 'data-table';
     const tb = document.createElement('tbody');
     rows.forEach(([k, v]) => { const tr = document.createElement('tr'); const a = document.createElement('th'); a.scope = 'row'; a.textContent = k; const b = document.createElement('td'); b.textContent = v; tr.append(a, b); tb.append(tr); });

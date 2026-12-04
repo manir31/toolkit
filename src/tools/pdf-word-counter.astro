@@ -10,7 +10,7 @@ import Icon from '../components/Icon.astro';
 </div>
 <div id="work" hidden>
   <div class="stat-grid" id="stats"></div>
-  <div class="table-wrap size-table"><table class="data-table" id="tbl"><thead><tr><th>Page</th><th>Words</th><th>Characters</th></tr></thead><tbody></tbody></table></div>
+  <div class="table-wrap size-table" tabindex="0" role="region" aria-label="Details table"><table class="data-table" id="tbl"><thead><tr><th>Page</th><th>Words</th><th>Characters</th></tr></thead><tbody></tbody></table></div>
   <div class="controls"><button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button></div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>

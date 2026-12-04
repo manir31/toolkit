@@ -1,0 +1,44 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" multiple aria-label="Choose files" />
+  <Icon name="copy" size={32} />
+  <b>Drop many files here or tap to choose</b>
+  <span class="muted">Find files with exactly the same content, even under different names. Nothing is uploaded.</span>
+</div>
+<div class="controls"><button type="button" class="btn btn-secondary btn-sm" id="pickdir"><Icon name="folder-open" size={16} />Choose a whole folder</button><input type="file" id="dir" class="sr-only" webkitdirectory multiple aria-label="Choose a folder" /></div>
+<div id="work" hidden><pre class="result-box" id="out" style="white-space:pre-wrap;word-break:break-all"></pre></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setupDropzone, setStatus, formatBytes, nextFrame } from '../scripts/tool-utils';
+  import { sha256Hex } from '../scripts/file-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  async function run(files: File[]) {
+    if (files.length < 2) return setStatus($('status'), 'error', 'Choose at least two files.');
+    const bySize = new Map<number, File[]>();
+    files.forEach((f) => bySize.set(f.size, [...(bySize.get(f.size) ?? []), f]));
+    const cand = [...bySize.values()].filter((g) => g.length > 1);
+    const groups: File[][] = [];
+    let done = 0; const total = cand.reduce((n, g) => n + g.length, 0);
+    for (const g of cand) {
+      const by = new Map<string, File[]>();
+      for (const f of g) {
+        setStatus($('status'), 'info', `Checking file ${++done} of ${total}...`); await nextFrame();
+        if (f.size > 1024 ** 3) continue;
+        const h = await sha256Hex(f); by.set(h, [...(by.get(h) ?? []), f]);
+      }
+      by.forEach((v) => v.length > 1 && groups.push(v));
+    }
+    const name = (f: File) => (f.webkitRelativePath || f.name);
+    const wasted = groups.reduce((n, g) => n + g[0].size * (g.length - 1), 0);
+    $('out').textContent = groups.length ? `Found ${groups.length} set${groups.length === 1 ? '' : 's'} of identical files. Removing the extra copies would save ${formatBytes(wasted)}.\n\n` + groups.map((g, i) => `Set ${i + 1} (${formatBytes(g[0].size)} each)\n${g.map((f) => '  ' + name(f)).join('\n')}`).join('\n\n') : `No duplicates among ${files.length} files.`;
+    $('work').hidden = false;
+    setStatus($('status'), 'success', groups.length ? `${groups.length} duplicate set${groups.length === 1 ? '' : 's'} found.` : 'No duplicates found.');
+  }
+  setupDropzone($('zone'), (f) => run(f));
+  $('pickdir').addEventListener('click', () => $('dir').click());
+  $('dir').addEventListener('change', (e) => { const l = (e.target as HTMLInputElement).files; if (l) run([...l]); });
+</script>

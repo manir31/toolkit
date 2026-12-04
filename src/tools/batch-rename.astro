@@ -1,0 +1,80 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" multiple aria-label="Choose files" />
+  <Icon name="files" size={32} />
+  <b>Drop files here or tap to choose</b>
+  <span class="muted">Rename many files at once and get them back in one ZIP. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div class="field-grid">
+    <label class="field">Find<input id="find" class="input" type="text" /></label>
+    <label class="field">Replace with<input id="rep" class="input" type="text" /></label>
+    <label class="field">Add before the name<input id="pre" class="input" type="text" /></label>
+    <label class="field">Add after the name<input id="suf" class="input" type="text" /></label>
+    <label class="field">Numbering
+      <select id="num" class="select"><option value="none">No numbers</option><option value="after">Number at the end</option><option value="before">Number at the start</option><option value="only">Replace the name with a number</option></select>
+    </label>
+    <label class="field">Start at<input id="start" class="input" type="number" value="1" min="0" /></label>
+    <label class="field">Digits<input id="digits" class="input" type="number" value="3" min="1" max="8" /></label>
+    <label class="field">Letters
+      <select id="case" class="select"><option value="keep">Keep as they are</option><option value="lower">all lowercase</option><option value="upper">ALL UPPERCASE</option><option value="kebab">kebab-case</option><option value="snake">snake_case</option></select>
+    </label>
+  </div>
+  <div class="table-wrap size-table" tabindex="0" role="region" aria-label="Details table"><table class="data-table"><thead><tr><th scope="col">Before</th><th scope="col">After</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="package" size={16} />Download renamed files (ZIP)</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { zipSync } from 'fflate';
+  import { setupDropzone, setStatus, clearStatus, downloadBlob } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  let files: File[] = [];
+  function names(): string[] {
+    const used = new Map<string, number>();
+    return files.map((f, i) => {
+      const dot = f.name.lastIndexOf('.'), ext = dot > 0 ? f.name.slice(dot) : '', stem = dot > 0 ? f.name.slice(0, dot) : f.name;
+      let s = v('find') ? stem.split(v('find')).join(v('rep')) : stem;
+      const n = String(Number(v('start') || 0) + i).padStart(Math.min(8, Math.max(1, Number(v('digits')) || 1)), '0');
+      const nm = v('num');
+      if (nm === 'only') s = n; else if (nm === 'before') s = `${n}-${s}`; else if (nm === 'after') s = `${s}-${n}`;
+      s = v('pre') + s + v('suf');
+      const c = v('case');
+      if (c === 'lower') s = s.toLowerCase(); else if (c === 'upper') s = s.toUpperCase();
+      else if (c === 'kebab' || c === 'snake') s = s.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, c === 'kebab' ? '-' : '_').replace(/^[-_]+|[-_]+$/g, '').toLowerCase();
+      s = s.replace(/[\\/:*?"<>|]/g, '_') || 'file';
+      let out = s + (c === 'upper' ? ext.toUpperCase() : ext);
+      const k = out.toLowerCase(), seen = used.get(k) ?? 0; used.set(k, seen + 1);
+      if (seen) out = `${s}-${seen + 1}${ext}`;
+      return out;
+    });
+  }
+  function render() {
+    const to = names(), tb = $('rows'); tb.replaceChildren();
+    files.slice(0, 200).forEach((f, i) => { const tr = document.createElement('tr'); [f.name, to[i]].forEach((t) => { const td = document.createElement('td'); td.style.wordBreak = 'break-all'; td.textContent = t; tr.append(td); }); tb.append(tr); });
+    $('work').hidden = files.length === 0;
+  }
+  ['find', 'rep', 'pre', 'suf', 'num', 'start', 'digits', 'case'].forEach((id) => { $(id).addEventListener('input', render); $(id).addEventListener('change', render); });
+  setupDropzone($('zone'), (added) => { files = files.concat(added); clearStatus($('status')); render(); });
+  $('clear').addEventListener('click', () => { files = []; clearStatus($('status')); render(); });
+  $('go').addEventListener('click', async () => {
+    const total = files.reduce((n, f) => n + f.size, 0);
+    if (total > 600 * 1024 ** 2) return setStatus($('status'), 'error', 'These files are over 600 MB together. Rename fewer at a time.');
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      setStatus($('status'), 'info', 'Packing the files...');
+      const to = names(), entries: Record<string, Uint8Array> = {};
+      for (let i = 0; i < files.length; i++) entries[to[i]] = new Uint8Array(await files[i].arrayBuffer());
+      downloadBlob('renamed-files.zip', new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: 'application/zip' }));
+      setStatus($('status'), 'success', `Renamed ${files.length} file${files.length === 1 ? '' : 's'}.`);
+    } catch (e) { setStatus($('status'), 'error', (e as Error).message || 'Could not make the ZIP.'); }
+    finally { $<HTMLButtonElement>('go').disabled = false; }
+  });
+</script>
