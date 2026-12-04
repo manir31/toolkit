@@ -1,35 +1,103 @@
 ---
 import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
 ---
 
-<Base title="Privacy" description="How this site handles your data: tools run in your browser and nothing you enter is uploaded.">
-  <article class="prose-page">
-    <h1>Privacy</h1>
-    <p>
-      The tools on this site run entirely in your browser. The text, files and settings you use are processed on your
-      own device and are not sent to a server.
-    </p>
+<Base title="Privacy" description="Your files stay on your device. Pebblebox tools run in your browser and nothing you open is uploaded.">
+  <article class="info-page">
+    <div class="privacy-hero">
+      <span class="eyebrow">Privacy</span>
+      <h1>Your files stay <span class="hl">here.</span></h1>
+      <p>Your files are processed inside this browser. Nothing is uploaded. No account is needed. What is stored, is stored in this browser, and you can erase it at any time.</p>
+    </div>
 
-    <h2>What stays on your device</h2>
-    <ul>
-      <li>Everything you type or choose inside a tool.</li>
-      <li>Your favourite tools and your recently used tools. These are saved in your browser's local storage and you can clear them by clearing site data.</li>
-    </ul>
+    <section class="info-row">
+      <h2>What happens to your files</h2>
+      <div>
+        <p>When you choose a file, the browser lets the page read that file only. The tool reads it into memory and works on it with code running on your device: JavaScript, the canvas and the audio tools built into your browser.</p>
+        <p>Results are made on your device and saved through your browser's normal download. There is no server that receives your files, and no tool sends anything you type to another place.</p>
+      </div>
+    </section>
 
-    <h2>What this site does not do</h2>
-    <ul>
-      <li>It does not ask you to create an account.</li>
-      <li>It does not upload your files or text.</li>
-      <li>It does not use cookies for tracking.</li>
-    </ul>
+    <section class="info-row">
+      <h2>What the network is used for</h2>
+      <div>
+        <p>The only requests are for the site's own pages, code and styles, from the host, like any website. Some tools load extra code of their own, such as the PDF reader, only when you open them. That code comes from this same site.</p>
+        <p>SVG pictures are drawn by your browser from a copy of your file, and the tools do not load anything from other websites while you work.</p>
+      </div>
+    </section>
 
-    <h2>Hosting</h2>
-    <p>
-      The site is delivered as static files by Cloudflare Pages. Like any web host, Cloudflare may see basic request
-      information such as your IP address when your browser loads a page.
-    </p>
+    <section class="info-row">
+      <h2>What is stored on this device</h2>
+      <div>
+        <p>Using your browser's local storage:</p>
+        <ul>
+          <li>Your favourite tools.</li>
+          <li>Your recently used tools. You can turn this off in Settings.</li>
+          <li>Your settings.</li>
+        </ul>
+        <p>Your files, and what you type into a tool, are never stored. Clearing site data in your browser, or the button below, removes everything.</p>
+        <div class="storage-card">
+          <div><b id="size">0 B</b> stored by Pebblebox<br /><span class="muted">In this browser only. Not synced.</span></div>
+          <a class="btn btn-secondary btn-sm" href="/settings/"><Icon name="settings" size={16} />Open Settings</a>
+        </div>
+      </div>
+    </section>
 
-    <h2>Changes</h2>
-    <p>If this changes, for example when analytics or ads are added later, this page will be updated first.</p>
+    <section class="info-row">
+      <h2>Browser support</h2>
+      <div>
+        <p>Some features depend on your browser. This is what yours supports right now.</p>
+        <ul class="caps" id="caps"></ul>
+      </div>
+    </section>
+
+    <section class="info-row">
+      <h2>Limitations</h2>
+      <div>
+        <p>Browsers limit the memory each tab can use. Very large pictures, PDFs or videos may be too big. When that happens the tool tells you, and nothing is lost.</p>
+        <p>Some formats cannot be opened by every browser, such as HEIC photos. PDFs protected with a password cannot be opened. Scanned PDFs cannot be turned into text, because there is no text reading from pictures. Compressing a PDF on your device cannot always match desktop software, and the video compressor runs in real time, so the tab has to stay open.</p>
+      </div>
+    </section>
+
+    <section class="info-row">
+      <h2>Visit counts</h2>
+      <div>
+        <p>Pebblebox does not run analytics, does not set tracking cookies and does not show ads today. Our host, Cloudflare, sees the same basic request details as any web host, such as your IP address when a page loads.</p>
+        <p>If this ever changes, for example when analytics or ads are added, this page will be updated first.</p>
+      </div>
+    </section>
+
+    <section class="info-row">
+      <h2>Questions</h2>
+      <div><p>Questions about privacy or how a tool handles your files? Visit the <a href="/contact/">Contact page</a>.</p></div>
+    </section>
   </article>
 </Base>
+
+<script>
+  import { usedBytes } from '../scripts/store';
+  import { formatBytes } from '../scripts/tool-utils';
+  import { canEncode } from '../scripts/image-utils';
+
+  document.getElementById('size')!.textContent = formatBytes(usedBytes());
+
+  async function run() {
+    const list = document.getElementById('caps')!;
+    const add = (ok: boolean, name: string, note: string) => {
+      const li = document.createElement('li');
+      li.dataset.ok = String(ok);
+      li.innerHTML = '<span class="cap-box" aria-hidden="true"></span><span><b></b> <span class="muted"></span></span>';
+      li.querySelector('b')!.textContent = name;
+      li.querySelector('.muted')!.textContent = `(${note})${ok ? '' : ' not available here'}`;
+      list.append(li);
+    };
+    add(!!(globalThis.crypto && crypto.subtle), 'Web Crypto', 'hashes and secure random passwords');
+    add(await canEncode('image/webp'), 'WebP encoding', 'save pictures as WebP');
+    add(await canEncode('image/avif'), 'AVIF encoding', 'save pictures as AVIF');
+    add(typeof MediaRecorder !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype, 'Video recording', 'video compressor');
+    add(typeof AudioContext !== 'undefined' || 'webkitAudioContext' in window, 'Audio decoding', 'video to MP3');
+    add(!!navigator.clipboard?.writeText, 'Clipboard', 'copy buttons');
+  }
+  run();
+</script>
