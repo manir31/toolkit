@@ -1,7 +1,8 @@
 /*
   Design tokens: neo brutalist look (cream paper, black borders, hard black shadows, purple accents).
   Every colour, shadow, space and radius used on the site comes from here.
-  A dark theme can later be added by redefining these variables under [data-theme="dark"].
+  The dark theme redefines the same variables at the end of this file. It is used when the person picks Dark in Settings,
+  or when Settings is on System and the device asks for dark (a small script in the page head sets data-theme before first paint). --ink is the border and shadow colour, --paper is the card colour.
 
   Notes on three small changes from the written spec, made for contrast (WCAG AA):
   1. --color-text-secondary is #63627A (spec #77768A was about 4.0:1 on cards, this is about 5:1 even on the sidebar).
@@ -10,6 +11,11 @@
   3. Category accent colours are used for icons and bars only, never for small text.
 */
 :root {
+  --ink: #0a0a0a;
+  --paper: #ffffff;
+  --shadow-ink: #0a0a0a;
+  color-scheme: light;
+
   /* Backgrounds */
   --color-bg: #faf7ff;
   --color-bg-secondary: #f0eaff;
@@ -47,9 +53,9 @@
   --color-text-inverse: #ffffff;
 
   /* Borders */
-  --color-border: #0a0a0a;
-  --color-border-subtle: #0a0a0a;
-  --color-border-strong: #0a0a0a;
+  --color-border: var(--ink);
+  --color-border-subtle: var(--ink);
+  --color-border-strong: var(--ink);
   --color-focus: #5b34d6;
 
   /* Semantic */
@@ -134,11 +140,11 @@
   --radius-full: 4px;
 
   /* Soft shadows */
-  --shadow-raised: 5px 5px 0 #0a0a0a;
-  --shadow-raised-sm: 3px 3px 0 #0a0a0a;
+  --shadow-raised: 5px 5px 0 var(--shadow-ink);
+  --shadow-raised-sm: 3px 3px 0 var(--shadow-ink);
   --shadow-inset: none;
-  --shadow-hover: 8px 8px 0 #0a0a0a;
-  --shadow-floating: 6px 6px 0 #0a0a0a;
+  --shadow-hover: 8px 8px 0 var(--shadow-ink);
+  --shadow-floating: 6px 6px 0 var(--shadow-ink);
 
   /* Motion */
   --duration-fast: 120ms;
@@ -151,4 +157,31 @@
   --sidebar-width: 250px;
   --header-height: 68px;
   --content-max: 1200px;
+}
+
+/* ---------- Dark theme ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e9e5f8;
+  --paper: #1f1e2b;
+  --shadow-ink: #6f5fd0;
+
+  --color-bg: #15141c;
+  --color-bg-secondary: #1b1a25;
+  --color-surface: #1f1e2b;
+  --color-surface-hover: #2a2838;
+  --color-surface-active: #353248;
+  --color-surface-elevated: #252433;
+
+  --color-primary-light: #3a3366;
+  --color-primary-muted: #4b4380;
+
+  --color-text-primary: #f4f1ff;
+  --color-text-secondary: #d3cfe6;
+  --color-text-muted: #b6b2cb;
+  --color-text-disabled: #8c88a3;
+  --color-focus: #c4b5ff;
+
+  --color-danger-text: #ff9a94;
+  --color-danger-bg: #3d2227;
 }
