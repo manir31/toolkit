@@ -40,6 +40,26 @@ const searchIndex = tools.map((t) => ({
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#faf7ff" />
+    <script is:inline>
+      // Sets the colour theme before the page paints, so there is no flash. Saved choice: toolkit:settings.theme (system, light or dark).
+      (function () {
+        var root = document.documentElement;
+        var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+        function choice() {
+          try { return JSON.parse(localStorage.getItem('toolkit:settings') || '{}').theme || 'system'; } catch (e) { return 'system'; }
+        }
+        function apply() {
+          var c = choice();
+          var dark = c === 'dark' || (c === 'system' && mq && mq.matches);
+          root.setAttribute('data-theme', dark ? 'dark' : 'light');
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', dark ? '#15141c' : '#faf7ff');
+        }
+        apply();
+        window.__applyTheme = apply;
+        if (mq && mq.addEventListener) mq.addEventListener('change', apply);
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
     <meta property="og:title" content={fullTitle} />

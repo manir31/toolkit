@@ -9,6 +9,18 @@ import Icon from '../components/Icon.astro';
     <p class="info-lead">Everything here is kept in this browser only. Nothing is synced or sent anywhere.</p>
 
     <section class="setting">
+      <fieldset class="theme-field">
+        <legend><h2>Theme</h2></legend>
+        <p id="theme-help">System follows your device. Your choice is kept in this browser.</p>
+        <div class="theme-choices" role="radiogroup" aria-describedby="theme-help">
+          <label class="theme-choice"><input type="radio" name="theme" value="system" /><span>System</span></label>
+          <label class="theme-choice"><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label class="theme-choice"><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="setting">
       <div>
         <h2>Recently used tools</h2>
         <p>Remember the tools you open so they show up on the home page and in <a href="/recent/">Recent tools</a>. Your files are never remembered.</p>
@@ -52,6 +64,8 @@ import Icon from '../components/Icon.astro';
 
   function refresh() {
     remember.checked = getSettings().rememberRecent;
+    const t = getSettings().theme;
+    document.querySelectorAll<HTMLInputElement>('input[name="theme"]').forEach((r) => { r.checked = r.value === t; });
     $('remember-label').textContent = remember.checked ? 'On' : 'Off';
     const favs = getFavourites().length;
     const recent = getRecent().length;
@@ -62,10 +76,17 @@ import Icon from '../components/Icon.astro';
   }
 
   remember.addEventListener('change', () => {
-    saveSettings({ rememberRecent: remember.checked });
+    saveSettings({ ...getSettings(), rememberRecent: remember.checked });
     refresh();
     setStatus(status, 'success', remember.checked ? 'Recent tools are remembered again.' : 'Recent tools are no longer remembered.');
   });
+  document.querySelectorAll<HTMLInputElement>('input[name="theme"]').forEach((r) =>
+    r.addEventListener('change', () => {
+      saveSettings({ ...getSettings(), theme: r.value as 'system' | 'light' | 'dark' });
+      (window as unknown as { __applyTheme?: () => void }).__applyTheme?.();
+      setStatus(status, 'success', `Theme set to ${r.value}.`);
+    })
+  );
   $('clear-recent').addEventListener('click', () => {
     clearRecent();
     refresh();

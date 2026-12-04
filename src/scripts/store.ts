@@ -36,14 +36,15 @@ export function toggleFavourite(slug: string): boolean {
   return index < 0;
 }
 
-export type Settings = { rememberRecent: boolean };
+export type Theme = 'system' | 'light' | 'dark';
+export type Settings = { rememberRecent: boolean; theme: Theme };
 
 export function getSettings(): Settings {
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-    return { rememberRecent: raw.rememberRecent !== false };
+    return { rememberRecent: raw.rememberRecent !== false, theme: raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : 'system' };
   } catch {
-    return { rememberRecent: true };
+    return { rememberRecent: true, theme: 'system' };
   }
 }
 
