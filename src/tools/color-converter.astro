@@ -1,0 +1,158 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="color-layout">
+  <div class="color-preview" id="swatch" aria-hidden="true"></div>
+  <div class="panel">
+    <div class="field-grid">
+      <label class="field">Pick a color
+        <input id="picker" class="color-input" type="color" value="#7c5cff" />
+      </label>
+      <label class="field">HEX
+        <input id="hex" class="input mono" type="text" spellcheck="false" autocomplete="off" maxlength="7" />
+      </label>
+    </div>
+    <div class="field-grid three">
+      <label class="field">Red<input id="r" class="input" type="number" min="0" max="255" inputmode="numeric" /></label>
+      <label class="field">Green<input id="g" class="input" type="number" min="0" max="255" inputmode="numeric" /></label>
+      <label class="field">Blue<input id="b" class="input" type="number" min="0" max="255" inputmode="numeric" /></label>
+    </div>
+    <div class="field-grid three">
+      <label class="field">Hue (0 to 360)<input id="h" class="input" type="number" min="0" max="360" inputmode="numeric" /></label>
+      <label class="field">Saturation %<input id="s" class="input" type="number" min="0" max="100" inputmode="numeric" /></label>
+      <label class="field">Lightness %<input id="l" class="input" type="number" min="0" max="100" inputmode="numeric" /></label>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+</div>
+
+<div class="hash-list" id="outputs" style="margin-top: var(--space-5)"></div>
+<div class="stat-grid">
+  <div class="stat"><b id="on-white">0</b><span>Contrast on white</span></div>
+  <div class="stat"><b id="on-black">0</b><span>Contrast on black</span></div>
+</div>
+
+<script>
+  import { copyText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const picker = $<HTMLInputElement>('picker');
+  const hex = $<HTMLInputElement>('hex');
+  const ids = ['r', 'g', 'b', 'h', 's', 'l'] as const;
+  const fields = Object.fromEntries(ids.map((id) => [id, $<HTMLInputElement>(id)])) as Record<(typeof ids)[number], HTMLInputElement>;
+  const status = $('status');
+  const swatch = $('swatch');
+
+  let rgb = { r: 124, g: 92, b: 255 };
+
+  const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n) || 0));
+  const toHex = ({ r, g, b }: typeof rgb) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+
+  function toHsl({ r, g, b }: typeof rgb) {
+    const [R, G, B] = [r, g, b].map((v) => v / 255);
+    const max = Math.max(R, G, B);
+    const min = Math.min(R, G, B);
+    const l = (max + min) / 2;
+    const d = max - min;
+    let h = 0;
+    let s = 0;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (max === R) h = ((G - B) / d) % 6;
+      else if (max === G) h = (B - R) / d + 2;
+      else h = (R - G) / d + 4;
+      h = (h * 60 + 360) % 360;
+    }
+    return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+  }
+
+  function fromHsl(h: number, s: number, l: number) {
+    s /= 100;
+    l /= 100;
+    const k = (n: number) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return { r: Math.round(f(0) * 255), g: Math.round(f(8) * 255), b: Math.round(f(4) * 255) };
+  }
+
+  const lum = ({ r, g, b }: typeof rgb) => {
+    const [R, G, B] = [r, g, b].map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+  };
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+  const rows: { label: string; el: HTMLElement; fn: () => string }[] = [];
+  for (const [label, fn] of [
+    ['HEX', () => toHex(rgb)],
+    ['RGB', () => `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`],
+    ['HSL', () => { const c = toHsl(rgb); return `hsl(${c.h}, ${c.s}%, ${c.l}%)`; }],
+  ] as [string, () => string][]) {
+    const row = document.createElement('div');
+    row.className = 'hash-row';
+    const b = document.createElement('b');
+    b.textContent = label;
+    const out = document.createElement('code');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', () => copyText(out.textContent || '', status));
+    row.append(b, out, btn);
+    $('outputs').append(row);
+    rows.push({ label, el: out, fn });
+  }
+
+  function render(skip?: string) {
+    const hsl = toHsl(rgb);
+    const h = toHex(rgb);
+    if (skip !== 'hex') hex.value = h;
+    picker.value = h;
+    if (skip !== 'rgb') {
+      fields.r.value = String(rgb.r);
+      fields.g.value = String(rgb.g);
+      fields.b.value = String(rgb.b);
+    }
+    if (skip !== 'hsl') {
+      fields.h.value = String(hsl.h);
+      fields.s.value = String(hsl.s);
+      fields.l.value = String(hsl.l);
+    }
+    swatch.style.background = h;
+    rows.forEach((r) => (r.el.textContent = r.fn()));
+    const L = lum(rgb);
+    $('on-white').textContent = ratio(L, 1).toFixed(2) + ' : 1';
+    $('on-black').textContent = ratio(L, 0).toFixed(2) + ' : 1';
+  }
+
+  picker.addEventListener('input', () => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(picker.value)!;
+    rgb = { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+    render();
+  });
+  hex.addEventListener('input', () => {
+    let v = hex.value.trim().replace(/^#/, '');
+    if (/^[0-9a-f]{3}$/i.test(v)) v = [...v].map((c) => c + c).join('');
+    if (/^[0-9a-f]{6}$/i.test(v)) {
+      rgb = { r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16) };
+      setStatus(status, 'info', '');
+      render('hex');
+    } else setStatus(status, 'error', 'Enter a HEX color such as #7c5cff or #fff.');
+  });
+  (['r', 'g', 'b'] as const).forEach((k) =>
+    fields[k].addEventListener('input', () => {
+      rgb = { r: clamp(+fields.r.value, 0, 255), g: clamp(+fields.g.value, 0, 255), b: clamp(+fields.b.value, 0, 255) };
+      render('rgb');
+    }),
+  );
+  (['h', 's', 'l'] as const).forEach((k) =>
+    fields[k].addEventListener('input', () => {
+      rgb = fromHsl(clamp(+fields.h.value, 0, 360), clamp(+fields.s.value, 0, 100), clamp(+fields.l.value, 0, 100));
+      render('hsl');
+    }),
+  );
+  render();
+</script>

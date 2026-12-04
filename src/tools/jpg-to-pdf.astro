@@ -1,0 +1,109 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Each picture becomes one page. Nothing is uploaded.</span>
+</div>
+
+<ul class="file-list" id="list"></ul>
+
+<div class="controls">
+  <label class="muted" for="size">Page size</label>
+  <select id="size" class="select">
+    <option value="a4">A4</option>
+    <option value="letter">US Letter</option>
+    <option value="fit">Same as the picture</option>
+  </select>
+  <label class="muted" for="orient">Direction</label>
+  <select id="orient" class="select">
+    <option value="auto">Match each picture</option>
+    <option value="portrait">Portrait</option>
+    <option value="landscape">Landscape</option>
+  </select>
+  <label class="muted" for="margin">Margin</label>
+  <select id="margin" class="select">
+    <option value="0">None</option>
+    <option value="24" selected>Small</option>
+    <option value="48">Large</option>
+  </select>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="make" disabled><Icon name="file-text" size={16} />Create PDF</button>
+  <button type="button" class="btn btn-ghost" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { orderedList } from '../scripts/file-order';
+  import { loadImage, drawToCanvas, canvasToBlob } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, formatBytes } from '../scripts/tool-utils';
+
+  const make = document.getElementById('make') as HTMLButtonElement;
+  const clear = document.getElementById('clear') as HTMLButtonElement;
+  const status = document.getElementById('status')!;
+  const size = document.getElementById('size') as HTMLSelectElement;
+  const orient = document.getElementById('orient') as HTMLSelectElement;
+  const margin = document.getElementById('margin') as HTMLSelectElement;
+
+  const list = orderedList(document.getElementById('list')!, (files) => {
+    make.disabled = files.length === 0;
+    clear.disabled = files.length === 0;
+    clearStatus(status);
+  });
+  setupDropzone(
+    document.getElementById('zone')!,
+    (files) => list.add(files),
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+  );
+  clear.addEventListener('click', () => list.clear());
+
+  const PAGES: Record<string, [number, number]> = { a4: [595.28, 841.89], letter: [612, 792] };
+
+  /** JPG and PNG go in untouched. Anything else is redrawn as a JPG first. */
+  async function embed(doc: PDFDocument, file: File) {
+    if (file.type === 'image/jpeg') return doc.embedJpg(new Uint8Array(await file.arrayBuffer()));
+    if (file.type === 'image/png') return doc.embedPng(new Uint8Array(await file.arrayBuffer()));
+    const img = await loadImage(file);
+    try {
+      const blob = await canvasToBlob(drawToCanvas(img, img.width, img.height, '#ffffff'), 'image/jpeg', 0.92);
+      if (!blob) throw new Error(`Could not convert "${file.name}".`);
+      return doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+    } finally {
+      img.close();
+    }
+  }
+
+  make.addEventListener('click', async () => {
+    make.disabled = true;
+    setStatus(status, 'info', 'Creating the PDF...');
+    try {
+      const doc = await PDFDocument.create();
+      const m = Number(margin.value);
+      for (const file of list.files) {
+        const image = await embed(doc, file);
+        let [w, h]: [number, number] = size.value === 'fit' ? [image.width * 0.75, image.height * 0.75] : PAGES[size.value];
+        if (size.value !== 'fit') {
+          const landscape = orient.value === 'landscape' || (orient.value === 'auto' && image.width > image.height);
+          if (landscape) [w, h] = [h, w];
+        }
+        const page = doc.addPage([w, h]);
+        const pad = size.value === 'fit' ? 0 : m;
+        const scale = Math.min((w - pad * 2) / image.width, (h - pad * 2) / image.height);
+        const dw = image.width * scale;
+        const dh = image.height * scale;
+        page.drawImage(image, { x: (w - dw) / 2, y: (h - dh) / 2, width: dw, height: dh });
+      }
+      const bytes = await doc.save();
+      downloadBlob('pictures.pdf', new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', `Created pictures.pdf with ${doc.getPageCount()} pages (${formatBytes(bytes.length)}).`);
+    } catch (err) {
+      setStatus(status, 'error', (err as Error).message || 'Could not create the PDF.');
+    }
+    make.disabled = list.files.length === 0;
+  });
+</script>

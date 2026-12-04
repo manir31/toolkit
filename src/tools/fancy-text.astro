@@ -1,0 +1,104 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="panel">
+  <div class="panel-head">
+    <label for="text">Your text</label>
+    <div class="panel-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+  </div>
+  <textarea id="text" class="textarea prose" style="min-height: 110px" placeholder="Type your name or caption">Hello world</textarea>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</div>
+
+<div class="hash-list" id="styles" style="margin-top: var(--space-4)"></div>
+<p class="muted" style="margin-top: var(--space-4)">
+  These are Unicode characters, so they paste into bios, captions and chats. Some apps and screen readers cannot read them well, so keep important words in plain text.
+</p>
+
+<script>
+  import { copyText, clearStatus } from '../scripts/tool-utils';
+
+  type Style = { name: string; fn: (s: string) => string };
+
+  const cp = (n: number) => String.fromCodePoint(n);
+  /** Maps A to Z, a to z and 0 to 9 onto Unicode blocks, with exceptions for letters that live elsewhere. */
+  function blocks(upper: number, lower: number, digit?: number, exceptions: Record<string, string> = {}) {
+    return (s: string) =>
+      [...s]
+        .map((ch) => {
+          if (exceptions[ch]) return exceptions[ch];
+          const c = ch.codePointAt(0)!;
+          if (c >= 65 && c <= 90) return cp(upper + c - 65);
+          if (c >= 97 && c <= 122) return cp(lower + c - 97);
+          if (digit !== undefined && c >= 48 && c <= 57) return cp(digit + c - 48);
+          return ch;
+        })
+        .join('');
+  }
+  const table = (from: string, to: string) => {
+    const map = new Map([...from].map((c, i) => [c, [...to][i]]));
+    return (s: string) => [...s].map((c) => map.get(c) ?? c).join('');
+  };
+  const combine = (mark: string) => (s: string) => [...s].map((c) => (c === ' ' ? c : c + mark)).join('');
+
+  const flip = table(
+    'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,?!\'"_;',
+    'ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz∀ᗺƆᗡƎℲ⅁HIſʞ˥WNOԀΌᴚS⊥∩ΛMX⅄Z0ƖᄅƐㄣϛ9ㄥ86˙\'¿¡,„‾؛',
+  );
+
+  const styles: Style[] = [
+    { name: 'Bold', fn: blocks(0x1d400, 0x1d41a, 0x1d7ce) },
+    { name: 'Italic', fn: blocks(0x1d434, 0x1d44e, undefined, { h: '\u210e' }) },
+    { name: 'Bold italic', fn: blocks(0x1d468, 0x1d482) },
+    { name: 'Script', fn: blocks(0x1d49c, 0x1d4b6, undefined, { B: 'ℬ', E: 'ℰ', F: 'ℱ', H: 'ℋ', I: 'ℐ', L: 'ℒ', M: 'ℳ', R: 'ℛ', e: 'ℯ', g: 'ℊ', o: 'ℴ' }) },
+    { name: 'Bold script', fn: blocks(0x1d4d0, 0x1d4ea) },
+    { name: 'Gothic', fn: blocks(0x1d504, 0x1d51e, undefined, { C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ' }) },
+    { name: 'Double struck', fn: blocks(0x1d538, 0x1d552, 0x1d7d8, { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' }) },
+    { name: 'Monospace', fn: blocks(0x1d670, 0x1d68a, 0x1d7f6) },
+    { name: 'Sans bold', fn: blocks(0x1d5d4, 0x1d5ee, 0x1d7ec) },
+    { name: 'Circled', fn: (s) => [...s].map((ch) => { const c = ch.codePointAt(0)!; if (c >= 65 && c <= 90) return cp(0x24b6 + c - 65); if (c >= 97 && c <= 122) return cp(0x24d0 + c - 97); if (c >= 49 && c <= 57) return cp(0x2460 + c - 49); if (c === 48) return '⓪'; return ch; }).join('') },
+    { name: 'Wide', fn: (s) => [...s].map((ch) => { const c = ch.codePointAt(0)!; if (c === 32) return '\u3000'; if (c >= 33 && c <= 126) return cp(0xff01 + c - 33); return ch; }).join('') },
+    { name: 'Small caps', fn: table('abcdefghijklmnopqrstuvwxyz', 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ') },
+    { name: 'Upside down', fn: (s) => [...flip(s)].reverse().join('') },
+    { name: 'Underline', fn: combine('\u0332') },
+    { name: 'Strikethrough', fn: combine('\u0336') },
+  ];
+
+  const text = document.getElementById('text') as HTMLTextAreaElement;
+  const list = document.getElementById('styles')!;
+  const status = document.getElementById('status')!;
+  const outs: { el: HTMLElement; fn: Style['fn'] }[] = [];
+
+  for (const style of styles) {
+    const row = document.createElement('div');
+    row.className = 'hash-row';
+    const label = document.createElement('b');
+    label.textContent = style.name;
+    const out = document.createElement('span');
+    out.className = 'fancy-out';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', () => copyText(out.textContent || '', status));
+    row.append(label, out, btn);
+    list.append(row);
+    outs.push({ el: out, fn: style.fn });
+  }
+
+  function update() {
+    const value = text.value || 'Your text';
+    for (const o of outs) o.el.textContent = o.fn(value);
+    clearStatus(status);
+  }
+  text.addEventListener('input', update);
+  document.getElementById('clear')!.addEventListener('click', () => {
+    text.value = '';
+    update();
+    text.focus();
+  });
+  update();
+</script>

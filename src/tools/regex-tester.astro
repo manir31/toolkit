@@ -1,0 +1,115 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="panel">
+  <div class="panel-head">
+    <label for="pattern">Regular expression</label>
+    <div class="panel-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy pattern</button>
+    </div>
+  </div>
+  <div class="regex-row">
+    <span class="regex-slash" aria-hidden="true">/</span>
+    <input id="pattern" class="input mono" type="text" spellcheck="false" autocomplete="off" placeholder="(\w+)@(\w+)\.com" />
+    <span class="regex-slash" aria-hidden="true">/</span>
+  </div>
+  <div class="controls" role="group" aria-label="Flags">
+    <label class="check"><input type="checkbox" data-flag="g" checked />g all matches</label>
+    <label class="check"><input type="checkbox" data-flag="i" />i ignore case</label>
+    <label class="check"><input type="checkbox" data-flag="m" />m multiline</label>
+    <label class="check"><input type="checkbox" data-flag="s" />s dot matches newline</label>
+    <label class="check"><input type="checkbox" data-flag="u" />u unicode</label>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</div>
+
+<div class="split" style="margin-top: var(--space-4)">
+  <div class="panel">
+    <div class="panel-head"><label for="text">Test text</label></div>
+    <textarea id="text" class="textarea prose" placeholder="Paste the text you want to search"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Matches highlighted</h2></div>
+    <div id="highlight" class="textarea prose output-box" aria-live="polite"></div>
+  </div>
+</div>
+
+<div class="panel" style="margin-top: var(--space-5)">
+  <div class="panel-head"><h2>Match details</h2></div>
+  <ol id="details" class="match-list"></ol>
+</div>
+
+<script>
+  import { copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const pattern = document.getElementById('pattern') as HTMLInputElement;
+  const text = document.getElementById('text') as HTMLTextAreaElement;
+  const status = document.getElementById('status')!;
+  const highlight = document.getElementById('highlight')!;
+  const details = document.getElementById('details')!;
+  const flagBoxes = [...document.querySelectorAll<HTMLInputElement>('[data-flag]')];
+  const MAX = 1000;
+
+  function run() {
+    const source = pattern.value;
+    const value = text.value;
+    details.replaceChildren();
+    highlight.replaceChildren(document.createTextNode(value));
+    if (!source) {
+      clearStatus(status);
+      return;
+    }
+    const flags = flagBoxes.filter((b) => b.checked).map((b) => b.dataset.flag).join('');
+    let re: RegExp;
+    try {
+      re = new RegExp(source, flags.includes('g') ? flags : flags + 'g');
+    } catch (err) {
+      setStatus(status, 'error', (err as Error).message);
+      return;
+    }
+    let matches: RegExpMatchArray[] = [];
+    for (const m of value.matchAll(re)) {
+      matches.push(m);
+      if (matches.length >= MAX) break;
+    }
+    if (!flags.includes('g')) matches = matches.slice(0, 1);
+
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    for (const m of matches) {
+      const start = m.index ?? 0;
+      if (m[0].length === 0) continue;
+      frag.append(document.createTextNode(value.slice(last, start)));
+      const mark = document.createElement('mark');
+      mark.textContent = m[0];
+      frag.append(mark);
+      last = start + m[0].length;
+    }
+    frag.append(document.createTextNode(value.slice(last)));
+    highlight.replaceChildren(frag);
+
+    matches.forEach((m, i) => {
+      const li = document.createElement('li');
+      const head = document.createElement('div');
+      const code = document.createElement('code');
+      code.textContent = m[0] === '' ? '(empty match)' : m[0];
+      head.append(code, document.createTextNode(` at position ${m.index}`));
+      li.append(head);
+      for (let g = 1; g < m.length; g++) {
+        const row = document.createElement('div');
+        row.className = 'muted';
+        row.textContent = `Group ${g}: ${m[g] === undefined ? '(no match)' : m[g]}`;
+        li.append(row);
+      }
+      details.append(li);
+    });
+    const n = matches.length;
+    setStatus(status, n ? 'success' : 'info', n ? `${n}${n >= MAX ? '+' : ''} ${n === 1 ? 'match' : 'matches'} found.` : 'No matches.');
+  }
+
+  [pattern, text].forEach((el) => el.addEventListener('input', run));
+  flagBoxes.forEach((b) => b.addEventListener('change', run));
+  document.getElementById('copy')!.addEventListener('click', () => copyText(pattern.value, status));
+  run();
+</script>

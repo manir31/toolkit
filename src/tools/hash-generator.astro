@@ -1,0 +1,97 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="panel">
+  <div class="panel-head">
+    <label for="text">Text to hash</label>
+    <div class="panel-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+  </div>
+  <textarea id="text" class="textarea" style="min-height: 140px" placeholder="Type or paste text. Hashes update as you type."></textarea>
+  <div class="controls">
+    <label class="btn btn-secondary btn-sm file-btn">
+      <Icon name="file-up" size={16} />Hash a file instead
+      <input type="file" id="file" class="sr-only" />
+    </label>
+    <label class="check"><input type="checkbox" id="upper" />Uppercase letters</label>
+    <span class="muted" id="source">Hashing the text above.</span>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</div>
+
+<div class="hash-list" id="results"></div>
+<p class="muted" style="margin-top: var(--space-4)">
+  MD5 is left out because browsers no longer include it. The SHA family below is the safe choice today.
+</p>
+
+<script>
+  import { copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const algos = ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'] as const;
+  const text = document.getElementById('text') as HTMLTextAreaElement;
+  const file = document.getElementById('file') as HTMLInputElement;
+  const upper = document.getElementById('upper') as HTMLInputElement;
+  const results = document.getElementById('results')!;
+  const status = document.getElementById('status')!;
+  const sourceLabel = document.getElementById('source')!;
+  let data: ArrayBuffer = new ArrayBuffer(0);
+  let digests: Record<string, string> = {};
+
+  const rows = new Map<string, HTMLElement>();
+  for (const algo of algos) {
+    const row = document.createElement('div');
+    row.className = 'hash-row';
+    const label = document.createElement('b');
+    label.textContent = algo;
+    const out = document.createElement('code');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', () => copyText(out.textContent || '', status));
+    row.append(label, out, btn);
+    results.append(row);
+    rows.set(algo, out);
+  }
+
+  const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+  function show() {
+    for (const algo of algos) {
+      const value = digests[algo] ?? '';
+      rows.get(algo)!.textContent = upper.checked ? value.toUpperCase() : value;
+    }
+  }
+
+  async function compute() {
+    for (const algo of algos) digests[algo] = hex(await crypto.subtle.digest(algo, data));
+    show();
+  }
+
+  text.addEventListener('input', () => {
+    data = new TextEncoder().encode(text.value).buffer as ArrayBuffer;
+    sourceLabel.textContent = 'Hashing the text above.';
+    clearStatus(status);
+    compute();
+  });
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    data = await f.arrayBuffer();
+    sourceLabel.textContent = `Hashing the file ${f.name}.`;
+    setStatus(status, 'success', 'File hashed on your device.');
+    compute();
+  });
+  upper.addEventListener('change', show);
+  document.getElementById('clear')!.addEventListener('click', () => {
+    text.value = '';
+    file.value = '';
+    data = new ArrayBuffer(0);
+    sourceLabel.textContent = 'Hashing the text above.';
+    clearStatus(status);
+    compute();
+  });
+  compute();
+</script>
