@@ -34,6 +34,8 @@ export type Tool = {
   variantOf?: string;
   /** Set on "X to Y" picture pages, which use the shared FormatConverter. */
   convert?: { fromLabel: string; toLabel: string; to: 'jpg' | 'png' | 'webp'; exts: string[] };
+  /** Set on fixed size resizer pages (Instagram, YouTube and so on), which use the shared ResizePreset. */
+  preset?: { w: number; h: number; label: string };
 };
 
 const baseTools: Tool[] = [
@@ -1562,6 +1564,216 @@ const baseTools: Tool[] = [
       'Press again for a new draw.',
     ],
   },
+  {
+    slug: 'grayscale-image',
+    name: "Grayscale Image Converter",
+    category: 'images',
+    description: "Make a colour picture black and white.",
+    icon: 'contrast',
+    status: 'ready',
+    howTo: [
+      "Drop your pictures onto the box.",
+      "Choose how strong the black and white effect is.",
+      "Pick a file type.",
+      "Download one by one or all together.",
+    ],
+  },
+  {
+    slug: 'invert-image-colors',
+    name: "Invert Image Colors",
+    category: 'images',
+    description: "Turn a picture into its colour negative.",
+    icon: 'contrast',
+    status: 'ready',
+    howTo: [
+      "Drop your pictures onto the box.",
+      "Pick a file type.",
+      "The colours flip right away.",
+      "Download one by one or all together.",
+    ],
+  },
+  {
+    slug: 'round-image-corners',
+    name: "Round Image Corners",
+    category: 'images',
+    description: "Round the corners of a picture with a see through background.",
+    icon: 'square',
+    status: 'ready',
+    howTo: [
+      "Drop your pictures onto the box.",
+      "Slide to choose how round the corners are.",
+      "Check the small preview.",
+      "Download the PNG files.",
+    ],
+  },
+  {
+    slug: 'add-text-to-image',
+    name: "Add Text to Image",
+    category: 'images',
+    description: "Put a caption or title on a picture.",
+    icon: 'type',
+    status: 'ready',
+    howTo: [
+      "Drop your pictures onto the box.",
+      "Type your text and choose size, colour and place.",
+      "The same text is added to every picture.",
+      "Download one by one or all together.",
+    ],
+  },
+  {
+    slug: 'passport-photo-maker',
+    name: "Passport Photo Maker",
+    category: 'images',
+    description: "Crop a photo to passport and ID photo sizes.",
+    icon: 'user-round',
+    status: 'ready',
+    howTo: [
+      "Drop a photo with the face in the middle.",
+      "Choose the size your country asks for.",
+      "Pick a background colour.",
+      "Download the print ready JPG.",
+    ],
+  },
+  {
+    slug: 'blur-image',
+    name: "Blur Image",
+    category: 'images',
+    description: "Soften a whole picture with an adjustable blur.",
+    icon: 'droplet',
+    status: 'ready',
+    howTo: [
+      "Drop your pictures onto the box.",
+      "Slide to choose how soft the blur is.",
+      "Pick a file type.",
+      "Download one by one or all together.",
+    ],
+  },
+  {
+    slug: 'colorblind-simulator',
+    name: "Color Blindness Simulator",
+    category: 'images',
+    description: "Preview a picture the way people with colour blindness see it.",
+    icon: 'eye',
+    status: 'ready',
+    howTo: [
+      "Drop a picture, for example a chart or a logo.",
+      "Choose a type of colour blindness.",
+      "Look at the result to check your colours are clear enough.",
+      "Download it if you need to share it.",
+    ],
+  },
+  {
+    slug: 'change-image-background',
+    name: "Change Image Background Color",
+    category: 'images',
+    description: "Fill the see through parts of a PNG with a colour.",
+    icon: 'paint-bucket',
+    status: 'ready',
+    howTo: [
+      "Drop PNG or WebP pictures that have see through areas.",
+      "Pick the colour you want behind them.",
+      "Choose a file type.",
+      "Download one by one or all together.",
+    ],
+  },
+  {
+    slug: 'add-padding-to-image',
+    name: "Add Padding to Image",
+    category: 'images',
+    description: "Add a border of space around a picture.",
+    icon: 'frame',
+    status: 'ready',
+    howTo: [
+      "Drop your pictures onto the box.",
+      "Choose how much space to add and its colour.",
+      "Pick a file type.",
+      "Download one by one or all together.",
+    ],
+  },
+  {
+    slug: 'make-square-image',
+    name: "Make Image Square",
+    category: 'images',
+    description: "Fit a picture into a square with no cropping.",
+    icon: 'square',
+    status: 'ready',
+    howTo: [
+      "Drop your pictures onto the box.",
+      "Choose the square size and how to fill the extra space.",
+      "Check the preview.",
+      "Download one by one or all together.",
+    ],
+  },
+  {
+    slug: 'image-to-ico',
+    name: "Image to ICO Converter",
+    category: 'images',
+    description: "Turn a picture into a Windows .ico icon file.",
+    icon: 'app-window',
+    status: 'ready',
+    howTo: [
+      "Drop a square logo or picture onto the box.",
+      "Choose the icon size. 32 is common for websites.",
+      "The file is made on your device.",
+      "Download the .ico file.",
+    ],
+  },
+  {
+    slug: 'image-compare',
+    name: "Image Compare Slider",
+    category: 'images',
+    description: "Slide between a before and after picture.",
+    icon: 'columns-2',
+    status: 'ready',
+    howTo: [
+      "Choose the before picture and the after picture.",
+      "Drag the slider across the image.",
+      "Check what changed.",
+      "Nothing leaves your device.",
+    ],
+  },
+  {
+    slug: 'image-size-checker',
+    name: "Image Size Checker",
+    category: 'images',
+    description: "Check the size in pixels and the file size of pictures.",
+    icon: 'ruler',
+    status: 'ready',
+    howTo: [
+      "Drop one or many pictures onto the box.",
+      "Read the size in pixels, megapixels and shape.",
+      "See the file size and type.",
+      "Copy the list as text if you need it.",
+    ],
+  },
+  {
+    slug: 'image-to-ascii',
+    name: "Image to ASCII Art",
+    category: 'images',
+    description: "Turn a picture into text art you can copy.",
+    icon: 'type',
+    status: 'ready',
+    howTo: [
+      "Drop a picture onto the box.",
+      "Choose the width and the style.",
+      "Copy the text art, or download it as a .txt file.",
+      "Use a clear, high contrast picture for the best result.",
+    ],
+  },
+  {
+    slug: 'merge-images',
+    name: "Merge Images",
+    category: 'images',
+    description: "Join several pictures into one, side by side or stacked.",
+    icon: 'layers',
+    status: 'ready',
+    howTo: [
+      "Drop two or more pictures onto the box.",
+      "Put them in order and pick side by side or stacked.",
+      "Choose the space between and a background colour.",
+      "Press Join pictures and download the PNG.",
+    ],
+  },
 ];
 
 // "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.
@@ -1573,16 +1785,20 @@ const formats = {
   avif: { label: 'AVIF', exts: ['avif'] },
   gif: { label: 'GIF', exts: ['gif'] },
   bmp: { label: 'BMP', exts: ['bmp'] },
+  jpeg: { label: 'JPEG', exts: ['jpg', 'jpeg', 'jfif'] },
+  jfif: { label: 'JFIF', exts: ['jfif'] },
 } as const;
-const pairs: [keyof typeof formats, 'jpg' | 'png' | 'webp'][] = [
+const pairs: [keyof typeof formats, 'jpg' | 'png' | 'webp' | 'jpeg'][] = [
   ['png', 'jpg'], ['jpg', 'png'], ['webp', 'jpg'], ['webp', 'png'], ['jpg', 'webp'], ['png', 'webp'],
   ['heic', 'jpg'], ['heic', 'png'], ['heic', 'webp'], ['avif', 'jpg'], ['avif', 'png'], ['avif', 'webp'],
   ['gif', 'jpg'], ['gif', 'png'], ['gif', 'webp'], ['bmp', 'jpg'], ['bmp', 'png'],
+  ['jpeg', 'png'], ['jpeg', 'webp'], ['png', 'jpeg'], ['webp', 'jpeg'], ['heic', 'jpeg'], ['avif', 'jpeg'], ['jfif', 'jpg'], ['jfif', 'png'],
 ];
 const converterTools: Tool[] = pairs.map(([from, to]) => {
   const f = formats[from];
   const t = formats[to];
-  const extra = from === 'heic' ? 'Works with iPhone photos.' : to === 'jpg' ? 'Transparent areas become white.' : to === 'png' ? 'Keeps every pixel as it is.' : 'Makes smaller files for the web.';
+  const out = to === 'jpeg' ? 'jpg' : to;
+  const extra = from === 'heic' ? 'Works with iPhone photos.' : out === 'jpg' ? 'Transparent areas become white.' : out === 'png' ? 'Keeps every pixel as it is.' : 'Makes smaller files for the web.';
   return {
     slug: `${from}-to-${to}`,
     name: `${f.label} to ${t.label} Converter`,
@@ -1591,7 +1807,7 @@ const converterTools: Tool[] = pairs.map(([from, to]) => {
     icon: 'repeat',
     status: 'ready',
     variantOf: 'image-converter',
-    convert: { fromLabel: f.label, toLabel: t.label, to, exts: [...f.exts] },
+    convert: { fromLabel: f.label, toLabel: t.label, to: out, exts: [...f.exts] },
     howTo: [
       `Drop your ${f.label} pictures onto the box, or tap it to choose them.`,
       `They are turned into ${t.label} right away, on your device.`,
@@ -1601,7 +1817,36 @@ const converterTools: Tool[] = pairs.map(([from, to]) => {
   };
 });
 
-export const tools: Tool[] = [...baseTools, ...converterTools];
+// Fixed size resizer pages for the sizes people search for.
+const presets: [string, string, number, number, string][] = [
+  ['instagram-post-resizer', 'Instagram Post Resizer', 1080, 1080, 'an Instagram post'],
+  ['instagram-portrait-resizer', 'Instagram Portrait Resizer', 1080, 1350, 'an Instagram portrait post'],
+  ['instagram-story-resizer', 'Instagram Story Resizer', 1080, 1920, 'an Instagram story or reel'],
+  ['youtube-thumbnail-resizer', 'YouTube Thumbnail Resizer', 1280, 720, 'a YouTube thumbnail'],
+  ['facebook-cover-photo-resizer', 'Facebook Cover Photo Resizer', 820, 312, 'a Facebook cover photo'],
+  ['x-header-resizer', 'X Header Image Resizer', 1500, 500, 'an X (Twitter) header'],
+  ['linkedin-banner-resizer', 'LinkedIn Banner Resizer', 1584, 396, 'a LinkedIn banner'],
+  ['pinterest-pin-resizer', 'Pinterest Pin Resizer', 1000, 1500, 'a Pinterest pin'],
+  ['whatsapp-profile-picture-resizer', 'WhatsApp Profile Picture Resizer', 500, 500, 'a WhatsApp profile picture'],
+];
+const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
+  slug,
+  name,
+  category: 'images',
+  description: `Resize pictures to ${w} by ${h} pixels for ${label}.`,
+  icon: 'maximize',
+  status: 'ready',
+  variantOf: 'image-resizer',
+  preset: { w, h, label },
+  howTo: [
+    'Drop your pictures onto the box, or tap it to choose them.',
+    `Choose whether to crop the edges or fit the whole picture. The result is ${w} by ${h} pixels.`,
+    'Check the small preview.',
+    'Download one by one, or all together as a ZIP.',
+  ],
+}));
+
+export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools];
 
 export const readyTools = tools.filter((t) => t.status === 'ready');
 export const categoryOf = (slug: string) => categories.find((c) => c.slug === slug)!;

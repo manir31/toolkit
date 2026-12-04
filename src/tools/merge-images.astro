@@ -1,0 +1,102 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Join them into one picture. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <ul class="file-list" id="items"></ul>
+  <div class="field-grid">
+    <label class="field">Join them
+      <select id="dir" class="select"><option value="h">Side by side</option><option value="v">One under the other</option></select>
+    </label>
+    <label class="field">Space between: <b id="gap-label">0</b> pixels
+      <input id="gap" class="range" type="range" min="0" max="80" value="0" />
+    </label>
+    <label class="field">Background<input id="bg" class="color-input" type="color" value="#ffffff" /></label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="make"><Icon name="layers" size={16} />Join pictures</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+  <div id="result" hidden>
+    <div class="stage"><img id="out" alt="The joined picture" style="max-width:100%" /></div>
+    <div class="controls"><button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PNG</button><span class="muted" id="info"></span></div>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, formatBytes, setStatus, clearStatus, nextFrame } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let files: File[] = [];
+  let blob: Blob | null = null;
+  let url = '';
+  $('gap').addEventListener('input', () => ($('gap-label').textContent = $<HTMLInputElement>('gap').value));
+
+  function renderList() {
+    const ul = $('items');
+    ul.replaceChildren();
+    files.forEach((f, i) => {
+      const li = document.createElement('li');
+      li.className = 'file-row';
+      const b = document.createElement('b');
+      b.textContent = `${i + 1}. ${f.name}`;
+      const up = document.createElement('button');
+      up.type = 'button'; up.className = 'btn btn-ghost btn-sm'; up.textContent = 'Move up'; up.disabled = i === 0;
+      up.addEventListener('click', () => { [files[i - 1], files[i]] = [files[i], files[i - 1]]; renderList(); });
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'btn btn-ghost btn-sm'; rm.textContent = 'Remove';
+      rm.addEventListener('click', () => { files.splice(i, 1); renderList(); });
+      li.append(b, up, rm);
+      ul.append(li);
+    });
+    $('work').hidden = files.length === 0;
+    $<HTMLButtonElement>('make').disabled = files.length < 2;
+  }
+
+  setupDropzone($('zone'), (added) => { files = files.concat(added); clearStatus($('status')); renderList(); },
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+  $('clear').addEventListener('click', () => { files = []; $('result').hidden = true; clearStatus($('status')); renderList(); });
+
+  $('make').addEventListener('click', async () => {
+    const horizontal = $<HTMLSelectElement>('dir').value === 'h';
+    const gap = Number($<HTMLInputElement>('gap').value);
+    $<HTMLButtonElement>('make').disabled = true;
+    try {
+      const imgs = [];
+      for (let i = 0; i < files.length; i++) { setStatus($('status'), 'info', `Opening picture ${i + 1} of ${files.length}...`); await nextFrame(); imgs.push(await loadImage(files[i])); }
+      // Scale every picture to the same height (side by side) or width (stacked) so the edges line up.
+      const base = horizontal ? Math.min(...imgs.map((i) => i.height)) : Math.min(...imgs.map((i) => i.width));
+      const sizes = imgs.map((i) => { const s = base / (horizontal ? i.height : i.width); return [Math.round(i.width * s), Math.round(i.height * s)]; });
+      const total = sizes.reduce((n, s) => n + (horizontal ? s[0] : s[1]), 0) + gap * (imgs.length - 1);
+      if (total > 16000) throw new Error('The joined picture would be too large. Try fewer or smaller pictures.');
+      const c = document.createElement('canvas');
+      c.width = horizontal ? total : base; c.height = horizontal ? base : total;
+      const x = c.getContext('2d')!;
+      x.fillStyle = $<HTMLInputElement>('bg').value; x.fillRect(0, 0, c.width, c.height);
+      x.imageSmoothingQuality = 'high';
+      let pos = 0;
+      imgs.forEach((im, i) => { x.drawImage(im.source, horizontal ? pos : 0, horizontal ? 0 : pos, sizes[i][0], sizes[i][1]); pos += (horizontal ? sizes[i][0] : sizes[i][1]) + gap; im.close(); });
+      blob = await canvasToBlob(c, 'image/png');
+      if (!blob) throw new Error('This browser could not save that picture.');
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      $<HTMLImageElement>('out').src = url;
+      $('info').textContent = `${c.width} by ${c.height} pixels, ${formatBytes(blob.size)}`;
+      $('result').hidden = false;
+      setStatus($('status'), 'success', 'Your pictures are joined.');
+    } catch (e) {
+      setStatus($('status'), 'error', (e as Error).message || 'Could not join the pictures.');
+    } finally {
+      $<HTMLButtonElement>('make').disabled = files.length < 2;
+    }
+  });
+  $('save').addEventListener('click', () => blob && downloadBlob('joined-pictures.png', blob));
+  renderList();
+</script>

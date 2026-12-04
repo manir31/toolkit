@@ -1,0 +1,56 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Before picture<input id="a" class="input" type="file" accept="image/*" /></label>
+  <label class="field">After picture<input id="b" class="input" type="file" accept="image/*" /></label>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div id="stage" class="cmp" hidden>
+  <img id="img-b" alt="After picture" />
+  <div class="cmp-top" id="top"><img id="img-a" alt="Before picture" /></div>
+  <div class="cmp-handle" id="handle" aria-hidden="true"></div>
+</div>
+<label class="field" id="slider-wrap" hidden>Drag to compare
+  <input id="pos" class="range" type="range" min="0" max="100" value="50" aria-label="Slide between the before and after pictures" />
+</label>
+
+<style>
+  .cmp { position: relative; max-width: 900px; border: 2px solid var(--ink); border-radius: var(--radius-md); overflow: hidden; line-height: 0; background: #fff; }
+  .cmp img { display: block; width: 100%; height: auto; }
+  .cmp-top { position: absolute; inset: 0; clip-path: inset(0 50% 0 0); }
+  .cmp-top img { height: 100%; object-fit: cover; }
+  #img-b { object-fit: cover; }
+  .cmp-handle { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fff; box-shadow: 0 0 0 1px #000; }
+</style>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const urls: Record<string, string> = {};
+  function load(input: HTMLInputElement, img: HTMLImageElement, key: string) {
+    const f = input.files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith('image/')) return setStatus($('status'), 'error', 'Please choose a picture.');
+    if (urls[key]) URL.revokeObjectURL(urls[key]);
+    urls[key] = URL.createObjectURL(f);
+    img.src = urls[key];
+    clearStatus($('status'));
+    check();
+  }
+  function check() {
+    const ready = $<HTMLImageElement>('img-a').getAttribute('src') && $<HTMLImageElement>('img-b').getAttribute('src');
+    $('stage').hidden = !ready;
+    $('slider-wrap').hidden = !ready;
+    if (ready) move();
+  }
+  function move() {
+    const p = Number($<HTMLInputElement>('pos').value);
+    $('top').style.clipPath = `inset(0 ${100 - p}% 0 0)`;
+    $('handle').style.left = `${p}%`;
+  }
+  $<HTMLInputElement>('a').addEventListener('change', (e) => load(e.target as HTMLInputElement, $<HTMLImageElement>('img-a'), 'a'));
+  $<HTMLInputElement>('b').addEventListener('change', (e) => load(e.target as HTMLInputElement, $<HTMLImageElement>('img-b'), 'b'));
+  $('pos').addEventListener('input', move);
+</script>

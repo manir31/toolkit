@@ -1,0 +1,77 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">It becomes text art. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div class="field-grid">
+    <label class="field">Width: <b id="w-label">100</b> characters
+      <input id="w" class="range" type="range" min="30" max="200" value="100" />
+    </label>
+    <label class="field">Style
+      <select id="style" class="select"><option value="dark">Dark text on light</option><option value="light">Light text on dark</option></select>
+    </label>
+  </div>
+  <pre class="result-box ascii" id="art" aria-label="Text art"></pre>
+  <div class="controls">
+    <button type="button" class="btn" id="copy"><Icon name="copy" size={16} />Copy</button>
+    <button type="button" class="btn btn-secondary" id="save"><Icon name="download" size={16} />Download .txt</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<style>
+  .ascii { font: 7px/7px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0; overflow: auto; max-height: 560px; white-space: pre; background: #fff; color: #000; }
+  .ascii[data-style="light"] { background: #000; color: #fff; }
+</style>
+
+<script>
+  import { loadImage } from '../scripts/image-utils';
+  import { setupDropzone, copyText, downloadText, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let file: File | null = null;
+  let text = '';
+
+  async function render() {
+    if (!file) return;
+    const img = await loadImage(file);
+    const cols = Number($<HTMLInputElement>('w').value);
+    const rows = Math.max(1, Math.round((img.height / img.width) * cols * 0.5));
+    const c = document.createElement('canvas');
+    c.width = cols; c.height = rows;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, cols, rows);
+    x.drawImage(img.source, 0, 0, cols, rows);
+    img.close();
+    const d = x.getImageData(0, 0, cols, rows).data;
+    const dark = $<HTMLSelectElement>('style').value === 'dark';
+    const ramp = dark ? '@%#*+=-:. ' : ' .:-=+*#%@';
+    let out = '';
+    for (let y = 0; y < rows; y++) {
+      for (let i = 0; i < cols; i++) {
+        const p = (y * cols + i) * 4;
+        const l = (0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]) / 255;
+        out += ramp[Math.min(ramp.length - 1, Math.floor(l * ramp.length))];
+      }
+      out += '\n';
+    }
+    text = out;
+    $('art').textContent = out;
+    $('art').dataset.style = dark ? 'dark' : 'light';
+  }
+
+  setupDropzone($('zone'), async (files) => {
+    file = files[0];
+    clearStatus($('status'));
+    try { await render(); $('work').hidden = false; } catch { setStatus($('status'), 'error', 'Could not open that picture.'); }
+  }, (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+  $('w').addEventListener('input', () => { $('w-label').textContent = $<HTMLInputElement>('w').value; render(); });
+  $('style').addEventListener('input', render);
+  $('copy').addEventListener('click', () => copyText(text, $('status')));
+  $('save').addEventListener('click', () => file && downloadText(`${baseName(file.name)}-ascii.txt`, text));
+</script>
