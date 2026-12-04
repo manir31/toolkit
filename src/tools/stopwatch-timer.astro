@@ -1,0 +1,87 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <section class="panel">
+    <h2>Stopwatch</h2>
+    <div class="rec-time" id="sw-time" role="timer" aria-live="off">00:00.0</div>
+    <div class="controls">
+      <button type="button" class="btn" id="sw-go"><Icon name="play" size={16} />Start</button>
+      <button type="button" class="btn btn-secondary" id="sw-lap" disabled>Lap</button>
+      <button type="button" class="btn btn-ghost" id="sw-reset">Reset</button>
+    </div>
+    <ol id="laps"></ol>
+  </section>
+  <section class="panel">
+    <h2>Countdown timer</h2>
+    <div class="field-grid">
+      <label class="field">Minutes<input id="cd-m" class="input" type="number" min="0" max="999" value="5" /></label>
+      <label class="field">Seconds<input id="cd-s" class="input" type="number" min="0" max="59" value="0" /></label>
+    </div>
+    <div class="rec-time" id="cd-time" role="timer" aria-live="off">05:00</div>
+    <div class="controls">
+      <button type="button" class="btn" id="cd-go"><Icon name="play" size={16} />Start</button>
+      <button type="button" class="btn btn-ghost" id="cd-reset">Reset</button>
+    </div>
+  </section>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const pad = (n: number) => String(Math.floor(n)).padStart(2, '0');
+  const fmt = (ms: number) => `${pad(ms / 60000)}:${pad((ms / 1000) % 60)}.${Math.floor((ms / 100) % 10)}`;
+
+  // Stopwatch
+  let swT = 0, swStart = 0, swBase = 0, swRun = false, lastLap = 0;
+  const swNow = () => swBase + (swRun ? performance.now() - swStart : 0);
+  const swTick = () => { $('sw-time').textContent = fmt(swNow()); if (swRun) swT = requestAnimationFrame(swTick); };
+  $('sw-go').addEventListener('click', () => {
+    if (swRun) { swBase = swNow(); swRun = false; cancelAnimationFrame(swT); $('sw-go').lastChild!.textContent = 'Resume'; $<HTMLButtonElement>('sw-lap').disabled = true; swTick(); }
+    else { swStart = performance.now(); swRun = true; $('sw-go').lastChild!.textContent = 'Pause'; $<HTMLButtonElement>('sw-lap').disabled = false; swTick(); }
+  });
+  $('sw-lap').addEventListener('click', () => {
+    const t = swNow();
+    const li = document.createElement('li');
+    li.textContent = `${fmt(t - lastLap)} (total ${fmt(t)})`;
+    lastLap = t;
+    $('laps').prepend(li);
+  });
+  $('sw-reset').addEventListener('click', () => {
+    swRun = false; cancelAnimationFrame(swT); swBase = 0; lastLap = 0;
+    $('sw-go').lastChild!.textContent = 'Start'; $<HTMLButtonElement>('sw-lap').disabled = true;
+    $('laps').replaceChildren(); $('sw-time').textContent = '00:00.0';
+  });
+
+  // Countdown
+  let cdEnd = 0, cdId = 0, cdLeft = 0, cdRun = false;
+  const total = () => (Number($<HTMLInputElement>('cd-m').value) || 0) * 60000 + (Number($<HTMLInputElement>('cd-s').value) || 0) * 1000;
+  const show = (ms: number) => ($('cd-time').textContent = `${pad(Math.ceil(ms / 1000) / 60)}:${pad(Math.ceil(ms / 1000) % 60)}`);
+  function beep() {
+    try {
+      const ctx = new AudioContext();
+      const o = ctx.createOscillator();
+      o.connect(ctx.destination);
+      o.frequency.value = 880;
+      o.start();
+      o.stop(ctx.currentTime + 0.6);
+    } catch {}
+  }
+  function cdTick() {
+    const left = cdEnd - performance.now();
+    if (left <= 0) { cdRun = false; show(0); $('cd-go').lastChild!.textContent = 'Start'; setStatus($('status'), 'success', 'Time is up.'); beep(); return; }
+    show(left);
+    cdId = requestAnimationFrame(cdTick);
+  }
+  ['cd-m', 'cd-s'].forEach((id) => $(id).addEventListener('input', () => { if (!cdRun) { cdLeft = 0; show(total()); } }));
+  $('cd-go').addEventListener('click', () => {
+    if (cdRun) { cdLeft = cdEnd - performance.now(); cdRun = false; cancelAnimationFrame(cdId); $('cd-go').lastChild!.textContent = 'Resume'; return; }
+    const ms = cdLeft || total();
+    if (ms <= 0) return setStatus($('status'), 'error', 'Set a time first.');
+    clearStatus($('status'));
+    cdEnd = performance.now() + ms; cdRun = true; $('cd-go').lastChild!.textContent = 'Pause'; cdTick();
+  });
+  $('cd-reset').addEventListener('click', () => { cdRun = false; cdLeft = 0; cancelAnimationFrame(cdId); $('cd-go').lastChild!.textContent = 'Start'; clearStatus($('status')); show(total()); });
+</script>

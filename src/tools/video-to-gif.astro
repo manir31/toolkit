@@ -1,0 +1,124 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="video/*" aria-label="Choose a video" />
+  <Icon name="video" size={32} />
+  <b>Drop a video here or tap to choose</b>
+  <span class="muted">Pick a short clip. It becomes an animated GIF on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="stage"><video id="video" controls muted playsinline></video></div>
+  <div class="field-grid">
+    <label class="field">Start: <b id="start-label">0.0</b> seconds
+      <input id="start" class="range" type="range" min="0" max="10" step="0.1" value="0" />
+    </label>
+    <label class="field">Length: <b id="len-label">3</b> seconds
+      <input id="len" class="range" type="range" min="1" max="10" step="0.5" value="3" />
+    </label>
+    <label class="field">Width: <b id="width-label">400</b> pixels
+      <input id="width" class="range" type="range" min="160" max="640" step="10" value="400" />
+    </label>
+    <label class="field">Frames per second: <b id="fps-label">10</b>
+      <input id="fps" class="range" type="range" min="5" max="20" step="1" value="10" />
+    </label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="make"><Icon name="film" size={16} />Make GIF</button>
+  </div>
+  <progress id="progress" class="progress" max="100" value="0" hidden aria-label="Progress"></progress>
+  <div id="result" hidden>
+    <div class="stage"><img id="gif" alt="Your animated GIF" /></div>
+    <div class="controls"><button type="button" class="btn" id="save"><Icon name="download" size={16} />Download GIF</button><span class="muted" id="gif-info"></span></div>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { GIFEncoder, quantize, applyPalette } from 'gifenc';
+  import { setupDropzone, downloadBlob, formatBytes, setStatus, clearStatus, nextFrame, baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const video = $<HTMLVideoElement>('video');
+  let file: File | null = null;
+  let src = '';
+  let gifUrl = '';
+  let gifBlob: Blob | null = null;
+
+  ['start', 'len', 'width', 'fps'].forEach((id) => $(id).addEventListener('input', () => ($(id + '-label').textContent = $<HTMLInputElement>(id).value)));
+
+  function seek(t: number) {
+    return new Promise<void>((resolve) => {
+      const done = () => { video.removeEventListener('seeked', done); resolve(); };
+      video.addEventListener('seeked', done);
+      video.currentTime = t;
+    });
+  }
+
+  setupDropzone($('zone'), (files) => {
+    file = files[0];
+    if (src) URL.revokeObjectURL(src);
+    src = URL.createObjectURL(file);
+    clearStatus(status);
+    $('result').hidden = true;
+    video.onloadedmetadata = () => {
+      const d = Math.floor(video.duration * 10) / 10;
+      const start = $<HTMLInputElement>('start');
+      start.max = String(Math.max(0, d - 1));
+      start.value = '0';
+      $('start-label').textContent = '0';
+      $('work').hidden = false;
+    };
+    video.onerror = () => setStatus(status, 'error', 'This browser cannot play that video.');
+    video.src = src;
+  }, (f) => f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
+
+  $('make').addEventListener('click', async () => {
+    if (!file) return;
+    const width = Number($<HTMLInputElement>('width').value);
+    const fps = Number($<HTMLInputElement>('fps').value);
+    const start = Number($<HTMLInputElement>('start').value);
+    const len = Math.min(Number($<HTMLInputElement>('len').value), Math.max(0.5, video.duration - start));
+    const height = Math.max(2, Math.round((video.videoHeight / video.videoWidth) * width));
+    const total = Math.max(1, Math.floor(len * fps));
+    const progress = $<HTMLProgressElement>('progress');
+    $<HTMLButtonElement>('make').disabled = true;
+    progress.hidden = false;
+    video.pause();
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const gif = GIFEncoder();
+      for (let i = 0; i < total; i++) {
+        await seek(Math.min(start + i / fps, video.duration - 0.01));
+        ctx.drawImage(video, 0, 0, width, height);
+        const { data } = ctx.getImageData(0, 0, width, height);
+        const palette = quantize(data, 256);
+        gif.writeFrame(applyPalette(data, palette), width, height, { palette, delay: Math.round(1000 / fps) });
+        progress.value = ((i + 1) / total) * 100;
+        setStatus(status, 'info', `Frame ${i + 1} of ${total}...`);
+        await nextFrame();
+      }
+      gif.finish();
+      gifBlob = new Blob([gif.bytes() as BlobPart], { type: 'image/gif' });
+      if (gifUrl) URL.revokeObjectURL(gifUrl);
+      gifUrl = URL.createObjectURL(gifBlob);
+      $<HTMLImageElement>('gif').src = gifUrl;
+      $('gif-info').textContent = `${width} by ${height} pixels, ${total} frames, ${formatBytes(gifBlob.size)}`;
+      $('result').hidden = false;
+      setStatus(status, 'success', 'Your GIF is ready.');
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'Could not make the GIF.');
+    } finally {
+      progress.hidden = true;
+      $<HTMLButtonElement>('make').disabled = false;
+    }
+  });
+
+  $('save').addEventListener('click', () => gifBlob && file && downloadBlob(`${baseName(file.name)}.gif`, gifBlob));
+</script>

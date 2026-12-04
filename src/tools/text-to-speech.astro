@@ -1,0 +1,67 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">Text to read aloud
+  <textarea id="text" class="textarea" rows="7" placeholder="Type or paste your text here"></textarea>
+</label>
+<div class="field-grid">
+  <label class="field">Voice<select id="voice" class="select"></select></label>
+  <label class="field">Speed: <b id="rate-label">1</b>
+    <input id="rate" class="range" type="range" min="0.5" max="2" step="0.1" value="1" />
+  </label>
+  <label class="field">Pitch: <b id="pitch-label">1</b>
+    <input id="pitch" class="range" type="range" min="0.5" max="2" step="0.1" value="1" />
+  </label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="play"><Icon name="play" size={16} />Read aloud</button>
+  <button type="button" class="btn btn-secondary" id="pause"><Icon name="pause" size={16} />Pause</button>
+  <button type="button" class="btn btn-ghost" id="stop"><Icon name="square" size={16} />Stop</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const synth = window.speechSynthesis;
+
+  if (!synth) {
+    setStatus(status, 'error', 'This browser cannot read text aloud. Try Chrome, Edge, Safari or Firefox.');
+    ['play', 'pause', 'stop'].forEach((id) => ($<HTMLButtonElement>(id).disabled = true));
+  } else {
+    ['rate', 'pitch'].forEach((id) => $(id).addEventListener('input', () => ($(id + '-label').textContent = $<HTMLInputElement>(id).value)));
+    const sel = $<HTMLSelectElement>('voice');
+    const loadVoices = () => {
+      const vs = synth.getVoices();
+      const keep = sel.value;
+      sel.replaceChildren(new Option('Default voice', ''));
+      vs.forEach((v, i) => sel.append(new Option(`${v.name} (${v.lang})`, String(i))));
+      sel.value = keep;
+    };
+    loadVoices();
+    synth.addEventListener('voiceschanged', loadVoices);
+
+    $('play').addEventListener('click', () => {
+      const text = $<HTMLTextAreaElement>('text').value.trim();
+      if (!text) return setStatus(status, 'error', 'Type some text first.');
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (sel.value) u.voice = synth.getVoices()[Number(sel.value)];
+      u.rate = Number($<HTMLInputElement>('rate').value);
+      u.pitch = Number($<HTMLInputElement>('pitch').value);
+      u.onend = () => clearStatus(status);
+      u.onerror = () => setStatus(status, 'error', 'The browser could not speak that text.');
+      setStatus(status, 'info', 'Reading aloud...');
+      synth.speak(u);
+    });
+    $('pause').addEventListener('click', () => {
+      if (synth.paused) { synth.resume(); $('pause').lastChild!.textContent = 'Pause'; }
+      else { synth.pause(); $('pause').lastChild!.textContent = 'Resume'; }
+    });
+    $('stop').addEventListener('click', () => { synth.cancel(); clearStatus(status); });
+    window.addEventListener('pagehide', () => synth.cancel());
+  }
+</script>

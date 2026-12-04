@@ -1,0 +1,79 @@
+---
+// One picture converter, used by every "X to Y" page (see converterTools in src/data/tools.ts).
+import Icon from './Icon.astro';
+
+interface Props {
+  convert: { fromLabel: string; toLabel: string; to: 'jpg' | 'png' | 'webp'; exts: string[] };
+}
+const { convert } = Astro.props;
+const mime = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[convert.to];
+const accept = convert.exts.map((e) => `.${e}`).join(',');
+const lossy = convert.to !== 'png';
+---
+
+<div class="format-converter" data-to={mime} data-exts={convert.exts.join(',')} data-label={convert.fromLabel}>
+  <div class="dropzone" id="zone">
+    <input type="file" id="file" class="dz-input" accept={accept} multiple aria-label={`Choose ${convert.fromLabel} pictures`} />
+    <Icon name="image-up" size={32} />
+    <b>Drop {convert.fromLabel} pictures here or tap to choose</b>
+    <span class="muted">Turns them into {convert.toLabel}. Nothing is uploaded.</span>
+  </div>
+
+  {
+    lossy && (
+      <div class="controls">
+        <label class="muted" for="quality">
+          Quality: <b id="quality-label">92</b>
+        </label>
+        <input id="quality" class="range" type="range" min="40" max="100" step="1" value="92" />
+      </div>
+    )
+  }
+  <div class="controls">
+    <div class="grow panel-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+  <ul class="file-list" id="list"></ul>
+</div>
+
+<script>
+  import { setupBatch } from '../scripts/batch';
+  import { loadImage, drawToCanvas, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { baseName, setStatus } from '../scripts/tool-utils';
+
+  const root = document.querySelector('.format-converter') as HTMLElement;
+  const type = root.dataset.to as string;
+  const exts = (root.dataset.exts ?? '').split(',');
+  const quality = document.getElementById('quality') as HTMLInputElement | null;
+  const label = document.getElementById('quality-label');
+  quality?.addEventListener('input', () => label && (label.textContent = quality.value));
+
+  setupBatch({
+    zone: document.getElementById('zone')!,
+    list: document.getElementById('list')!,
+    status: document.getElementById('status')!,
+    zipButton: document.getElementById('zip') as HTMLButtonElement,
+    clearButton: document.getElementById('clear') as HTMLButtonElement,
+    watch: quality ? [quality] : [],
+    zipName: 'converted-images.zip',
+    accept: (f) => {
+      const ok = exts.includes((f.name.split('.').pop() ?? '').toLowerCase());
+      if (!ok) setStatus(document.getElementById('status')!, 'error', `"${f.name}" is not a ${root.dataset.label} picture, so it was skipped.`);
+      return ok;
+    },
+    async process(file) {
+      const img = await loadImage(file);
+      try {
+        const canvas = drawToCanvas(img, img.width, img.height, type === 'image/jpeg' ? '#ffffff' : undefined);
+        const blob = await canvasToBlob(canvas, type, quality ? Number(quality.value) / 100 : undefined);
+        if (!blob || blob.type !== type) throw new Error('This browser cannot save that format. Try a different browser.');
+        return { name: `${baseName(file.name)}.${extFor(blob.type)}`, blob };
+      } finally {
+        img.close();
+      }
+    },
+  });
+</script>

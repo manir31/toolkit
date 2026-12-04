@@ -1,0 +1,143 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Each picture becomes one frame of an animated GIF. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="count"></p>
+  <ul class="file-list" id="frames"></ul>
+  <div class="field-grid">
+    <label class="field">Width: <b id="width-label">480</b> pixels
+      <input id="width" class="range" type="range" min="120" max="800" step="10" value="480" />
+    </label>
+    <label class="field">Time per picture: <b id="delay-label">500</b> ms
+      <input id="delay" class="range" type="range" min="50" max="2000" step="50" value="500" />
+    </label>
+    <label class="field">Repeat
+      <select id="loop" class="select"><option value="0">Forever</option><option value="1">Play once</option></select>
+    </label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="make"><Icon name="film" size={16} />Make GIF</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+  <div id="result" hidden>
+    <div class="stage"><img id="gif" alt="Your animated GIF" /></div>
+    <div class="controls"><button type="button" class="btn" id="save"><Icon name="download" size={16} />Download GIF</button><span class="muted" id="gif-info"></span></div>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { GIFEncoder, quantize, applyPalette } from 'gifenc';
+  import { loadImage } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, formatBytes, setStatus, clearStatus, nextFrame } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let files: File[] = [];
+  let url = '';
+  let gifBlob: Blob | null = null;
+
+  ['width', 'delay'].forEach((id) => $(id).addEventListener('input', () => ($(id + '-label').textContent = $<HTMLInputElement>(id).value)));
+
+  function renderList() {
+    const list = $('frames');
+    list.replaceChildren();
+    files.forEach((f, i) => {
+      const li = document.createElement('li');
+      li.className = 'file-row';
+      const b = document.createElement('b');
+      b.textContent = `${i + 1}. ${f.name}`;
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'btn btn-ghost btn-sm';
+      up.textContent = 'Move up';
+      up.disabled = i === 0;
+      up.addEventListener('click', () => {
+        [files[i - 1], files[i]] = [files[i], files[i - 1]];
+        renderList();
+      });
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'btn btn-ghost btn-sm';
+      rm.textContent = 'Remove';
+      rm.addEventListener('click', () => {
+        files.splice(i, 1);
+        renderList();
+      });
+      li.append(b, up, rm);
+      list.append(li);
+    });
+    $('count').textContent = files.length < 2 ? 'Add at least two pictures to make an animation.' : `${files.length} pictures, in the order shown.`;
+    $('work').hidden = files.length === 0;
+    $<HTMLButtonElement>('make').disabled = files.length < 2;
+  }
+
+  setupDropzone($('zone'), (added) => {
+    files = files.concat(added);
+    clearStatus(status);
+    renderList();
+  }, (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+
+  $('clear').addEventListener('click', () => {
+    files = [];
+    $('result').hidden = true;
+    if (url) URL.revokeObjectURL(url);
+    clearStatus(status);
+    renderList();
+  });
+
+  $('make').addEventListener('click', async () => {
+    const width = Number($<HTMLInputElement>('width').value);
+    const delay = Number($<HTMLInputElement>('delay').value);
+    const repeat = Number($<HTMLSelectElement>('loop').value) === 0 ? 0 : -1;
+    $<HTMLButtonElement>('make').disabled = true;
+    try {
+      const first = await loadImage(files[0]);
+      const height = Math.round((first.height / first.width) * width);
+      first.close();
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      const gif = GIFEncoder();
+      for (let i = 0; i < files.length; i++) {
+        setStatus(status, 'info', `Adding picture ${i + 1} of ${files.length}...`);
+        await nextFrame();
+        const img = await loadImage(files[i]);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        const s = Math.min(width / img.width, height / img.height);
+        const w = img.width * s;
+        const h = img.height * s;
+        ctx.drawImage(img.source, (width - w) / 2, (height - h) / 2, w, h);
+        img.close();
+        const { data } = ctx.getImageData(0, 0, width, height);
+        const palette = quantize(data, 256);
+        gif.writeFrame(applyPalette(data, palette), width, height, { palette, delay, repeat });
+      }
+      gif.finish();
+      gifBlob = new Blob([gif.bytes() as BlobPart], { type: 'image/gif' });
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(gifBlob);
+      $<HTMLImageElement>('gif').src = url;
+      $('gif-info').textContent = `${width} by ${height} pixels, ${formatBytes(gifBlob.size)}`;
+      $('result').hidden = false;
+      setStatus(status, 'success', 'Your GIF is ready.');
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'Could not make the GIF.');
+    } finally {
+      $<HTMLButtonElement>('make').disabled = files.length < 2;
+    }
+  });
+
+  $('save').addEventListener('click', () => gifBlob && downloadBlob('animation.gif', gifBlob));
+  renderList();
+</script>

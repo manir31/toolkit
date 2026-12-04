@@ -1,10 +1,12 @@
 ---
 import '../styles/global.css';
 import Icon from '../components/Icon.astro';
+import ArtIcon from '../components/ArtIcon.astro';
 import Sidebar from '../components/Sidebar.astro';
 import SearchBox from '../components/SearchBox.astro';
 import CardTemplates from '../components/CardTemplates.astro';
 import { tools, categoryOf } from '../data/tools';
+import { coffeeUrl } from '../data/site';
 
 interface Props {
   title: string;
@@ -41,12 +43,12 @@ const searchIndex = tools.map((t) => ({
     <meta name="description" content={description} />
     <meta name="theme-color" content="#faf7ff" />
     <script is:inline>
-      // Sets the colour theme before the page paints, so there is no flash. Saved choice: toolkit:settings.theme (system, light or dark).
+      // Sets the colour theme before the page paints, so there is no flash. Light is the default. Saved choice: toolkit:settings.theme (system, light or dark).
       (function () {
         var root = document.documentElement;
         var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
         function choice() {
-          try { return JSON.parse(localStorage.getItem('toolkit:settings') || '{}').theme || 'system'; } catch (e) { return 'system'; }
+          try { return JSON.parse(localStorage.getItem('toolkit:settings') || '{}').theme || 'light'; } catch (e) { return 'light'; }
         }
         function apply() {
           var c = choice();
@@ -59,6 +61,9 @@ const searchIndex = tools.map((t) => ({
         window.__applyTheme = apply;
         if (mq && mq.addEventListener) mq.addEventListener('change', apply);
       })();
+    </script>
+    <script is:inline>
+      try { if (localStorage.getItem('toolkit:sidebar') === 'collapsed') document.documentElement.dataset.sidebar = 'collapsed'; } catch (e) {}
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
@@ -83,12 +88,28 @@ const searchIndex = tools.map((t) => ({
           >
             <Icon name="menu" size={20} />
           </button>
+          <a class="brand mobile-brand" href="/"><span class="brand-mark"><ArtIcon name="nav-brand" size={22} /></span>Pebblebox</a>
+          <button
+            type="button"
+            class="icon-btn collapse-btn"
+            id="collapse-btn"
+            aria-controls="sidebar"
+            aria-expanded="true"
+            aria-label="Hide side panel"
+          >
+            <Icon name="panel-left" size={20} />
+          </button>
           {!hideHeaderSearch && (
             <div class="header-search">
               <SearchBox id="header-search" />
             </div>
           )}
-          <span class="header-tag">Free. Private. Runs on your device.</span>
+          <div class="header-actions">
+            <a class="local-badge" href="/privacy/" title="Your files never leave this device"><span class="dot" aria-hidden="true"></span>Local<span class="local-long"> · Runs on your device</span></a>
+            {coffeeUrl && <a class="coffee-btn" href={coffeeUrl} target="_blank" rel="noopener noreferrer"><Icon name="coffee" size={16} /><span>Buy me a coffee</span></a>}
+            <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark theme"><Icon name="moon" size={18} /></button>
+            <a class="icon-btn" href="/contact/" aria-label="Contact"><Icon name="mail" size={18} /></a>
+          </div>
         </header>
 
         <main class="page" id="content" data-tool-slug={currentTool}>
@@ -106,10 +127,55 @@ const searchIndex = tools.map((t) => ({
       </div>
     </div>
 
+
+    <nav class="tabbar" aria-label="Quick links">
+      <a href="/" aria-current={pathname === '/' ? 'page' : undefined}><Icon name="house" size={22} />Home</a>
+      <a href="/tools/" aria-current={pathname.startsWith('/tools') && !currentTool ? 'page' : undefined}><Icon name="layout-grid" size={22} />Browse</a>
+      <button type="button" class="tab-search" id="tab-search" aria-label="Search tools"><span><Icon name="search" size={22} /></span></button>
+      <a href="/recent/" aria-current={pathname === '/recent/' ? 'page' : undefined}><Icon name="clock" size={22} />Recent</a>
+      <a href="/settings/" aria-current={pathname === '/settings/' ? 'page' : undefined}><Icon name="settings" size={22} />Settings</a>
+    </nav>
+
     <script type="application/json" id="tool-index" set:html={JSON.stringify(searchIndex)} />
     {dynamicCards && <CardTemplates />}
     <script>
       import '../scripts/app';
+      import { getSettings, saveSettings } from '../scripts/store';
+      const tt = document.getElementById('theme-toggle')!;
+      const isDark = () => document.documentElement.dataset.theme === 'dark';
+      const paint = () => {
+        tt.setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme');
+        tt.querySelector('svg')!.innerHTML = isDark()
+          ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>'
+          : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+      };
+      tt.addEventListener('click', () => {
+        saveSettings({ ...getSettings(), theme: isDark() ? 'light' : 'dark' });
+        (window as any).__applyTheme?.();
+        paint();
+      });
+      paint();
+      const btn = document.getElementById('collapse-btn')!;
+      const root = document.documentElement;
+      const sync = () => {
+        const off = root.dataset.sidebar === 'collapsed';
+        btn.setAttribute('aria-expanded', String(!off));
+        btn.setAttribute('aria-label', off ? 'Show side panel' : 'Hide side panel');
+        document.getElementById('sidebar')!.inert = off && window.matchMedia('(min-width: 1024px)').matches;
+      };
+      btn.addEventListener('click', () => {
+        const off = root.dataset.sidebar !== 'collapsed';
+        if (off) root.dataset.sidebar = 'collapsed'; else delete root.dataset.sidebar;
+        try { localStorage.setItem('toolkit:sidebar', off ? 'collapsed' : 'open'); } catch {}
+        sync();
+      });
+      window.matchMedia('(min-width: 1024px)').addEventListener('change', sync);
+      sync();
+      document.getElementById('tab-search')!.addEventListener('click', () => {
+        const input = Array.from(document.querySelectorAll<HTMLInputElement>('[data-global-search] input')).find((i) => i.offsetParent !== null);
+        if (input) { window.scrollTo({ top: 0, behavior: 'smooth' }); input.focus(); }
+        else location.href = '/tools/';
+      });
     </script>
   </body>
 </html>

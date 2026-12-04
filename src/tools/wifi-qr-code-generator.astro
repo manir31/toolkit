@@ -1,0 +1,38 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Network name (SSID)<input id="ssid" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Password<input id="pass" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Security
+    <select id="sec" class="select"><option value="WPA">WPA or WPA2</option><option value="WEP">WEP</option><option value="nopass">No password</option></select>
+  </label>
+  <label class="field check"><input id="hidden" type="checkbox" /> Hidden network</label>
+</div>
+<div class="qr-box"><canvas id="canvas" width="256" height="256" aria-label="Wi-Fi QR code" hidden></canvas><p class="muted" id="placeholder">Type the network name and the code appears here.</p></div>
+<div class="controls"><button type="button" class="btn" id="png" disabled><Icon name="download" size={16} />Download PNG</button></div>
+<p class="muted">Guests scan it with their phone camera to join. Your password is only used in this page.</p>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import QRCode from 'qrcode';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement>(id).value;
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const esc = (s: string) => s.replace(/([\;,:"])/g, '\\$1');
+
+  async function draw() {
+    const ssid = v('ssid');
+    const sec = v('sec');
+    $('pass').toggleAttribute('disabled', sec === 'nopass');
+    $<HTMLButtonElement>('png').disabled = canvas.hidden = !ssid;
+    $('placeholder').hidden = !!ssid;
+    if (!ssid) return;
+    const text = `WIFI:T:${sec};S:${esc(ssid)};${sec === 'nopass' ? '' : `P:${esc(v('pass'))};`}${$<HTMLInputElement>('hidden').checked ? 'H:true;' : ''};`;
+    await QRCode.toCanvas(canvas, text, { width: 256, margin: 2, errorCorrectionLevel: 'M' });
+  }
+  ['ssid', 'pass', 'sec', 'hidden'].forEach((id) => $(id).addEventListener('input', draw));
+  $('png').addEventListener('click', () => canvas.toBlob((b) => (b ? downloadBlob('wifi-qr-code.png', b) : setStatus($('status'), 'error', 'Could not save the picture.'))));
+</script>

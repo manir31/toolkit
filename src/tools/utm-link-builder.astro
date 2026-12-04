@@ -1,0 +1,95 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Page address
+    <input id="url" class="input" type="text" value="https://example.com/pricing" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Source (where it is posted)
+    <input id="src" class="input" type="text" value="newsletter" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Medium (type of channel)
+    <input id="med" class="input" type="text" value="email" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Campaign name
+    <input id="camp" class="input" type="text" value="spring-launch" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Keyword (optional)
+    <input id="term" class="input" type="text" value="" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Content (optional)
+    <input id="content" class="input" type="text" value="" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Your link</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    let u: URL;
+    try { u = new URL(/^https?:\/\//i.test(val('url')) ? val('url') : 'https://' + val('url')); } catch { throw new Error('Type a full page address, such as https://example.com.'); }
+    if (!val('src') || !val('med') || !val('camp')) throw new Error('Source, medium and campaign are needed.');
+    const clean = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '-');
+    u.searchParams.set('utm_source', clean(val('src')));
+    u.searchParams.set('utm_medium', clean(val('med')));
+    u.searchParams.set('utm_campaign', clean(val('camp')));
+    if (val('term')) u.searchParams.set('utm_term', clean(val('term')));
+    if (val('content')) u.searchParams.set('utm_content', clean(val('content')));
+    return u.toString();
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['url', 'src', 'med', 'camp', 'term', 'content'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('link.txt', output.value);
+  });
+  update();
+</script>

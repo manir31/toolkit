@@ -1,0 +1,90 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Make
+    <select id="unit" class="select"><option value="p">Paragraphs</option><option value="s">Sentences</option><option value="w">Words</option></select>
+  </label>
+  <label class="field">How many
+    <input id="n" class="input" type="number" min="1" max="50" value="3" />
+  </label>
+  <label class="field check"><input id="start" type="checkbox" checked /> Start with "Lorem ipsum dolor sit amet"</label>
+</div>
+<div class="controls"><button type="button" class="btn" id="regen"><Icon name="refresh-cw" size={16} />Generate again</button></div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Placeholder text</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const bank = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia deserunt mollit anim id est laborum'.split(' ');
+    const pick = () => bank[Math.floor(Math.random() * bank.length)];
+    const sentence = () => {
+      const len = 8 + Math.floor(Math.random() * 10);
+      const w = Array.from({ length: len }, pick);
+      return w[0][0].toUpperCase() + w[0].slice(1) + ' ' + w.slice(1).join(' ') + '.';
+    };
+    const n = Math.min(50, Math.max(1, num('n') || 1));
+    const unit = val('unit');
+    let out: string;
+    if (unit === 'w') out = Array.from({ length: n }, pick).join(' ');
+    else if (unit === 's') out = Array.from({ length: n }, sentence).join(' ');
+    else out = Array.from({ length: n }, () => Array.from({ length: 4 + Math.floor(Math.random() * 3) }, sentence).join(' ')).join('\n\n');
+    if (chk('start')) out = 'Lorem ipsum dolor sit amet' + (unit === 'w' ? ' ' : ', ') + out.charAt(0).toLowerCase() + out.slice(1);
+    return out;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['unit', 'n', 'start'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('lorem-ipsum.txt', output.value);
+  });
+  update();
+</script>

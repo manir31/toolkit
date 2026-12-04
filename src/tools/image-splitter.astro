@@ -1,0 +1,126 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">Cut it into a grid, for example for an Instagram puzzle. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="field-grid">
+    <label class="field">Columns: <b id="cols-label">3</b>
+      <input id="cols" class="range" type="range" min="1" max="10" value="3" />
+    </label>
+    <label class="field">Rows: <b id="rows-label">1</b>
+      <input id="rows" class="range" type="range" min="1" max="10" value="1" />
+    </label>
+    <label class="field">Save as
+      <select id="fmt" class="select"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option></select>
+    </label>
+  </div>
+  <div class="stage"><canvas id="preview" aria-label="Preview of the grid lines"></canvas></div>
+  <div class="controls">
+    <button type="button" class="btn" id="save"><Icon name="package" size={16} />Download all pieces (ZIP)</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+    <span class="muted" id="info"></span>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { zipSync } from 'fflate';
+  import { loadImage, canvasToBlob, extFor, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, baseName, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let img: Loaded | null = null;
+  let name = 'picture';
+
+  ['cols', 'rows'].forEach((id) =>
+    $(id).addEventListener('input', () => {
+      $(id + '-label').textContent = $<HTMLInputElement>(id).value;
+      draw();
+    }),
+  );
+
+  function draw() {
+    if (!img) return;
+    const canvas = $<HTMLCanvasElement>('preview');
+    const scale = Math.min(1, 720 / img.width);
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img.source, 0, 0, canvas.width, canvas.height);
+    const cols = Number($<HTMLInputElement>('cols').value);
+    const rows = Number($<HTMLInputElement>('rows').value);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 3;
+    for (let c = 1; c < cols; c++) {
+      ctx.beginPath();
+      ctx.moveTo((canvas.width * c) / cols, 0);
+      ctx.lineTo((canvas.width * c) / cols, canvas.height);
+      ctx.stroke();
+    }
+    for (let r = 1; r < rows; r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, (canvas.height * r) / rows);
+      ctx.lineTo(canvas.width, (canvas.height * r) / rows);
+      ctx.stroke();
+    }
+    $('info').textContent = `${cols * rows} pieces, each about ${Math.round(img.width / cols)} by ${Math.round(img.height / rows)} pixels`;
+  }
+
+  setupDropzone($('zone'), async (files) => {
+    try {
+      img?.close();
+      img = await loadImage(files[0]);
+      name = baseName(files[0].name);
+      $('work').hidden = false;
+      clearStatus(status);
+      draw();
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message);
+    }
+  });
+
+  $('clear').addEventListener('click', () => {
+    img?.close();
+    img = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('save').addEventListener('click', async () => {
+    if (!img) return;
+    const cols = Number($<HTMLInputElement>('cols').value);
+    const rows = Number($<HTMLInputElement>('rows').value);
+    const type = $<HTMLSelectElement>('fmt').value;
+    const pw = Math.floor(img.width / cols);
+    const ph = Math.floor(img.height / rows);
+    const files: Record<string, Uint8Array> = {};
+    let n = 1;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const canvas = document.createElement('canvas');
+        canvas.width = pw;
+        canvas.height = ph;
+        canvas.getContext('2d')!.drawImage(img.source, c * pw, r * ph, pw, ph, 0, 0, pw, ph);
+        const blob = await canvasToBlob(canvas, type, 0.92);
+        if (!blob) {
+          setStatus(status, 'error', 'This browser could not save the pieces.');
+          return;
+        }
+        files[`${name}-${String(n).padStart(2, '0')}.${extFor(blob.type)}`] = new Uint8Array(await blob.arrayBuffer());
+        n++;
+      }
+    }
+    downloadBlob(`${name}-pieces.zip`, new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: 'application/zip' }));
+    setStatus(status, 'success', `${n - 1} pieces saved in a ZIP.`);
+  });
+</script>

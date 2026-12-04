@@ -1,0 +1,58 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <label class="field">Original<textarea id="a" class="textarea mono" rows="10"></textarea></label>
+  <label class="field">Changed<textarea id="b" class="textarea mono" rows="10"></textarea></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="git-compare" size={16} />Compare</button>
+  <label class="field check"><input id="ws" type="checkbox" /> Ignore spaces at the ends of lines</label>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<pre class="result-box" id="out" hidden style="white-space:pre-wrap"></pre>
+
+<script>
+  import { setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+  /** Line by line diff using the longest common subsequence. */
+  function diff(a: string[], b: string[]) {
+    const n = a.length, m = b.length;
+    const t: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    const out: [string, string][] = [];
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { out.push([' ', a[i]]); i++; j++; }
+      else if (t[i + 1][j] >= t[i][j + 1]) out.push(['-', a[i++]]);
+      else out.push(['+', b[j++]]);
+    }
+    while (i < n) out.push(['-', a[i++]]);
+    while (j < m) out.push(['+', b[j++]]);
+    return out;
+  }
+
+  $('go').addEventListener('click', () => {
+    const trim = $<HTMLInputElement>('ws').checked;
+    const split = (s: string) => s.split('\n').map((l) => (trim ? l.trimEnd() : l));
+    const a = split($<HTMLTextAreaElement>('a').value);
+    const b = split($<HTMLTextAreaElement>('b').value);
+    if (a.length * b.length > 4_000_000) return setStatus($('status'), 'error', 'The texts are too long to compare here. Try fewer lines.');
+    const rows = diff(a, b);
+    const out = $('out');
+    out.replaceChildren();
+    let add = 0, del = 0;
+    for (const [k, line] of rows) {
+      const s = document.createElement('span');
+      s.style.display = 'block';
+      s.textContent = `${k} ${line}`;
+      if (k === '+') { add++; s.style.background = 'color-mix(in srgb, #22c55e 28%, transparent)'; }
+      if (k === '-') { del++; s.style.background = 'color-mix(in srgb, #ef4444 28%, transparent)'; }
+      out.append(s);
+    }
+    out.hidden = false;
+    setStatus($('status'), add || del ? 'info' : 'success', add || del ? `${add} lines added, ${del} lines removed.` : 'The two texts are the same.');
+  });
+</script>

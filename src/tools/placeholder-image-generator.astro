@@ -1,0 +1,62 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Width (pixels)<input id="w" class="input" type="number" min="16" max="4000" value="800" /></label>
+  <label class="field">Height (pixels)<input id="h" class="input" type="number" min="16" max="4000" value="600" /></label>
+  <label class="field">Background<input id="bg" class="input" type="color" value="#cbd5e1" /></label>
+  <label class="field">Text colour<input id="fg" class="input" type="color" value="#334155" /></label>
+  <label class="field">Text<input id="txt" class="input" type="text" placeholder="Default is the size" /></label>
+  <label class="field">Format
+    <select id="fmt" class="select"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select>
+  </label>
+</div>
+<div class="qr-box"><canvas id="canvas" aria-label="Preview of your placeholder" style="max-width:100%;height:auto"></canvas></div>
+<div class="controls"><button type="button" class="btn" id="save"><Icon name="download" size={16} />Download image</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+  import { canvasToBlob, extFor } from '../scripts/image-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement>(id).value;
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const clamp = (n: number) => Math.min(4000, Math.max(16, Math.round(n) || 16));
+
+  function draw() {
+    const w = clamp(Number(v('w')));
+    const h = clamp(Number(v('h')));
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = v('bg');
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = v('fg');
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = Math.max(1, Math.min(w, h) / 200);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.moveTo(w, 0); ctx.lineTo(0, h);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const text = v('txt').trim() || `${w} × ${h}`;
+    let size = Math.min(h / 4, w / 8);
+    ctx.font = `700 ${size}px system-ui, sans-serif`;
+    const tw = ctx.measureText(text).width;
+    if (tw > w * 0.9) { size = size * (w * 0.9) / tw; ctx.font = `700 ${size}px system-ui, sans-serif`; }
+    ctx.fillStyle = v('fg');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2);
+  }
+  ['w', 'h', 'bg', 'fg', 'txt'].forEach((id) => $(id).addEventListener('input', draw));
+  draw();
+
+  $('save').addEventListener('click', async () => {
+    const type = v('fmt');
+    const blob = await canvasToBlob(canvas, type, 0.92);
+    if (!blob) return setStatus($('status'), 'error', 'This browser cannot save that format.');
+    downloadBlob(`placeholder-${canvas.width}x${canvas.height}.${extFor(type)}`, blob);
+  });
+</script>

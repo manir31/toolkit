@@ -1,0 +1,97 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Base colour
+    <input id="base" type="color" value="#7c5cff" class="color-input small" />
+  </label>
+  <label class="field">Scheme
+    <select id="scheme" class="select"><option value="ana">Neighbours (analogous)</option><option value="comp">Opposite (complementary)</option><option value="tri">Three evenly spaced (triadic)</option><option value="split">Split complementary</option><option value="mono">Shades of one colour</option></select>
+  </label>
+</div>
+<div class="swatch-row" id="swatches" aria-hidden="true"></div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Hex codes</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const hex = val('base');
+    const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h = 0, s = 0;
+    const l = (max + min) / 2;
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    const toHex = (hh: number, ss: number, ll: number) => {
+      hh = ((hh % 360) + 360) % 360;
+      const a = ss * Math.min(ll, 1 - ll);
+      const f = (n: number) => { const k = (n + hh / 30) % 12; return Math.round(255 * (ll - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+      return '#' + [f(0), f(8), f(4)].map((x) => x.toString(16).padStart(2, '0')).join('');
+    };
+    const sc = val('scheme');
+    const hs = sc === 'ana' ? [-60, -30, 0, 30, 60] : sc === 'comp' ? [0, 0, 180, 180, 0] : sc === 'tri' ? [0, 120, 240] : sc === 'split' ? [0, 150, 210] : [0, 0, 0, 0, 0];
+    if (sc === 'mono') return [0.2, 0.35, 0.5, 0.7, 0.85].map((ll) => toHex(h, s, ll)).join('\n');
+    if (sc === 'comp') return [toHex(h, s, 0.3), toHex(h, s, 0.5), toHex(h, s, 0.8), toHex(h + 180, s, 0.5), toHex(h + 180, s, 0.3)].join('\n');
+    return hs.map((d) => toHex(h + d, s, l)).join('\n');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      $('swatches').replaceChildren(...out.split('\n').map((c) => { const d = document.createElement('div'); d.style.background = c; return d; }));
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['base', 'scheme'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('palette.txt', output.value);
+  });
+  update();
+</script>

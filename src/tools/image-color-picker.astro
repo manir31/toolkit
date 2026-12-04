@@ -1,0 +1,82 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">Then click any spot to read its exact colour. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="qr-box"><canvas id="canvas" aria-label="Your picture. Click or tap to pick a colour." style="cursor:crosshair;max-width:100%"></canvas></div>
+  <div class="swatch-row" id="current" hidden>
+    <span class="swatch" id="chip" style="width:48px;height:48px;border:2px solid var(--ink);border-radius:8px"></span>
+    <div>
+      <p><b id="hex"></b> <button type="button" class="btn btn-sm" id="copy-hex">Copy HEX</button></p>
+      <p class="muted"><span id="rgb"></span> <button type="button" class="btn btn-ghost btn-sm" id="copy-rgb">Copy RGB</button></p>
+    </div>
+  </div>
+  <h2 class="muted" style="font-size:1rem">Picked colours</h2>
+  <div class="swatches" id="history"></div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, drawToCanvas } from '../scripts/image-utils';
+  import { setupDropzone, copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const hex = (c: number[]) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+  function show(c: number[]) {
+    const h = hex(c);
+    $('current').hidden = false;
+    $('chip').style.background = h;
+    $('hex').textContent = h;
+    $('rgb').textContent = `rgb(${c.join(', ')})`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch-btn';
+    b.style.cssText = `background:${h};width:40px;height:40px;border:2px solid var(--ink);border-radius:8px;cursor:pointer`;
+    b.title = h;
+    b.setAttribute('aria-label', `Colour ${h}`);
+    b.addEventListener('click', () => show(c));
+    $('history').prepend(b);
+  }
+
+  function pick(e: PointerEvent) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.min(canvas.width - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * canvas.width)));
+    const y = Math.min(canvas.height - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * canvas.height)));
+    const d = canvas.getContext('2d', { willReadFrequently: true })!.getImageData(x, y, 1, 1).data;
+    if (d[3] === 0) return setStatus(status, 'info', 'That spot is see through. Pick another.');
+    clearStatus(status);
+    show([d[0], d[1], d[2]]);
+  }
+  canvas.addEventListener('pointerdown', pick);
+
+  setupDropzone($('zone'), async (files) => {
+    try {
+      const img = await loadImage(files[0]);
+      const s = Math.min(1, 1400 / Math.max(img.width, img.height));
+      const c = drawToCanvas(img, img.width * s, img.height * s);
+      img.close();
+      canvas.width = c.width;
+      canvas.height = c.height;
+      canvas.getContext('2d', { willReadFrequently: true })!.drawImage(c, 0, 0);
+      $('history').replaceChildren();
+      $('current').hidden = true;
+      $('work').hidden = false;
+      clearStatus(status);
+    } catch {
+      setStatus(status, 'error', 'Could not open that picture.');
+    }
+  }, (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+
+  $('copy-hex').addEventListener('click', () => copyText($('hex').textContent!, status));
+  $('copy-rgb').addEventListener('click', () => copyText($('rgb').textContent!, status));
+</script>
