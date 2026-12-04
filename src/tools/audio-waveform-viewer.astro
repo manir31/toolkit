@@ -1,0 +1,55 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.aac,.flac,.webm,.mp4" aria-label="Choose a sound file" />
+  <Icon name="audio-lines" size={32} />
+  <b>Drop a sound file here or tap to choose</b>
+  <span class="muted">MP3, WAV, M4A, OGG, WebM and more. The sound never leaves your device.</span>
+</div>
+<div id="work" hidden>
+  <canvas id="wave" width="1200" height="260" style="width:100%;height:auto;border:2px solid var(--ink);border-radius:var(--radius-md);background:var(--paper)" role="img" aria-label="Waveform of the sound"></canvas>
+  <audio id="player" controls style="width:100%;margin-top:var(--space-3)"></audio>
+  <div class="field-grid" style="margin-top:var(--space-4)" id="stats"></div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setupDropzone, setStatus, clearStatus, formatBytes } from '../scripts/tool-utils';
+  import { decodeFile, fmtTime } from '../scripts/audio-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let url = '';
+  setupDropzone($('zone'), async ([f]) => {
+    try {
+      setStatus($('status'), 'info', 'Reading the sound...');
+      const buf = await decodeFile(f);
+      const canvas = $<HTMLCanvasElement>('wave'), ctx = canvas.getContext('2d')!, W = canvas.width, H = canvas.height;
+      const dark = document.documentElement.dataset.theme === 'dark';
+      ctx.clearRect(0, 0, W, H); ctx.fillStyle = dark ? '#1a1a1f' : '#ffffff'; ctx.fillRect(0, 0, W, H);
+      const ch = buf.numberOfChannels, data = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+      const per = Math.max(1, Math.floor(buf.length / W));
+      let peak = 0, sumSq = 0, clipped = 0, silent = 0;
+      ctx.fillStyle = '#7c3aed';
+      for (let x = 0; x < W; x++) {
+        let mn = 1, mx = -1;
+        for (let i = x * per; i < Math.min(buf.length, (x + 1) * per); i++) { let v = 0; for (let c = 0; c < ch; c++) v += data[c][i]; v /= ch; if (v < mn) mn = v; if (v > mx) mx = v; }
+        ctx.fillRect(x, ((1 - mx) / 2) * H, 1, Math.max(1, ((mx - mn) / 2) * H));
+      }
+      const step = Math.max(1, Math.floor(buf.length / 2_000_000));
+      let counted = 0;
+      for (let i = 0; i < buf.length; i += step) { let a = 0; for (let c = 0; c < ch; c++) a = Math.max(a, Math.abs(data[c][i])); peak = Math.max(peak, a); sumSq += a * a; counted++; if (a >= 0.999) clipped++; if (a < 0.003) silent++; }
+      ctx.fillStyle = dark ? '#555' : '#bbb'; ctx.fillRect(0, H / 2, W, 1);
+      const db = (v: number) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) + ' dB' : 'silence');
+      const rows: [string, string][] = [
+        ['Length', fmtTime(buf.duration) + ` (${buf.duration.toFixed(2)} s)`], ['Channels', ch === 1 ? 'Mono' : ch === 2 ? 'Stereo' : String(ch)], ['Sample rate', buf.sampleRate.toLocaleString() + ' Hz'],
+        ['File size', formatBytes(f.size)], ['Loudest point', db(peak) + ' (peak)'], ['Average loudness', db(Math.sqrt(sumSq / counted)) + ' (RMS)'],
+        ['Clipping', clipped ? `${((clipped / counted) * 100).toFixed(2)} percent of the sound hits the limit` : 'None found'], ['Silence', `${((silent / counted) * 100).toFixed(0)} percent is almost silent`],
+      ];
+      $('stats').replaceChildren(...rows.map(([k, v]) => { const d = document.createElement('p'); d.className = 'stat'; const b = document.createElement('b'); b.textContent = k + ': '; d.append(b, v); return d; }));
+      if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(f); $<HTMLAudioElement>('player').src = url;
+      $('work').hidden = false; clearStatus($('status'));
+    } catch (err) { $('work').hidden = true; setStatus($('status'), 'error', (err as Error).message); }
+  }, (f) => f.type.startsWith('audio/') || f.type.startsWith('video/') || /\.(mp3|wav|m4a|ogg|aac|flac|webm|mp4|opus)$/i.test(f.name));
+</script>

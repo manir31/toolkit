@@ -1,0 +1,94 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/gif,.gif" aria-label="Choose a GIF" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a GIF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info"></p>
+  <canvas id="preview" style="max-width:100%;height:auto;border:2px solid var(--ink)" aria-label="First frame with the crop area"></canvas>
+  <div class="field-grid">
+    <label class="field">Left<input id="x" class="input" type="number" value="0" min="0" max="9999" inputmode="numeric" /></label>
+    <label class="field">Top<input id="y" class="input" type="number" value="0" min="0" max="9999" inputmode="numeric" /></label>
+    <label class="field">Width<input id="cw" class="input" type="number" value="100" min="1" max="9999" inputmode="numeric" /></label>
+    <label class="field">Height<input id="ch" class="input" type="number" value="100" min="1" max="9999" inputmode="numeric" /></label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="crop" size={16} />Crop GIF</button>
+  </div>
+  <progress id="progress" class="progress" max="100" value="0" hidden aria-label="Progress"></progress>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div id="result" class="result-card" hidden>
+  <img id="out-img" alt="Your new GIF" hidden />
+  <video id="out-video" controls playsinline loop hidden></video>
+  <div class="file-info"><b id="result-name"></b><span class="muted" id="result-meta"></span></div>
+  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download</button>
+</div>
+
+<script>
+  import { readGif, frameToCanvas, canvasFrame, writeGif } from '../scripts/gif-utils';
+  import type { GifInfo, GifFrame } from '../scripts/gif-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
+  void [frameToCanvas, canvasFrame, writeGif];
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status'), go = $<HTMLButtonElement>('go'), bar = $<HTMLProgressElement>('progress');
+  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement>(id)).value;
+  let file: File | null = null, gif: GifInfo | null = null, outBlob: Blob | null = null, outName = '', outUrl = '';
+  type Result = { blob: Blob; ext: string; suffix: string; msg: string };
+  const progress = (n: number, total: number, label: string) => { bar.value = (n / total) * 100; setStatus(status, 'info', `${label} ${Math.round((n / total) * 100)}%`); };
+  const total = (g: GifFrame[]) => g.reduce((s, f) => s + f.delay, 0);
+  void total;
+
+  function loaded(g: GifInfo) {
+    const set = (id: string, v: number) => ($<HTMLInputElement>(id).value = String(Math.round(v)));
+    set('x', g.width * 0.1); set('y', g.height * 0.1); set('cw', g.width * 0.8); set('ch', g.height * 0.8);
+    const base = frameToCanvas(g.frames[0]), pv = $<HTMLCanvasElement>('preview'); pv.width = g.width; pv.height = g.height;
+    const draw = () => {
+      const c = pv.getContext('2d')!, x = Number(val('x')) || 0, y = Number(val('y')) || 0, w = Number(val('cw')) || 1, h = Number(val('ch')) || 1;
+      c.drawImage(base, 0, 0); c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, g.width, g.height); c.drawImage(base, x, y, w, h, x, y, w, h);
+      c.strokeStyle = '#ffe14d'; c.lineWidth = Math.max(2, g.width / 150); c.strokeRect(x, y, w, h);
+    };
+    ['x', 'y', 'cw', 'ch'].forEach((id) => ($<HTMLInputElement>(id).oninput = draw)); draw();
+  }
+  async function run(g: GifInfo, f: File): Promise<Result> {
+    const x = Math.round(Number(val('x'))), y = Math.round(Number(val('y'))), w = Math.round(Number(val('cw'))), h = Math.round(Number(val('ch')));
+    if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > g.width || y + h > g.height) throw new Error(`The crop must stay inside the picture, which is ${g.width} x ${g.height}.`);
+    const out: GifFrame[] = [];
+    g.frames.forEach((f, i) => { out.push(canvasFrame(frameToCanvas(f, { x, y, w, h }), f.delay)); progress(i + 1, g.frames.length * 2, 'Cropping...'); });
+    const blob = await writeGif(out, 256, (n, t) => progress(t + n, t * 2, 'Saving...'));
+    return { blob, ext: 'gif', suffix: 'cropped', msg: `Done. New size ${w} x ${h}.` };
+  }
+
+  setupDropzone($('zone'), async ([f]) => {
+    try {
+      setStatus(status, 'info', 'Reading the GIF...');
+      gif = await readGif(f); file = f;
+      $('info').textContent = `${f.name}: ${gif.width} x ${gif.height}, ${gif.frames.length} frames, ${(gif.frames.reduce((s, x) => s + x.delay, 0) / 1000).toFixed(1)} seconds, ${formatBytes(f.size)}.`;
+      loaded(gif); $('work').hidden = false; $('result').hidden = true; clearStatus(status);
+    } catch (err) { file = null; gif = null; $('work').hidden = true; setStatus(status, 'error', (err as Error).message); }
+  }, (f) => f.type === 'image/gif' || /\.gif$/i.test(f.name));
+
+  go.addEventListener('click', async () => {
+    if (!file || !gif) return;
+    go.disabled = true; bar.hidden = false; bar.value = 0; $('result').hidden = true;
+    try {
+      const r = await run(gif, file);
+      if (outUrl) URL.revokeObjectURL(outUrl);
+      outBlob = r.blob; outUrl = URL.createObjectURL(r.blob); outName = `${baseName(file.name)}-${r.suffix}.${r.ext}`;
+      const isGif = r.ext === 'gif';
+      $<HTMLImageElement>('out-img').hidden = !isGif; $<HTMLVideoElement>('out-video').hidden = isGif;
+      if (isGif) $<HTMLImageElement>('out-img').src = outUrl; else { const v = $<HTMLVideoElement>('out-video'); v.src = outUrl; }
+      $('result-name').textContent = outName; $('result-meta').textContent = formatBytes(r.blob.size);
+      $('result').hidden = false; setStatus(status, 'success', r.msg);
+    } catch (err) { setStatus(status, 'error', (err as Error).message || 'Something went wrong. Please try another GIF.'); }
+    finally { go.disabled = false; bar.hidden = true; }
+  });
+  $('download').addEventListener('click', () => { if (outBlob) downloadBlob(outName, outBlob); });
+</script>
