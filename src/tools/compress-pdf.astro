@@ -1,0 +1,138 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info"></p>
+  <div class="controls">
+    <label class="muted" for="mode">Method</label>
+    <select id="mode" class="select">
+      <option value="strong">Strong: turn pages into pictures (best for scans)</option>
+      <option value="light">Light: keep text, tidy the file (small saving)</option>
+    </select>
+  </div>
+  <div class="controls" id="strong-row">
+    <label class="muted" for="quality">Picture quality: <b id="quality-label">60</b></label>
+    <input id="quality" class="range" type="range" min="20" max="90" step="5" value="60" />
+    <label class="muted" for="dpi">Sharpness</label>
+    <select id="dpi" class="select">
+      <option value="1">Low, 72 dpi</option>
+      <option value="1.5" selected>Medium, 108 dpi</option>
+      <option value="2">High, 144 dpi</option>
+    </select>
+  </div>
+  <div class="note-box" id="note"><Icon name="info" size={18} /><p>Strong mode makes each page a picture, so the text can no longer be selected or searched. It shrinks scanned and photo heavy PDFs a lot, and text only PDFs very little.</p></div>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="minimize-2" size={16} />Compress PDF</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+  <div class="stat-grid two" id="stats" hidden>
+    <div class="stat"><b id="before">0</b><span>Before</span></div>
+    <div class="stat"><b id="after">0</b><span id="after-label">After</span></div>
+  </div>
+  <div class="controls"><button type="button" class="btn btn-secondary" id="save" hidden><Icon name="download" size={16} />Download compressed PDF</button></div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { openPdfJs, renderPage, canvasBlob, isPdf, closePdf } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const mode = $<HTMLSelectElement>('mode');
+  let file: File | null = null;
+  let result: Blob | null = null;
+
+  const syncMode = () => {
+    $('strong-row').hidden = mode.value !== 'strong';
+    $('note').hidden = mode.value !== 'strong';
+  };
+  mode.addEventListener('change', syncMode);
+  $('quality').addEventListener('input', () => ($('quality-label').textContent = ($<HTMLInputElement>('quality')).value));
+
+  setupDropzone(
+    $('zone'),
+    ([f]) => {
+      file = f;
+      result = null;
+      $('info').textContent = `${f.name}: ${formatBytes(f.size)}.`;
+      $('work').hidden = false;
+      $('stats').hidden = true;
+      $('save').hidden = true;
+      syncMode();
+      clearStatus(status);
+    },
+    isPdf,
+  );
+  $('clear').addEventListener('click', () => {
+    file = result = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('go').addEventListener('click', async () => {
+    if (!file) return;
+    const go = $<HTMLButtonElement>('go');
+    go.disabled = true;
+    try {
+      let bytes: Uint8Array;
+      if (mode.value === 'light') {
+        setStatus(status, 'info', 'Tidying the file...');
+        const doc = await PDFDocument.load(await file.arrayBuffer());
+        doc.setTitle('');
+        doc.setAuthor('');
+        doc.setSubject('');
+        doc.setKeywords([]);
+        bytes = await doc.save({ useObjectStreams: true });
+      } else {
+        const src = await openPdfJs(file);
+        const out = await PDFDocument.create();
+        const quality = Number(($<HTMLInputElement>('quality')).value) / 100;
+        const scale = Number(($<HTMLSelectElement>('dpi')).value);
+        for (let p = 1; p <= src.numPages; p++) {
+          setStatus(status, 'info', `Compressing page ${p} of ${src.numPages}...`);
+          const page = await src.getPage(p);
+          const size = page.getViewport({ scale: 1 });
+          const canvas = await renderPage(src, p, scale);
+          const blob = await canvasBlob(canvas, 'image/jpeg', quality);
+          const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+          const pg = out.addPage([size.width, size.height]);
+          pg.drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
+          canvas.width = canvas.height = 0;
+        }
+        await closePdf(src);
+        bytes = await out.save({ useObjectStreams: true });
+      }
+      result = new Blob([bytes as BlobPart], { type: 'application/pdf' });
+      $('before').textContent = formatBytes(file.size);
+      $('after').textContent = formatBytes(result.size);
+      $('stats').hidden = false;
+      const saved = Math.round((1 - result.size / file.size) * 100);
+      if (result.size >= file.size) {
+        $('after-label').textContent = 'After (not smaller)';
+        $('save').hidden = true;
+        setStatus(status, 'info', 'This method could not make the file smaller. Try the other method or a lower picture quality. Your original is unchanged.');
+      } else {
+        $('after-label').textContent = `After (${saved}% smaller)`;
+        $('save').hidden = false;
+        setStatus(status, 'success', `The file is ${saved}% smaller.`);
+      }
+    } catch (err) {
+      setStatus(status, 'error', (err as Error).message || 'The PDF could not be compressed.');
+    }
+    go.disabled = false;
+  });
+
+  $('save').addEventListener('click', () => {
+    if (result && file) downloadBlob(`${baseName(file.name)}-compressed.pdf`, result);
+  });
+</script>

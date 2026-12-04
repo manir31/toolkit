@@ -1,0 +1,83 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">The text is read on your device. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <label class="field">Text from the PDF
+    <textarea id="out" class="textarea" rows="14" spellcheck="false"></textarea>
+  </label>
+  <div class="controls">
+    <button type="button" class="btn" id="copy"><Icon name="copy" size={16} />Copy text</button>
+    <button type="button" class="btn btn-secondary" id="save"><Icon name="download" size={16} />Download .txt</button>
+    <label class="check"><input type="checkbox" id="marks" checked /> Add a line for each page</label>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { openPdfJs, isPdf, closePdf } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadText, copyText, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const out = $<HTMLTextAreaElement>('out');
+  const status = $('status');
+  let pages: string[] = [];
+  let name = 'text';
+
+  const build = () => {
+    const marks = $<HTMLInputElement>('marks').checked;
+    out.value = pages.map((t, i) => (marks ? `--- Page ${i + 1} ---\n${t}` : t)).join('\n\n');
+  };
+  $('marks').addEventListener('change', build);
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const doc = await openPdfJs(f);
+        pages = [];
+        for (let p = 1; p <= doc.numPages; p++) {
+          setStatus(status, 'info', `Reading page ${p} of ${doc.numPages}...`);
+          const page = await doc.getPage(p);
+          const content = await page.getTextContent();
+          let text = '';
+          let lastY: number | null = null;
+          for (const item of content.items as { str?: string; transform?: number[]; hasEOL?: boolean }[]) {
+            if (item.str === undefined) continue;
+            const y = item.transform?.[5] ?? 0;
+            if (lastY !== null && Math.abs(y - lastY) > 2 && !text.endsWith('\n')) text += '\n';
+            text += item.str;
+            if (item.hasEOL && !text.endsWith('\n')) text += '\n';
+            lastY = y;
+          }
+          pages.push(text.trim());
+        }
+        name = baseName(f.name);
+        await closePdf(doc);
+        $('work').hidden = false;
+        build();
+        const words = out.value.trim().split(/\s+/).filter(Boolean).length;
+        if (pages.every((p) => !p)) setStatus(status, 'info', 'No text was found. This PDF may be a scan, which is only pictures of text.');
+        else setStatus(status, 'success', `Read ${pages.length} page${pages.length === 1 ? '' : 's'} and about ${words.toLocaleString()} words.`);
+      } catch (err) {
+        $('work').hidden = true;
+        setStatus(status, 'error', (err as Error).message);
+      }
+    },
+    isPdf,
+  );
+
+  $('copy').addEventListener('click', () => copyText(out.value, status));
+  $('save').addEventListener('click', () => {
+    if (!out.value) return setStatus(status, 'error', 'There is no text to save yet.');
+    downloadText(`${name}.txt`, out.value);
+  });
+  void clearStatus;
+</script>

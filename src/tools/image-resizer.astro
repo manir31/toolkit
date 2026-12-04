@@ -1,0 +1,99 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Resize one or many. Nothing is uploaded.</span>
+</div>
+
+<div class="controls">
+  <label class="muted" for="mode">Resize by</label>
+  <select id="mode" class="select">
+    <option value="px">Pixels (fit inside a box)</option>
+    <option value="pct">Percent of the original</option>
+  </select>
+  <label class="field inline" id="w-field">Width (px)
+    <input id="w" class="input" type="number" min="1" max="12000" value="1200" inputmode="numeric" />
+  </label>
+  <label class="field inline" id="h-field">Height (px)
+    <input id="h" class="input" type="number" min="1" max="12000" placeholder="Auto" inputmode="numeric" />
+  </label>
+  <label class="field inline" id="pct-field" hidden>Percent
+    <input id="pct" class="input" type="number" min="1" max="400" value="50" inputmode="numeric" />
+  </label>
+</div>
+<div class="controls">
+  <label class="muted" for="format">Save as</label>
+  <select id="format" class="select">
+    <option value="same">Same as original</option>
+    <option value="image/jpeg">JPG</option>
+    <option value="image/png">PNG</option>
+    <option value="image/webp">WebP</option>
+  </select>
+  <label class="check"><input type="checkbox" id="enlarge" /> Allow making pictures bigger</label>
+  <div class="grow panel-actions">
+    <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+  </div>
+</div>
+<p class="muted" id="hint">Leave height empty to keep the shape. When both are set, the picture fits inside the box and keeps its shape.</p>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<ul class="file-list" id="list"></ul>
+
+<script>
+  import { setupBatch } from '../scripts/batch';
+  import { loadImage, drawToCanvas, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const mode = $<HTMLSelectElement>('mode');
+  const w = $<HTMLInputElement>('w');
+  const h = $<HTMLInputElement>('h');
+  const pct = $<HTMLInputElement>('pct');
+  const format = $<HTMLSelectElement>('format');
+  const enlarge = $<HTMLInputElement>('enlarge');
+
+  const sync = () => {
+    const px = mode.value === 'px';
+    $('w-field').hidden = $('h-field').hidden = $('hint').hidden = !px;
+    $('pct-field').hidden = px;
+  };
+  mode.addEventListener('change', sync);
+  sync();
+
+  setupBatch({
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch: [mode, w, h, pct, format, enlarge],
+    zipName: 'resized-images.zip',
+    accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+    async process(file) {
+      const img = await loadImage(file);
+      try {
+        let scale: number;
+        if (mode.value === 'pct') {
+          scale = Math.max(1, Number(pct.value) || 100) / 100;
+        } else {
+          const tw = Number(w.value) || 0;
+          const th = Number(h.value) || 0;
+          if (!tw && !th) throw new Error('Type a width or a height.');
+          scale = Math.min(tw ? tw / img.width : Infinity, th ? th / img.height : Infinity);
+        }
+        if (!enlarge.checked && scale > 1) scale = 1;
+        const type = format.value === 'same' ? (['image/png', 'image/webp', 'image/jpeg'].includes(file.type) ? file.type : 'image/png') : format.value;
+        const canvas = drawToCanvas(img, img.width * scale, img.height * scale, type === 'image/jpeg' ? '#ffffff' : undefined);
+        const blob = await canvasToBlob(canvas, type, 0.92);
+        if (!blob) throw new Error('This browser could not save that format.');
+        return { name: `${baseName(file.name)}-${canvas.width}x${canvas.height}.${extFor(blob.type)}`, blob };
+      } finally {
+        img.close();
+      }
+    },
+  });
+</script>

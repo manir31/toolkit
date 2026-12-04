@@ -1,0 +1,139 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept=".svg,image/svg+xml" aria-label="Choose an SVG file" />
+  <Icon name="image-up" size={32} />
+  <b>Drop an SVG here or tap to choose</b>
+  <span class="muted">Or paste SVG code below. Nothing is uploaded.</span>
+</div>
+
+<label class="field">SVG code
+  <textarea id="code" class="textarea" rows="7" spellcheck="false" placeholder="<svg ...> ... </svg>"></textarea>
+</label>
+
+<div class="controls">
+  <label class="field inline">Width (px)
+    <input id="width" class="input" type="number" min="1" max="8000" value="1024" inputmode="numeric" />
+  </label>
+  <label class="muted" for="bg">Background</label>
+  <select id="bg" class="select">
+    <option value="none">Transparent</option>
+    <option value="#ffffff">White</option>
+    <option value="#000000">Black</option>
+    <option value="custom">Choose a colour</option>
+  </select>
+  <input id="bg-color" type="color" value="#ffffff" class="color-input small" hidden />
+</div>
+<div class="qr-box"><canvas id="canvas" hidden aria-label="Preview of the PNG"></canvas><p class="muted" id="placeholder">Your PNG preview appears here.</p></div>
+<div class="controls">
+  <button type="button" class="btn" id="png" disabled><Icon name="download" size={16} />Download PNG</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setupDropzone, downloadBlob, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { canvasBlob } from '../scripts/pdf-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const code = $<HTMLTextAreaElement>('code');
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const status = $('status');
+  const bg = $<HTMLSelectElement>('bg');
+  const bgColor = $<HTMLInputElement>('bg-color');
+  let name = 'image';
+  let timer = 0;
+  let run = 0;
+
+  function parse(svg: string) {
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) throw new Error('That is not valid SVG code.');
+    let w = parseFloat(root.getAttribute('width') ?? '');
+    let h = parseFloat(root.getAttribute('height') ?? '');
+    const vb = (root.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number);
+    if ((!w || !h || /%/.test(root.getAttribute('width') ?? '')) && vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+      w = vb[2];
+      h = vb[3];
+    }
+    if (!w || !h) {
+      w = 300;
+      h = 150;
+    }
+    if (!root.getAttribute('xmlns')) root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    return { root, w, h };
+  }
+
+  async function render() {
+    const mine = ++run;
+    const text = code.value.trim();
+    $<HTMLButtonElement>('png').disabled = true;
+    if (!text) {
+      canvas.hidden = true;
+      $('placeholder').hidden = false;
+      clearStatus(status);
+      return;
+    }
+    try {
+      const { root, w, h } = parse(text);
+      const width = Math.min(8000, Math.max(1, Number(($<HTMLInputElement>('width')).value) || w));
+      const height = Math.max(1, Math.round((width * h) / w));
+      if (width * height > 64_000_000) throw new Error('That size is too large for this browser. Try a smaller width.');
+      root.setAttribute('width', String(width));
+      root.setAttribute('height', String(height));
+      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)], { type: 'image/svg+xml' }));
+      const img = new Image();
+      img.src = url;
+      try {
+        await img.decode();
+      } catch {
+        throw new Error('The browser could not draw this SVG.');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      if (mine !== run) return;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.clearRect(0, 0, width, height);
+      const fill = bg.value === 'custom' ? bgColor.value : bg.value;
+      if (fill !== 'none') {
+        ctx.fillStyle = fill;
+        ctx.fillRect(0, 0, width, height);
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.hidden = false;
+      $('placeholder').hidden = true;
+      $<HTMLButtonElement>('png').disabled = false;
+      setStatus(status, 'success', `Ready: ${width} by ${height} px.`);
+    } catch (err) {
+      canvas.hidden = true;
+      $('placeholder').hidden = false;
+      setStatus(status, 'error', (err as Error).message);
+    }
+  }
+  const later = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(render, 250);
+  };
+  code.addEventListener('input', later);
+  $('width').addEventListener('input', later);
+  bg.addEventListener('change', () => {
+    bgColor.hidden = bg.value !== 'custom';
+    render();
+  });
+  bgColor.addEventListener('input', later);
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      name = f.name.replace(/\.[^.]+$/, '');
+      code.value = await f.text();
+      render();
+    },
+    (f) => /\.svg$/i.test(f.name) || f.type === 'image/svg+xml',
+  );
+
+  $('png').addEventListener('click', async () => downloadBlob(`${name}.png`, await canvasBlob(canvas)));
+</script>

@@ -1,0 +1,179 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">Hide faces, names and numbers. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="controls">
+    <label class="muted" for="style">Hide with</label>
+    <select id="style" class="select">
+      <option value="black">Black box (safest)</option>
+      <option value="pixel">Pixelate</option>
+      <option value="blur">Blur</option>
+    </select>
+    <label class="muted" for="strength">Strength: <b id="strength-label">50</b></label>
+    <input id="strength" class="range" type="range" min="10" max="100" value="50" />
+  </div>
+  <div class="stage"><canvas id="canvas" aria-label="Drag over the parts to hide"></canvas></div>
+  <p class="muted">Drag over the parts you want to hide. Use the black box for passwords, card numbers and anything private, because blur and pixels can sometimes be partly guessed.</p>
+  <div class="controls">
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download picture</button>
+    <button type="button" class="btn btn-secondary" id="undo" disabled><Icon name="undo-2" size={16} />Undo last</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob, extFor, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+
+  type Box = { x: number; y: number; w: number; h: number; style: string; strength: number };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const view = $<HTMLCanvasElement>('canvas');
+  const status = $('status');
+  const style = $<HTMLSelectElement>('style');
+  const strength = $<HTMLInputElement>('strength');
+  let img: Loaded | null = null;
+  let name = 'image';
+  let type = 'image/png';
+  let boxes: Box[] = [];
+  let live: Box | null = null;
+  let start = { x: 0, y: 0 };
+
+  $('strength').addEventListener('input', () => ($('strength-label').textContent = strength.value));
+
+  /** Draws the picture and every hidden box onto a canvas at the picture's full size. */
+  function composite(target: HTMLCanvasElement, w: number, h: number, list: Box[]) {
+    const c = target.getContext('2d')!;
+    c.imageSmoothingEnabled = true;
+    c.drawImage(img!.source, 0, 0, w, h);
+    const k = w / img!.width;
+    for (const b of list) {
+      const x = Math.round(b.x * k), y = Math.round(b.y * k), bw = Math.max(1, Math.round(b.w * k)), bh = Math.max(1, Math.round(b.h * k));
+      if (b.style === 'black') {
+        c.fillStyle = '#000';
+        c.fillRect(x, y, bw, bh);
+        continue;
+      }
+      const small = Math.min(bw, bh);
+      const block = b.style === 'pixel' ? Math.max(3, Math.round((b.strength / 100) * (small / 3))) : Math.max(3, Math.round(2 + (b.strength / 100) * (small / 5)));
+      const sw = Math.max(1, Math.round(bw / block));
+      const sh = Math.max(1, Math.round(bh / block));
+      const tmp = document.createElement('canvas');
+      tmp.width = sw;
+      tmp.height = sh;
+      const t = tmp.getContext('2d')!;
+      t.imageSmoothingEnabled = true;
+      t.drawImage(target, x, y, bw, bh, 0, 0, sw, sh);
+      c.save();
+      c.beginPath();
+      c.rect(x, y, bw, bh);
+      c.clip();
+      c.imageSmoothingEnabled = b.style === 'blur';
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(tmp, 0, 0, sw, sh, x, y, bw, bh);
+      c.restore();
+    }
+  }
+
+  function paint() {
+    if (!img) return;
+    composite(view, view.width, view.height, live ? [...boxes, live] : boxes);
+    if (live) {
+      const k = view.width / img.width;
+      const c = view.getContext('2d')!;
+      c.strokeStyle = '#a78bfa';
+      c.lineWidth = 2;
+      c.setLineDash([6, 4]);
+      c.strokeRect(live.x * k, live.y * k, live.w * k, live.h * k);
+      c.setLineDash([]);
+    }
+    $<HTMLButtonElement>('undo').disabled = boxes.length === 0;
+  }
+
+  function layout() {
+    if (!img) return;
+    const maxW = Math.min(view.parentElement!.clientWidth || 600, 900);
+    const s = Math.min(maxW / img.width, 1);
+    view.width = Math.max(1, Math.round(img.width * s));
+    view.height = Math.max(1, Math.round(img.height * s));
+    paint();
+  }
+  window.addEventListener('resize', layout);
+
+  const point = (e: PointerEvent) => {
+    const b = view.getBoundingClientRect();
+    return { x: Math.min(img!.width, Math.max(0, ((e.clientX - b.left) / b.width) * img!.width)), y: Math.min(img!.height, Math.max(0, ((e.clientY - b.top) / b.height) * img!.height)) };
+  };
+  view.addEventListener('pointerdown', (e) => {
+    if (!img) return;
+    view.setPointerCapture(e.pointerId);
+    start = point(e);
+    live = { x: start.x, y: start.y, w: 0, h: 0, style: style.value, strength: Number(strength.value) };
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (!live) return;
+    const p = point(e);
+    live = { ...live, x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) };
+    paint();
+  });
+  const finish = () => {
+    if (live && live.w > 3 && live.h > 3) boxes.push(live);
+    live = null;
+    paint();
+  };
+  view.addEventListener('pointerup', finish);
+  view.addEventListener('pointercancel', finish);
+
+  $('undo').addEventListener('click', () => {
+    boxes.pop();
+    paint();
+  });
+  $('clear').addEventListener('click', () => {
+    img?.close();
+    img = null;
+    boxes = [];
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const loaded = await loadImage(f);
+        img?.close();
+        img = loaded;
+        boxes = [];
+        name = baseName(f.name);
+        type = ['image/png', 'image/jpeg', 'image/webp'].includes(f.type) ? f.type : 'image/png';
+        $('work').hidden = false;
+        layout();
+        clearStatus(status);
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+      }
+    },
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+  );
+
+  $('save').addEventListener('click', async () => {
+    if (!img) return;
+    if (!boxes.length) return setStatus(status, 'error', 'Drag over the picture to hide something first.');
+    const out = document.createElement('canvas');
+    out.width = img.width;
+    out.height = img.height;
+    composite(out, img.width, img.height, boxes);
+    const blob = await canvasToBlob(out, type, 0.92);
+    if (!blob) return setStatus(status, 'error', 'This browser could not save that picture.');
+    downloadBlob(`${name}-hidden.${extFor(blob.type)}`, blob);
+    setStatus(status, 'success', 'Saved. The hidden parts are changed in the new file.');
+  });
+</script>
