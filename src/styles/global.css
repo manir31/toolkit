@@ -926,3 +926,15 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
   .app-header .menu-btn { width: 36px; height: 36px; }
   .local-badge { height: 32px; font-size: 0.7rem; padding: 0 8px; gap: 6px; }
 }
+
+/* ---------- Buy me a coffee ---------- */
+.coffee-btn {
+  display: none; align-items: center; gap: 8px; height: 36px; padding: 0 14px;
+  background: #ffd84d; color: #000; border: 2px solid var(--ink); border-radius: 10px;
+  box-shadow: 2px 2px 0 var(--shadow-ink); font-weight: 700; font-size: 0.875rem; text-decoration: none; white-space: nowrap;
+}
+.coffee-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+@media (min-width: 1024px) { .coffee-btn { display: inline-flex; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .coffee-btn span { display: none; } .coffee-btn { padding: 0 10px; } }
+.sidebar .coffee-link .nav-ico { background: #ffd84d; color: #000; }
+@media (min-width: 1024px) { .sidebar .coffee-link { display: none; } }
