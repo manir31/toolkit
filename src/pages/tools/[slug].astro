@@ -7,6 +7,7 @@ import ArtIcon from '../../components/ArtIcon.astro';
 import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
 import FormatConverter from '../../components/FormatConverter.astro';
+import ResizePreset from '../../components/ResizePreset.astro';
 import { readyTools, categoryOf } from '../../data/tools';
 
 export function getStaticPaths() {
@@ -18,7 +19,7 @@ const cat = categoryOf(tool.category);
 const related = readyTools.filter((t) => t.category === tool.category && t.slug !== tool.slug && !t.variantOf).slice(0, 4);
 
 const modules = import.meta.glob('../../tools/*.astro', { eager: true }) as Record<string, any>;
-const ToolUI = tool.convert ? FormatConverter : modules[`../../tools/${tool.slug}.astro`].default;
+const ToolUI = tool.convert ? FormatConverter : tool.preset ? ResizePreset : modules[`../../tools/${tool.slug}.astro`].default;
 ---
 
 <Base
@@ -47,7 +48,7 @@ const ToolUI = tool.convert ? FormatConverter : modules[`../../tools/${tool.slug
   </div>
 
   <section class="workspace" aria-label={`${tool.name} workspace`}>
-    <ToolUI convert={tool.convert} />
+    <ToolUI convert={tool.convert} preset={tool.preset} />
   </section>
 
   <div class="info-grid">

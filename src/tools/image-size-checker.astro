@@ -1,0 +1,53 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">See their size in pixels, file size and shape. Nothing is uploaded.</span>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="table-wrap" id="out" hidden>
+  <table class="data-table">
+    <thead><tr><th scope="col">File</th><th scope="col">Pixels</th><th scope="col">Megapixels</th><th scope="col">Shape</th><th scope="col">File size</th><th scope="col">Type</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<div class="controls"><button type="button" class="btn btn-secondary" id="copy" hidden><Icon name="copy" size={16} />Copy as text</button></div>
+
+<script>
+  import { loadImage } from '../scripts/image-utils';
+  import { setupDropzone, formatBytes, setStatus, clearStatus, copyText } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  let lines: string[] = [];
+
+  setupDropzone($('zone'), async (files) => {
+    clearStatus($('status'));
+    const rows = $('rows');
+    rows.replaceChildren();
+    lines = [];
+    for (const f of files) {
+      try {
+        const img = await loadImage(f);
+        const g = gcd(img.width, img.height);
+        const ratio = `${img.width / g}:${img.height / g}`;
+        const shape = ratio.length > 7 ? `${(img.width / img.height).toFixed(2)}:1` : ratio;
+        const cells = [f.name, `${img.width} by ${img.height}`, ((img.width * img.height) / 1e6).toFixed(2), shape, formatBytes(f.size), f.type || 'unknown'];
+        const tr = document.createElement('tr');
+        cells.forEach((c) => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
+        rows.append(tr);
+        lines.push(cells.join(' | '));
+        img.close();
+      } catch {
+        setStatus($('status'), 'error', `Could not read ${f.name}.`);
+      }
+    }
+    $('out').hidden = !lines.length;
+    $('copy').hidden = !lines.length;
+  }, (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+
+  $('copy').addEventListener('click', () => copyText(lines.join('\n'), $('status')));
+</script>

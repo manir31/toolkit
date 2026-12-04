@@ -1,0 +1,76 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Crop a face photo to passport and ID sizes. Nothing is uploaded.</span>
+</div>
+
+<div class="field-grid">
+  <label class="field">Photo size
+    <select id="size" class="select">
+      <option value="35x45">35 by 45 mm (UK, EU, India, Australia)</option>
+      <option value="51x51">2 by 2 inch, 51 by 51 mm (US)</option>
+      <option value="33x48">33 by 48 mm (China visa)</option>
+      <option value="40x50">40 by 50 mm (Russia, Mexico)</option>
+      <option value="25x35">25 by 35 mm (small ID)</option>
+    </select>
+  </label>
+  <label class="field">Background<input id="bg" class="color-input" type="color" value="#ffffff" /></label>
+  <p class="muted">Saved as a JPG at 300 dots per inch. The picture is cropped from the centre, so use a photo with the face in the middle.</p>
+</div>
+<div class="controls">
+  <div class="grow panel-actions">
+    <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<ul class="file-list" id="list"></ul>
+
+<script>
+  import { setupBatch } from '../scripts/batch';
+  import { loadImage, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const watch = ['size', 'bg'].map((id) => $(id));
+  watch.forEach((el) => {
+    const out = document.getElementById(el.id + '-label');
+    if (out) el.addEventListener('input', () => (out.textContent = (el as HTMLInputElement).value));
+  });
+
+  setupBatch({
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch,
+    zipName: 'passport-photos.zip',
+    accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+    async process(file) {
+      const img = await loadImage(file);
+      try {
+        const [mw, mh] = val('size').split('x').map(Number);
+        const w = Math.round((mw / 25.4) * 300), h = Math.round((mh / 25.4) * 300);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const x = c.getContext('2d')!;
+        x.fillStyle = val('bg'); x.fillRect(0, 0, w, h);
+        const s = Math.max(w / img.width, h / img.height);
+        x.drawImage(img.source, (w - img.width * s) / 2, (h - img.height * s) / 2, img.width * s, img.height * s);
+        const blob = await canvasToBlob(c, 'image/jpeg', 0.95);
+        if (!blob) throw new Error('This browser could not save that picture.');
+        return { name: `${baseName(file.name)}-${mw}x${mh}mm.jpg`, blob };
+      } finally {
+        img.close();
+      }
+    },
+  });
+</script>
