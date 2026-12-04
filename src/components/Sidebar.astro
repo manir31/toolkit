@@ -31,6 +31,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
       <a class="nav-link" href="/" title="Home" aria-current={here('/')}><span class="nav-ico"><ArtIcon name="nav-home" size={18} /></span><span class="label">Home</span></a>
       <a class="nav-link" href="/tools/" title="Explore tools" aria-current={here('/tools/')}><span class="nav-ico"><ArtIcon name="nav-explore" size={18} /></span><span class="label">Explore tools</span></a>
       <a class="nav-link" href="/recent/" title="Recent tools" aria-current={here('/recent/')}><span class="nav-ico"><ArtIcon name="nav-recent" size={18} /></span><span class="label">Recent tools</span></a>
+      <a class="nav-link" href="/blog/" title="Blog" aria-current={currentPath.startsWith('/blog') ? 'page' : undefined}><span class="nav-ico"><ArtIcon name="nav-blog" size={18} /></span><span class="label">Blog</span></a>
       <a class="nav-link" href="/favourites/" title="Favourites" aria-current={here('/favourites/')}><span class="nav-ico"><ArtIcon name="nav-favourites" size={18} /></span><span class="label">Favourites</span></a>
     </nav>
 

@@ -1,0 +1,37 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+
+const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const fmt = (d: Date) => d.toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+---
+
+<Base hideHeaderSearch title="Blog" description="Guides and tips for getting things done with free tools that run in your browser.">
+  <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Blog' }]} />
+  <div class="page-title">
+    <div>
+      <h1>Blog</h1>
+      <p>Guides and tips for getting things done with free tools that run in your browser.</p>
+    </div>
+  </div>
+
+  {
+    posts.length === 0 ? (
+      <div class="note-box"><p>The first guides are on the way. In the meantime, <a href="/tools/">browse the tools</a>.</p></div>
+    ) : (
+      <ul class="blog-list">
+        {posts.map((p) => (
+          <li>
+            <a class="blog-card" href={`/blog/${p.id}/`}>
+              <time datetime={p.data.date.toISOString()}>{fmt(p.data.date)}</time>
+              <h2>{p.data.title}</h2>
+              <p>{p.data.description}</p>
+              <span class="blog-more">Read the guide →</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</Base>
