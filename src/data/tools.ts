@@ -2,6 +2,8 @@
 // To add a tool: add a row here, then create src/tools/<slug>.astro. Set status to 'ready' when it works.
 // Icons are names from https://lucide.dev/icons
 
+import { aliasDefs } from './aliases';
+
 export type Category = { slug: string; name: string; blurb: string; icon: string };
 
 export const categories: Category[] = [
@@ -6721,7 +6723,13 @@ const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
   ],
 }));
 
-export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools];
+const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent]) => {
+  const p = baseTools.find((t) => t.slug === parent);
+  if (!p) throw new Error('Alias parent missing: ' + parent);
+  return { ...p, slug, name, description, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
+});
+
+export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools, ...aliasTools];
 
 export const readyTools = tools.filter((t) => t.status === 'ready');
 export const categoryOf = (slug: string) => categories.find((c) => c.slug === slug)!;
