@@ -626,4 +626,5 @@ export const artIcons: Record<string, string> = {
   'folder-inspector': `<rect x="3.5" y="5.5" width="25" height="21" rx="4" ${o('p')}/><text x="16" y="20.0" text-anchor="middle" font-size="7" font-weight="800" font-family="ui-monospace,Menlo,monospace" fill="#0a0a0a">FOLDER</text>`,
   'batch-rename': `<rect x="3.5" y="5.5" width="25" height="21" rx="4" ${o('c')}/><text x="16" y="20.0" text-anchor="middle" font-size="7" font-weight="800" font-family="ui-monospace,Menlo,monospace" fill="#0a0a0a">RENAME</text>`,
   'font-inspector': `<rect x="3.5" y="5.5" width="25" height="21" rx="4" ${o('k')}/><text x="16" y="20.0" text-anchor="middle" font-size="9" font-weight="800" font-family="ui-monospace,Menlo,monospace" fill="#0a0a0a">FONT</text>`,
+  'pdf-annotate': `<path d="M7 3.5h13l6 6V27a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 6 27V5A1.5 1.5 0 0 1 7 3.5Z" ${o('w')}/><path d="M20 3.5v6h6" ${o('y')}/><text x="16" y="21.5" text-anchor="middle" font-size="8" font-weight="800" font-family="ui-monospace,Menlo,monospace" fill="#0a0a0a">NOTE</text>`,
 };

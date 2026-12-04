@@ -8105,6 +8105,20 @@ const baseTools: Tool[] = [
       "Read the details in the table.",
     ],
   },
+  {
+    slug: 'pdf-annotate',
+    name: "Annotate PDF",
+    category: 'pdf',
+    description: "Add text notes, highlights and boxes to a PDF.",
+    icon: 'highlighter',
+    status: 'ready',
+    howTo: [
+      "Drop a PDF onto the box.",
+      "Pick a tool, then click or drag on the page.",
+      "Move between pages and undo if needed.",
+      "Press Download annotated PDF.",
+    ],
+  },
 ];
 
 // "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.

@@ -164,4 +164,9 @@ export const aliasDefs: [string, string, string, string][] = [
   ['javascript-playground', 'JavaScript Playground', 'Run JavaScript in your browser and see the result.', 'html-playground'],
   ['markdown-preview', 'Markdown Preview', 'See how your Markdown will look as you type it.', 'markdown-editor'],
   ['file-size-analyzer', 'File Size Analyzer', 'See how big your files are and which types take the most space.', 'folder-inspector'],
+  ['pdf-to-webp', 'PDF to WebP', 'Turn every PDF page into a WebP picture.', 'pdf-to-images'],
+  ['pdf-redact', 'PDF Redact', 'Black out text in a PDF so it cannot be read or copied.', 'pdf-redact-text'],
+  ['csv-studio', 'CSV Studio', 'Open a CSV and check its rows, columns and data types.', 'csv-analyzer'],
+  ['pdf-editor', 'PDF Editor', 'Move, turn, delete and reorder the pages of a PDF.', 'pdf-page-organizer'],
+  ['pdf-studio', 'PDF Studio', 'Organise the pages of a PDF in one place.', 'pdf-page-organizer'],
 ];
