@@ -1,0 +1,30 @@
+---
+---
+
+<button type="button" class="game-pad" id="pad" data-state="idle" aria-live="polite">Click to start</button>
+<div class="field-grid" style="margin-top:var(--space-4)">
+  <p class="stat">Last: <b id="last">none</b></p>
+  <p class="stat">Best: <b id="best">none</b></p>
+  <p class="stat">Average: <b id="avg">none</b></p>
+</div>
+<p class="muted">When the box turns green, click as fast as you can. Clicking early restarts the round.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const pad = $<HTMLButtonElement>('pad');
+  let state: 'idle' | 'wait' | 'go' = 'idle', t0 = 0, to = 0; const times: number[] = [];
+  function set(s: typeof state, label: string) { state = s; pad.dataset.state = s; pad.textContent = label; }
+  pad.addEventListener('click', () => {
+    if (state === 'idle') {
+      set('wait', 'Wait for green...');
+      to = window.setTimeout(() => { set('go', 'Click now!'); t0 = performance.now(); }, 1500 + Math.random() * 3500);
+    } else if (state === 'wait') {
+      clearTimeout(to); set('idle', 'Too soon. Click to try again.');
+    } else {
+      const ms = Math.round(performance.now() - t0); times.push(ms);
+      $('last').textContent = ms + ' ms'; $('best').textContent = Math.min(...times) + ' ms';
+      $('avg').textContent = Math.round(times.reduce((a, b) => a + b, 0) / times.length) + ' ms';
+      set('idle', `${ms} ms. Click to go again.`);
+    }
+  });
+</script>

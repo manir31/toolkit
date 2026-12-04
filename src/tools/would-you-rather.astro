@@ -1,0 +1,14 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls"><button type="button" class="btn" id="next"><Icon name="dices" size={16} />New question</button></div>
+<div class="result-box" id="out"><b id="text">Press the button to start.</b></div>
+
+<script>
+  import { pick } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const qs = [['be able to fly', 'be able to turn invisible'], ['never use social media again', 'never watch a video again'], ['have a pet dragon', 'have a pet unicorn'], ['always be ten minutes late', 'always be twenty minutes early'], ['live without music', 'live without movies'], ['be able to talk to animals', 'speak every human language'], ['have unlimited pizza', 'have unlimited ice cream'], ['live in space', 'live under the sea'], ['read minds', 'see the future'], ['be the smartest person alive', 'be the funniest person alive'], ['never be cold again', 'never be hot again'], ['travel to the past', 'travel to the future'], ['have no homework or work for a year', 'have a month of paid holiday every year'], ['lose your phone for a week', 'lose your wallet for a week'], ['be famous but poor', 'be rich but unknown'], ['only whisper', 'only shout'], ['have a rewind button for your life', 'have a pause button for your life'], ['eat only sweet food', 'eat only salty food'], ['live in a treehouse', 'live in a castle'], ['have super speed', 'have super strength'], ['be stuck in a lift for an hour with a comedian', 'be stuck in a lift for an hour with a musician'], ['have a robot butler', 'have a flying car'], ['always have to sing instead of speaking', 'always have to dance when you walk'], ['have a free coffee every day', 'have a free lunch every Friday']];
+  function next() { const [a, b] = pick(qs); $('text').textContent = `Would you rather ${a}, or ${b}?`; }
+  $('next').addEventListener('click', next);
+</script>

@@ -1034,3 +1034,31 @@ button.nav-link { width: 100%; text-align: left; background: none; border: 0; fo
   html[data-sidebar="collapsed"] .sb-top .collapse-btn { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
   html[data-sidebar="collapsed"] .sb-top .collapse-btn:hover { transform: translateX(-50%); }
 }
+
+/* Fun and game tools */
+.game-board { display: grid; gap: 8px; margin: var(--space-4) 0; }
+.game-cell { min-height: 64px; font-size: 1.6rem; font-weight: 800; background: var(--paper); color: var(--color-text-primary); border: 2px solid var(--ink); border-radius: var(--radius-md); box-shadow: 3px 3px 0 var(--ink); cursor: pointer; }
+.game-cell:disabled { cursor: default; }
+.game-cell[data-on="1"] { background: #ffe14d; color: #0a0a0a; }
+.game-cell[data-on="2"] { background: #c9b8ff; color: #0a0a0a; }
+.game-big { font-size: 2.5rem; font-weight: 800; margin: var(--space-3) 0; overflow-wrap: anywhere; }
+.game-pad { display: grid; place-items: center; min-height: 220px; border: 2px solid var(--ink); border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); background: var(--paper); color: var(--color-text-primary); font-size: 1.4rem; font-weight: 800; text-align: center; padding: var(--space-5); cursor: pointer; width: 100%; }
+.game-pad[data-state="wait"] { background: #ff9e9e; color: #0a0a0a; }
+.game-pad[data-state="go"] { background: #7ee0a0; color: #0a0a0a; }
+.sudoku { display: grid; grid-template-columns: repeat(9, 1fr); gap: 0; max-width: 450px; border: 3px solid var(--ink); }
+.sudoku input { width: 100%; aspect-ratio: 1; min-width: 0; text-align: center; font-size: 1.1rem; font-weight: 700; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 0; background: var(--paper); color: var(--color-text-primary); padding: 0; }
+.sudoku input:nth-child(3n) { border-right: 2px solid var(--ink); }
+.sudoku input:nth-child(n+19):nth-child(-n+27), .sudoku input:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--ink); }
+.sudoku input.solved { background: #ffe14d; color: #0a0a0a; }
+.bracket { display: flex; gap: var(--space-5); overflow-x: auto; padding: var(--space-3) 0; }
+.bracket-round { display: flex; flex-direction: column; gap: 10px; min-width: 170px; }
+.bracket-matches { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 10px; }
+.bracket-match { border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); box-shadow: 3px 3px 0 var(--ink); overflow: hidden; }
+.bracket-match button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: transparent; color: var(--color-text-primary); font: inherit; cursor: pointer; }
+.bracket-match button + button { border-top: 2px solid var(--ink); }
+.bracket-match button[data-win="1"] { background: #ffe14d; color: #0a0a0a; font-weight: 800; }
+.wheel-wrap { display: grid; place-items: center; gap: var(--space-3); }
+.wheel-wrap canvas { max-width: 100%; height: auto; }
+.hang-letters { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--space-3) 0; }
+.hang-letters button { width: 40px; height: 40px; font-weight: 800; background: var(--paper); color: var(--color-text-primary); border: 2px solid var(--ink); border-radius: var(--radius-md); cursor: pointer; }
+.hang-letters button:disabled { opacity: .35; cursor: default; }

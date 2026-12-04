@@ -1,0 +1,71 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">Options, one per line<textarea id="list" class="textarea" rows="6">Pizza
+Burgers
+Sushi
+Tacos
+Pasta</textarea></label>
+<div class="wheel-wrap">
+  <canvas id="wheel" width="420" height="420" role="img" aria-label="Spinning wheel with your options"></canvas>
+  <button type="button" class="btn" id="spin"><Icon name="dices" size={16} />Spin the wheel</button>
+</div>
+<div class="result-box" id="out" hidden><b id="winner"></b></div>
+<label class="field" style="margin-top:var(--space-4)"><span><input type="checkbox" id="remove" /> Remove the winner after each spin</span></label>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { lines, randInt } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const canvas = $<HTMLCanvasElement>('wheel');
+  const ctx = canvas.getContext('2d')!;
+  const colors = ['#ffe14d', '#c9b8ff', '#ff9e9e', '#7ee0a0', '#9fd3ff', '#ffc27a'];
+  let angle = 0, spinning = false;
+  const opts = () => lines($<HTMLTextAreaElement>('list').value).slice(0, 40);
+  function draw() {
+    const o = opts(), n = o.length, c = canvas.width / 2;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#0a0a0a'; ctx.font = '700 16px system-ui, sans-serif';
+    if (!n) { ctx.beginPath(); ctx.arc(c, c, c - 14, 0, Math.PI * 2); ctx.fillStyle = '#eee'; ctx.fill(); ctx.stroke(); return; }
+    const step = (Math.PI * 2) / n;
+    for (let i = 0; i < n; i++) {
+      const a0 = angle + i * step - Math.PI / 2;
+      ctx.beginPath(); ctx.moveTo(c, c); ctx.arc(c, c, c - 14, a0, a0 + step); ctx.closePath();
+      ctx.fillStyle = colors[i % colors.length]; ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(c, c); ctx.rotate(a0 + step / 2); ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'right';
+      ctx.fillText(o[i].length > 22 ? o[i].slice(0, 21) + '…' : o[i], c - 30, 5); ctx.restore();
+    }
+    ctx.beginPath(); ctx.moveTo(c - 14, 2); ctx.lineTo(c + 14, 2); ctx.lineTo(c, 34); ctx.closePath(); ctx.fillStyle = '#0a0a0a'; ctx.fill();
+  }
+  function spin() {
+    const o = opts();
+    if (o.length < 2) return setStatus($('status'), 'error', 'Add at least two options.');
+    if (spinning) return;
+    clearStatus($('status')); spinning = true; $('out').hidden = true;
+    const n = o.length, step = (Math.PI * 2) / n, win = randInt(n);
+    // The pointer is at the top. Slice i sits under it when the wheel is turned by 2 pi minus (i + f) slices.
+    const f = 0.1 + 0.8 * (randInt(1000) / 1000);
+    const target = Math.PI * 2 * (5 + randInt(3)) + (Math.PI * 2 - (win + f) * step);
+    const start = angle, t0 = performance.now(), dur = 4200;
+    const frame = (t: number) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      angle = start + (target - start) * e;
+      draw();
+      if (k < 1) requestAnimationFrame(frame);
+      else {
+        angle = angle % (Math.PI * 2); spinning = false; draw();
+        $('winner').textContent = o[win]; $('out').hidden = false;
+        if ($<HTMLInputElement>('remove').checked) {
+          const rest = o.filter((_, i) => i !== win);
+          $<HTMLTextAreaElement>('list').value = rest.join('\n'); angle = 0; draw();
+        }
+      }
+    };
+    requestAnimationFrame(frame);
+  }
+  $('spin').addEventListener('click', spin);
+  $('list').addEventListener('input', () => { if (!spinning) { angle = 0; draw(); } });
+  draw();
+</script>

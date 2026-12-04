@@ -1,0 +1,21 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">Ask a yes or no question<input id="q" class="input" type="text" placeholder="Will it rain tomorrow?" autocomplete="off" /></label>
+<div class="controls"><button type="button" class="btn" id="go"><Icon name="dices" size={16} />Shake the ball</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="result-box" id="out" hidden><b id="answer"></b></div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { pick } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const answers = ['It is certain.', 'It is decidedly so.', 'Without a doubt.', 'Yes, definitely.', 'You may rely on it.', 'As I see it, yes.', 'Most likely.', 'Outlook good.', 'Yes.', 'Signs point to yes.', 'Reply hazy, try again.', 'Ask again later.', 'Better not tell you now.', 'Cannot predict now.', 'Concentrate and ask again.', 'Do not count on it.', 'My reply is no.', 'My sources say no.', 'Outlook not so good.', 'Very doubtful.'];
+  function go() {
+    if (!$<HTMLInputElement>('q').value.trim()) return setStatus($('status'), 'error', 'Type a question first.');
+    clearStatus($('status')); $('answer').textContent = pick(answers); $('out').hidden = false;
+  }
+  $('go').addEventListener('click', go);
+  $('q').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') go(); });
+</script>

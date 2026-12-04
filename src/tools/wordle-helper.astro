@@ -1,0 +1,42 @@
+---
+---
+
+<p class="muted">Enter each guess and what the game showed. Use <b>g</b> for green, <b>y</b> for yellow and <b>x</b> for grey, five letters each.</p>
+<div id="rows"></div>
+<div class="controls">
+  <button type="button" class="btn" id="go">Find words</button>
+  <button type="button" class="btn btn-secondary" id="more">Add a guess</button>
+  <button type="button" class="btn btn-ghost" id="clear">Clear</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="result-box" id="out" hidden><b id="words"></b></div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let list: string[] | null = null;
+  function addRow() {
+    const d = document.createElement('div'); d.className = 'controls';
+    d.innerHTML = '<input class="input g-word" type="text" maxlength="5" placeholder="crane" aria-label="Guess word" style="width:120px" autocomplete="off" /><input class="input g-fb" type="text" maxlength="5" placeholder="xygxx" aria-label="Result letters" style="width:120px" autocomplete="off" />';
+    $('rows').append(d);
+  }
+  for (let i = 0; i < 3; i++) addRow();
+  $('more').addEventListener('click', addRow);
+  $('clear').addEventListener('click', () => { $('rows').replaceChildren(); for (let i = 0; i < 3; i++) addRow(); $('out').hidden = true; clearStatus($('status')); });
+  function matches(w: string, guess: string, fb: string) {
+    // Exact Wordle scoring: replay the guess against the candidate and compare.
+    const res = Array(5).fill('x'), left: Record<string, number> = {};
+    for (let i = 0; i < 5; i++) if (guess[i] === w[i]) res[i] = 'g'; else left[w[i]] = (left[w[i]] || 0) + 1;
+    for (let i = 0; i < 5; i++) if (res[i] !== 'g' && left[guess[i]] > 0) { res[i] = 'y'; left[guess[i]]--; }
+    return res.join('') === fb;
+  }
+  $('go').addEventListener('click', async () => {
+    const rows = [...document.querySelectorAll('#rows .controls')].map((r) => ({ w: (r.querySelector('.g-word') as HTMLInputElement).value.toLowerCase().trim(), f: (r.querySelector('.g-fb') as HTMLInputElement).value.toLowerCase().trim() })).filter((r) => r.w || r.f);
+    for (const r of rows) if (!/^[a-z]{5}$/.test(r.w) || !/^[gyx]{5}$/.test(r.f)) return setStatus($('status'), 'error', 'Each guess needs five letters and five result letters made of g, y and x.');
+    if (!rows.length) return setStatus($('status'), 'error', 'Add at least one guess.');
+    try { if (!list) list = (await (await fetch('/data/wordle-answers.txt')).text()).split('\n').filter(Boolean); } catch { return setStatus($('status'), 'error', 'The word list could not be loaded. Check your connection and try again.'); }
+    const found = list.filter((w) => rows.every((r) => matches(w, r.w, r.f)));
+    clearStatus($('status')); $('out').hidden = false;
+    $('words').textContent = found.length ? `${found.length} possible ${found.length === 1 ? 'word' : 'words'}: ${found.slice(0, 80).join(', ')}${found.length > 80 ? ' ...' : ''}` : 'No words match. Check the letters you typed.';
+  });
+</script>

@@ -1,0 +1,61 @@
+---
+---
+
+<p class="muted">Type the numbers you know, leave the rest empty, then press Solve.</p>
+<div class="sudoku" id="grid"></div>
+<div class="controls" style="margin-top:var(--space-4)">
+  <button type="button" class="btn" id="solve">Solve</button>
+  <button type="button" class="btn btn-secondary" id="example">Example</button>
+  <button type="button" class="btn btn-ghost" id="clear">Clear</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const cells: HTMLInputElement[] = [];
+  for (let i = 0; i < 81; i++) {
+    const c = document.createElement('input'); c.type = 'text'; c.inputMode = 'numeric'; c.maxLength = 1; c.autocomplete = 'off';
+    c.setAttribute('aria-label', `Row ${Math.floor(i / 9) + 1}, column ${(i % 9) + 1}`);
+    c.addEventListener('input', () => { c.classList.remove('solved'); if (!/^[1-9]$/.test(c.value)) c.value = ''; else if (i < 80) cells[i + 1].focus(); });
+    cells.push(c); $('grid').append(c);
+  }
+  const read = () => cells.map((c) => Number(c.value) || 0);
+  function ok(g: number[], i: number, v: number) {
+    const r = Math.floor(i / 9), c = i % 9;
+    for (let k = 0; k < 9; k++) {
+      if (g[r * 9 + k] === v && r * 9 + k !== i) return false;
+      if (g[k * 9 + c] === v && k * 9 + c !== i) return false;
+    }
+    const br = r - (r % 3), bc = c - (c % 3);
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { const j = (br + y) * 9 + bc + x; if (j !== i && g[j] === v) return false; }
+    return true;
+  }
+  let steps = 0;
+  function solve(g: number[]): boolean {
+    let best = -1, opts: number[] = [];
+    for (let i = 0; i < 81; i++) if (!g[i]) {
+      const o = []; for (let v = 1; v <= 9; v++) if (ok(g, i, v)) o.push(v);
+      if (!o.length) return false;
+      if (best < 0 || o.length < opts.length) { best = i; opts = o; if (o.length === 1) break; }
+    }
+    if (best < 0) return true;
+    if (++steps > 2_000_000) return false;
+    for (const v of opts) { g[best] = v; if (solve(g)) return true; }
+    g[best] = 0; return false;
+  }
+  $('solve').addEventListener('click', () => {
+    const g = read();
+    for (let i = 0; i < 81; i++) if (g[i] && !ok(g, i, g[i])) return setStatus($('status'), 'error', `The numbers you typed clash (row ${Math.floor(i / 9) + 1}, column ${(i % 9) + 1}).`);
+    if (g.filter(Boolean).length < 17) return setStatus($('status'), 'error', 'Add more numbers. A puzzle needs at least 17 to have one answer.');
+    const given = g.map((v) => !!v); steps = 0;
+    if (!solve(g)) return setStatus($('status'), 'error', 'No solution found for these numbers.');
+    g.forEach((v, i) => { cells[i].value = String(v); if (!given[i]) cells[i].classList.add('solved'); });
+    setStatus($('status'), 'success', 'Solved. The yellow numbers are the ones filled in.');
+  });
+  $('example').addEventListener('click', () => {
+    const p = '530070000600195000098000060800060003400803001700020006060000280000419005000080079';
+    cells.forEach((c, i) => { c.classList.remove('solved'); c.value = p[i] === '0' ? '' : p[i]; }); clearStatus($('status'));
+  });
+  $('clear').addEventListener('click', () => { cells.forEach((c) => { c.value = ''; c.classList.remove('solved'); }); clearStatus($('status')); });
+</script>

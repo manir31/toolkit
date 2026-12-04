@@ -1,0 +1,46 @@
+---
+---
+
+<div class="controls">
+  <label class="muted" for="cat">Topic</label>
+  <select id="cat" class="select"><option value="animals">Animals</option><option value="food">Food</option><option value="places">Places</option><option value="things">Everyday things</option></select>
+  <button type="button" class="btn" id="new">New word</button>
+</div>
+<p class="game-big" id="word" aria-live="polite" style="letter-spacing:.2em"></p>
+<p class="stat">Lives left: <b id="lives">7</b></p>
+<div class="hang-letters" id="keys" role="group" aria-label="Letters"></div>
+<p class="result-box" id="msg" role="status" aria-live="polite" style="display:block">Pick a letter.</p>
+
+<script>
+  import { pick } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const words: Record<string, string[]> = {
+    animals: ['elephant', 'giraffe', 'penguin', 'dolphin', 'kangaroo', 'butterfly', 'crocodile', 'squirrel', 'octopus', 'hedgehog', 'cheetah', 'flamingo', 'hamster', 'peacock', 'tortoise', 'zebra', 'panda', 'rabbit'],
+    food: ['pancake', 'spaghetti', 'sandwich', 'chocolate', 'pineapple', 'broccoli', 'mushroom', 'popcorn', 'strawberry', 'avocado', 'noodles', 'burrito', 'cucumber', 'lemonade', 'pretzel', 'waffle', 'cupcake', 'omelette'],
+    places: ['library', 'airport', 'mountain', 'island', 'museum', 'stadium', 'pyramid', 'harbour', 'village', 'desert', 'waterfall', 'volcano', 'bridge', 'castle', 'garden', 'jungle', 'market', 'hospital'],
+    things: ['umbrella', 'backpack', 'keyboard', 'notebook', 'bicycle', 'compass', 'blanket', 'lantern', 'scissors', 'telescope', 'envelope', 'pillow', 'mirror', 'toothbrush', 'camera', 'guitar', 'balloon', 'calendar'],
+  };
+  let word = '', got = new Set<string>(), lives = 7, over = false;
+  function render() {
+    $('word').textContent = [...word].map((c) => (got.has(c) ? c : '_')).join(' ');
+    $('lives').textContent = String(lives);
+  }
+  function start() {
+    word = pick(words[$<HTMLSelectElement>('cat').value]); got = new Set(); lives = 7; over = false; $('msg').textContent = 'Pick a letter.';
+    $('keys').replaceChildren(...'abcdefghijklmnopqrstuvwxyz'.split('').map((l) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.setAttribute('aria-label', 'Letter ' + l);
+      b.addEventListener('click', () => guess(l, b)); return b;
+    }));
+    render();
+  }
+  function guess(l: string, b: HTMLButtonElement) {
+    if (over) return; b.disabled = true;
+    if (word.includes(l)) { got.add(l); } else lives--;
+    render();
+    if ([...word].every((c) => got.has(c))) { over = true; $('msg').textContent = `You got it! The word is ${word}.`; }
+    else if (lives <= 0) { over = true; got = new Set(word); render(); $('msg').textContent = `Out of lives. The word was ${word}.`; }
+    else $('msg').textContent = word.includes(l) ? `Yes, there is a ${l}.` : `No ${l}. ${lives} lives left.`;
+  }
+  $('new').addEventListener('click', start); $('cat').addEventListener('change', start);
+  start();
+</script>

@@ -1,0 +1,39 @@
+---
+---
+
+<div class="controls">
+  <label class="muted" for="len">Test length</label>
+  <select id="len" class="select"><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="30">30 seconds</option></select>
+</div>
+<button type="button" class="game-pad" id="pad" aria-live="off">Click here to start</button>
+<div class="field-grid" style="margin-top:var(--space-4)">
+  <p class="stat">Clicks: <b id="n">0</b></p>
+  <p class="stat">Time left: <b id="left">10.0</b>s</p>
+  <p class="stat">Best score: <b id="best">none</b></p>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'toolkit:cps-best';
+  let best = 0; try { best = Number(localStorage.getItem(KEY)) || 0; } catch { best = 0; }
+  if (best) $('best').textContent = best.toFixed(1) + ' clicks per second';
+  let n = 0, start = 0, timer = 0, dur = 10, running = false, done = false;
+  const pad = $<HTMLButtonElement>('pad');
+  function finish() {
+    clearInterval(timer); running = false; done = true;
+    const cps = n / dur; pad.textContent = `${cps.toFixed(1)} clicks per second. Click to try again.`;
+    setStatus($('status'), 'success', `${n} clicks in ${dur} seconds: ${cps.toFixed(2)} clicks per second.`);
+    if (cps > best) { best = cps; $('best').textContent = cps.toFixed(1) + ' clicks per second'; try { localStorage.setItem(KEY, String(cps)); } catch { /* storage blocked */ } }
+  }
+  pad.addEventListener('click', () => {
+    if (done) { done = false; n = 0; $('n').textContent = '0'; clearStatus($('status')); pad.textContent = 'Click here to start'; $('left').textContent = $<HTMLSelectElement>('len').value + '.0'; return; }
+    if (!running) {
+      dur = Number($<HTMLSelectElement>('len').value); running = true; n = 0; start = performance.now();
+      timer = window.setInterval(() => { const left = Math.max(0, dur - (performance.now() - start) / 1000); $('left').textContent = left.toFixed(1); if (left <= 0) finish(); }, 50);
+    }
+    n++; $('n').textContent = String(n); pad.textContent = 'Keep clicking!';
+  });
+  $('len').addEventListener('change', () => { if (!running) $('left').textContent = $<HTMLSelectElement>('len').value + '.0'; });
+</script>

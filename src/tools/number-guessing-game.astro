@@ -1,0 +1,36 @@
+---
+---
+
+<div class="controls">
+  <label class="muted" for="max">Pick a number from 1 to</label>
+  <input id="max" class="input" type="number" min="5" max="1000000" value="100" style="width:110px" />
+  <button type="button" class="btn" id="new">New game</button>
+</div>
+<div class="controls">
+  <input id="guess" class="input" type="number" style="width:140px" aria-label="Your guess" />
+  <button type="button" class="btn" id="go">Guess</button>
+</div>
+<p class="result-box" id="msg" role="status" aria-live="polite" style="display:block">I am thinking of a number.</p>
+<p class="muted" id="tries">Guesses: 0</p>
+
+<script>
+  import { randInt } from '../scripts/fun-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let secret = 0, tries = 0, max = 100, over = false;
+  function start() {
+    max = Math.max(5, Math.min(1000000, Math.floor(Number($<HTMLInputElement>('max').value) || 100)));
+    secret = 1 + randInt(max); tries = 0; over = false; $('tries').textContent = 'Guesses: 0'; $('msg').textContent = `I am thinking of a number from 1 to ${max}.`; $<HTMLInputElement>('guess').value = '';
+  }
+  function guess() {
+    if (over) return;
+    const g = Math.floor(Number($<HTMLInputElement>('guess').value));
+    if (!g || g < 1 || g > max) { $('msg').textContent = `Type a whole number from 1 to ${max}.`; return; }
+    tries++; $('tries').textContent = 'Guesses: ' + tries;
+    if (g === secret) { over = true; $('msg').textContent = `Correct! It was ${secret}. You needed ${tries} ${tries === 1 ? 'guess' : 'guesses'}.`; }
+    else $('msg').textContent = g < secret ? `${g} is too low. Go higher.` : `${g} is too high. Go lower.`;
+    $<HTMLInputElement>('guess').select();
+  }
+  $('new').addEventListener('click', start); $('go').addEventListener('click', guess);
+  $('guess').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') guess(); });
+  start();
+</script>
