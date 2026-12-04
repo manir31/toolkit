@@ -1,0 +1,69 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Value<input id="x" class="input" type="number" min="-1000000000000000.0" step="any" inputmode="decimal" value="1" /></label>
+    <label class="field">From<select id="from" class="select" style="width: 100%"><option value="kg">kilograms</option><option value="g">grams</option><option value="mg">milligrams</option><option value="lb">pounds</option><option value="oz">ounces</option><option value="st">stone</option><option value="t">metric tonnes</option><option value="ton">US tons</option></select></label>
+    <label class="field">To<select id="to" class="select" style="width: 100%"><option value="lb">pounds</option><option value="kg">kilograms</option><option value="g">grams</option><option value="mg">milligrams</option><option value="oz">ounces</option><option value="st">stone</option><option value="t">metric tonnes</option><option value="ton">US tons</option></select></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const ids = ["x", "from", "to"] as string[];
+  const read = () => Object.fromEntries(ids.map((id) => {
+    const el = $<HTMLInputElement | HTMLSelectElement>(id);
+    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
+  })) as Record<string, any>;
+  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
+  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+  type Row = [string, string, boolean?];
+  const F: Record<string, number> = {"kg": 1, "g": 0.001, "mg": 1e-06, "lb": 0.45359237, "oz": 0.028349523125, "st": 6.35029318, "t": 1000, "ton": 907.18474};
+  const LBL: Record<string, string> = {"kg": "kilograms", "g": "grams", "mg": "milligrams", "lb": "pounds", "oz": "ounces", "st": "stone", "t": "metric tonnes", "ton": "US tons"};
+  function compute(v: Record<string, any>): Row[] {
+    const f = F[v.from], t = F[v.to];
+    const base = v.x * f;
+    const r = base / t;
+    const all: Row[] = Object.keys(F).filter((k) => k !== v.from).slice(0, 8).map((k) => [LBL[k], fmt(base / F[k], 6)] as Row);
+    return [[`${fmt(v.x, 6)} ${LBL[v.from]} equals`, `${fmt(r, 8)} ${LBL[v.to]}`, true], ...all];
+  }
+
+  function render() {
+    const box = $('results');
+    try {
+      const rows = compute(read());
+      box.replaceChildren(...rows.map(([label, value, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }));
+      clearStatus(status);
+    } catch (e) {
+      box.replaceChildren();
+      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+    }
+  }
+  ids.forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      render();
+    });
+    el.addEventListener('change', render);
+  });
+  render();
+</script>

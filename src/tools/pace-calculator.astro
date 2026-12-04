@@ -1,0 +1,70 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Distance<input id="dist" class="input" type="number" min="0.01" step="any" inputmode="decimal" value="10" /></label>
+    <label class="field">Unit<select id="u" class="select" style="width: 100%"><option value="km">Kilometres</option><option value="mi">Miles</option></select></label>
+    <label class="field">Hours<input id="h" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+    <label class="field">Minutes<input id="m" class="input" type="number" min="0" step="any" inputmode="decimal" value="55" /></label>
+    <label class="field">Seconds<input id="s" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const ids = ["dist", "u", "h", "m", "s"] as string[];
+  const read = () => Object.fromEntries(ids.map((id) => {
+    const el = $<HTMLInputElement | HTMLSelectElement>(id);
+    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
+  })) as Record<string, any>;
+  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
+  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+  type Row = [string, string, boolean?];
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0').replace(/^60$/, '59')}`;
+  function compute(v: Record<string, any>): Row[] {
+    const { dist, u, h, m, s } = v;
+    const t = h * 3600 + m * 60 + s;
+    if (t <= 0) throw new Error('Type a time above zero.');
+    const km = u === 'km' ? dist : dist * 1.609344;
+    return [['Pace per kilometre', clock(t / km) + ' min', true], ['Pace per mile', clock((t / km) * 1.609344) + ' min'], ['Speed', fmt((km / t) * 3600, 2) + ' km/h'], ['Speed in miles', fmt((km / t) * 3600 / 1.609344, 2) + ' mph']];
+  }
+
+  function render() {
+    const box = $('results');
+    try {
+      const rows = compute(read());
+      box.replaceChildren(...rows.map(([label, value, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }));
+      clearStatus(status);
+    } catch (e) {
+      box.replaceChildren();
+      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+    }
+  }
+  ids.forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      render();
+    });
+    el.addEventListener('change', render);
+  });
+  render();
+</script>
