@@ -180,6 +180,7 @@ const searchIndex = tools.map((t) => ({
         const off = root.dataset.sidebar !== 'collapsed';
         if (off) root.dataset.sidebar = 'collapsed'; else delete root.dataset.sidebar;
         try { localStorage.setItem('toolkit:sidebar', off ? 'collapsed' : 'open'); } catch {}
+        document.querySelector('.sb-scroll')?.scrollTo({ top: 0 });
         sync();
       });
       sync();

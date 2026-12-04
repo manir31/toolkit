@@ -1016,3 +1016,21 @@ button.nav-link { width: 100%; text-align: left; background: none; border: 0; fo
 .post-body code { background: var(--color-surface, #eee); padding: 1px 6px; border-radius: 6px; }
 .post-body a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .post-cta { margin-top: var(--space-8); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+
+/* ---------- Header line runs edge to edge ---------- */
+.sidebar { padding-top: 0; }
+.sb-top {
+  position: relative; box-sizing: border-box; height: var(--header-height); flex: none;
+  margin: 0 calc(var(--space-3) * -1) var(--space-3); padding: 0 var(--space-3);
+  border-bottom: 2px solid var(--ink);
+}
+.sb-top .collapse-btn {
+  width: 28px; height: 28px; background: transparent; border: 0; box-shadow: none; border-radius: 8px; color: var(--ink);
+}
+.sb-top .collapse-btn:hover { background: var(--color-surface-hover, rgba(0,0,0,0.08)); transform: none; box-shadow: none; }
+@media (min-width: 1024px) {
+  html[data-sidebar="collapsed"] .sidebar { padding-top: 0; }
+  html[data-sidebar="collapsed"] .sb-top { flex-direction: row; justify-content: center; margin-bottom: 44px; }
+  html[data-sidebar="collapsed"] .sb-top .collapse-btn { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
+  html[data-sidebar="collapsed"] .sb-top .collapse-btn:hover { transform: translateX(-50%); }
+}
