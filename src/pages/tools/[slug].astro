@@ -1,0 +1,45 @@
+---
+// One page template for every tool. Each tool UI lives in src/tools/<slug>.astro.
+import Base from '../../layouts/Base.astro';
+import { readyTools, categoryOf } from '../../data/tools';
+
+export function getStaticPaths() {
+  return readyTools.map((tool) => ({ params: { slug: tool.slug }, props: { tool } }));
+}
+
+const { tool } = Astro.props;
+const cat = categoryOf(tool.category);
+const related = readyTools.filter((t) => t.category === tool.category && t.slug !== tool.slug);
+
+const modules = import.meta.glob('../../tools/*.astro', { eager: true }) as Record<string, any>;
+const ToolUI = modules[`../../tools/${tool.slug}.astro`].default;
+---
+
+<Base title={tool.name} description={`${tool.description} Free, private and runs in your browser.`}>
+  <p class="muted" style="font-size:0.9rem">
+    <a href="/">Home</a> / <a href={`/${cat.slug}/`}>{cat.name}</a> / {tool.name}
+  </p>
+  <h1 style="font-size:2rem;font-weight:800;margin:0.5rem 0">{tool.name}</h1>
+  <p class="muted" style="margin-bottom:1.5rem">{tool.description}</p>
+
+  <div class="card" style="padding:1.25rem">
+    <ToolUI />
+  </div>
+
+  <p class="muted" style="font-size:0.9rem;margin-top:1rem">
+    Private by design: everything happens in your browser and nothing is uploaded.
+  </p>
+
+  {related.length > 0 && (
+    <section style="margin-top:2rem">
+      <h2 style="font-weight:700;margin-bottom:0.75rem">More {cat.name.toLowerCase()} tools</h2>
+      <div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))">
+        {related.map((t) => (
+          <a class="card card-link" href={`/tools/${t.slug}/`}>
+            <strong>{t.name}</strong>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+</Base>
