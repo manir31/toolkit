@@ -11,9 +11,9 @@
 */
 :root {
   /* Backgrounds */
-  --color-bg: #f2f1f8;
+  --color-bg: #e9e7f3;
   --color-bg-secondary: #eae9f2;
-  --color-surface: #f5f4fa;
+  --color-surface: #f7f6fc;
   --color-surface-hover: #efeef6;
   --color-surface-active: #e9e7f1;
   --color-surface-elevated: #faf9fd;
@@ -25,9 +25,9 @@
   --color-primary-light: #e5e1f5;
   --color-primary-muted: #d8d1ee;
   --color-primary-contrast: #ffffff;
-  --color-primary-action: #7366b2;
-  --color-primary-action-hover: #6659a3;
-  --color-primary-action-active: #5a4f93;
+  --color-primary-action: #5c4f9e;
+  --color-primary-action-hover: #504490;
+  --color-primary-action-active: #453a80;
 
   /* Accents */
   --color-mint: #b8dccf;
@@ -40,17 +40,17 @@
   --color-yellow: #f1e3b5;
 
   /* Text */
-  --color-text-primary: #29283a;
-  --color-text-secondary: #63627a;
-  --color-text-muted: #9998a8;
-  --color-text-disabled: #b7b5c3;
+  --color-text-primary: #15141f;
+  --color-text-secondary: #46455c;
+  --color-text-muted: #6a6980;
+  --color-text-disabled: #8f8da0;
   --color-text-inverse: #ffffff;
 
   /* Borders */
-  --color-border: #e2e0ec;
-  --color-border-subtle: #eae8f0;
-  --color-border-strong: #d3d0e0;
-  --color-focus: #8e82c9;
+  --color-border: #c9c6da;
+  --color-border-subtle: #d6d3e4;
+  --color-border-strong: #a9a5c2;
+  --color-focus: #5c4f9e;
 
   /* Semantic */
   --color-success: #478a70;
@@ -134,7 +134,7 @@
   --radius-full: 9999px;
 
   /* Soft shadows */
-  --shadow-raised: 7px 7px 16px rgba(190, 188, 204, 0.42), -7px -7px 16px rgba(255, 255, 255, 0.88);
+  --shadow-raised: 7px 7px 16px rgba(160, 157, 184, 0.55), -7px -7px 16px rgba(255, 255, 255, 0.9);
   --shadow-raised-sm: 3px 3px 8px rgba(190, 188, 204, 0.35), -3px -3px 8px rgba(255, 255, 255, 0.85);
   --shadow-inset: inset 4px 4px 8px rgba(190, 188, 204, 0.35), inset -4px -4px 8px rgba(255, 255, 255, 0.85);
   --shadow-hover: 9px 9px 20px rgba(190, 188, 204, 0.42), -9px -9px 20px rgba(255, 255, 255, 0.92);
