@@ -14,15 +14,15 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
 
 <aside class="sidebar" id="sidebar" aria-label="Site navigation">
   <a class="brand" href="/">
-    <span class="brand-mark"><ArtIcon name="nav-brand" size={26} /></span>
+    <span class="brand-mark"><ArtIcon name="nav-brand" size={32} /></span>
     Pebblebox
   </a>
 
   <nav class="nav" aria-label="Main">
-    <a class="nav-link" href="/" aria-current={here('/')}><span class="nav-ico"><ArtIcon name="nav-home" size={22} /></span>Home</a>
-    <a class="nav-link" href="/tools/" aria-current={here('/tools/')}><span class="nav-ico"><ArtIcon name="nav-explore" size={22} /></span>Explore tools</a>
-    <a class="nav-link" href="/recent/" aria-current={here('/recent/')}><span class="nav-ico"><ArtIcon name="nav-recent" size={22} /></span>Recent tools</a>
-    <a class="nav-link" href="/favourites/" aria-current={here('/favourites/')}><span class="nav-ico"><ArtIcon name="nav-favourites" size={22} /></span>Favourites</a>
+    <a class="nav-link" href="/" aria-current={here('/')}><span class="nav-ico"><ArtIcon name="nav-home" size={18} /></span>Home</a>
+    <a class="nav-link" href="/tools/" aria-current={here('/tools/')}><span class="nav-ico"><ArtIcon name="nav-explore" size={18} /></span>Explore tools</a>
+    <a class="nav-link" href="/recent/" aria-current={here('/recent/')}><span class="nav-ico"><ArtIcon name="nav-recent" size={18} /></span>Recent tools</a>
+    <a class="nav-link" href="/favourites/" aria-current={here('/favourites/')}><span class="nav-ico"><ArtIcon name="nav-favourites" size={18} /></span>Favourites</a>
   </nav>
 
   <nav class="nav" aria-label="Categories">
@@ -34,7 +34,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
         return (
           <details class="nav-group" open={currentCategory === c.slug}>
             <summary data-href={`/${c.slug}/`}>
-              <span class="cat-icon sm" data-category={c.slug}><ArtIcon name={`cat-${c.slug}`} size={22} /></span>
+              <span class="cat-icon sm" data-category={c.slug}><ArtIcon name={`cat-${c.slug}`} size={18} /></span>
               {c.name}
               <span class="nav-count" aria-label={`${ready.length} live tools`}>{ready.length}</span>
               <Icon name="chevron-down" size={16} />
@@ -53,9 +53,9 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
   </nav>
 
   <nav class="nav" aria-label="About" style="margin-top:auto">
-    <a class="nav-link" href="/contact/" aria-current={here('/contact/')}><span class="nav-ico"><ArtIcon name="nav-contact" size={22} /></span>Contact</a>
-    <a class="nav-link" href="/privacy/" aria-current={here('/privacy/')}><span class="nav-ico"><ArtIcon name="nav-privacy" size={22} /></span>Privacy</a>
-    <a class="nav-link" href="/settings/" aria-current={here('/settings/')}><span class="nav-ico"><ArtIcon name="nav-settings" size={22} /></span>Settings</a>
+    <a class="nav-link" href="/contact/" aria-current={here('/contact/')}><span class="nav-ico"><ArtIcon name="nav-contact" size={18} /></span>Contact</a>
+    <a class="nav-link" href="/privacy/" aria-current={here('/privacy/')}><span class="nav-ico"><ArtIcon name="nav-privacy" size={18} /></span>Privacy</a>
+    <a class="nav-link" href="/settings/" aria-current={here('/settings/')}><span class="nav-ico"><ArtIcon name="nav-settings" size={18} /></span>Settings</a>
   </nav>
 </aside>
 

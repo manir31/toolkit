@@ -888,3 +888,9 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
   .mobile-brand .brand-mark { width: 32px; height: 32px; }
   .app-header .menu-btn { order: 3; }
 }
+
+/* Sidebar: small icons so the logo leads */
+.sidebar .brand-mark { width: 46px; height: 46px; }
+.sidebar .nav-ico { width: 28px; height: 28px; }
+.sidebar .cat-icon.sm { width: 28px; height: 28px; }
+.sidebar .nav-link, .sidebar .nav-group > summary { gap: var(--space-2); padding-top: 8px; padding-bottom: 8px; }
