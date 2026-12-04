@@ -1034,3 +1034,7 @@ button.nav-link { width: 100%; text-align: left; background: none; border: 0; fo
   html[data-sidebar="collapsed"] .sb-top .collapse-btn { position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
   html[data-sidebar="collapsed"] .sb-top .collapse-btn:hover { transform: translateX(-50%); }
 }
+
+/* The search results must sit above the intro text under the search box. */
+.hero > .search { z-index: 20; }
+.hero > p.lead { z-index: 1; }
