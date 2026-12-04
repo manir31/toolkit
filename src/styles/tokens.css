@@ -1,5 +1,5 @@
 /*
-  Design tokens: Lavender Cloud, soft neumorphism with warm minimalism.
+  Design tokens: neo brutalist look (cream paper, black borders, hard black shadows, purple accents).
   Every colour, shadow, space and radius used on the site comes from here.
   A dark theme can later be added by redefining these variables under [data-theme="dark"].
 
@@ -11,23 +11,23 @@
 */
 :root {
   /* Backgrounds */
-  --color-bg: #dedbed;
-  --color-bg-secondary: #d3d0e5;
+  --color-bg: #f4efe6;
+  --color-bg-secondary: #ebe4d4;
   --color-surface: #ffffff;
-  --color-surface-hover: #f1effa;
-  --color-surface-active: #e2dff2;
+  --color-surface-hover: #f3edff;
+  --color-surface-active: #e4d9ff;
   --color-surface-elevated: #ffffff;
 
   /* Brand */
-  --color-primary: #8e82c9;
-  --color-primary-hover: #7d70b9;
-  --color-primary-active: #6d60a9;
-  --color-primary-light: #e5e1f5;
-  --color-primary-muted: #d8d1ee;
-  --color-primary-contrast: #ffffff;
-  --color-primary-action: #4a3d8c;
-  --color-primary-action-hover: #3f3379;
-  --color-primary-action-active: #342a68;
+  --color-primary: #a78bfa;
+  --color-primary-hover: #9575f5;
+  --color-primary-active: #8461ee;
+  --color-primary-light: #e4d9ff;
+  --color-primary-muted: #cdbcff;
+  --color-primary-contrast: #0a0a0a;
+  --color-primary-action: #a78bfa;
+  --color-primary-action-hover: #9575f5;
+  --color-primary-action-active: #8461ee;
 
   /* Accents */
   --color-mint: #b8dccf;
@@ -40,26 +40,26 @@
   --color-yellow: #f1e3b5;
 
   /* Text */
-  --color-text-primary: #0c0b14;
-  --color-text-secondary: #34334a;
-  --color-text-muted: #55546b;
-  --color-text-disabled: #8f8da0;
+  --color-text-primary: #0a0a0a;
+  --color-text-secondary: #35343f;
+  --color-text-muted: #55545e;
+  --color-text-disabled: #8a8892;
   --color-text-inverse: #ffffff;
 
   /* Borders */
-  --color-border: #a7a3c0;
-  --color-border-subtle: #b6b2cd;
-  --color-border-strong: #8581a6;
-  --color-focus: #4a3d8c;
+  --color-border: #0a0a0a;
+  --color-border-subtle: #0a0a0a;
+  --color-border-strong: #0a0a0a;
+  --color-focus: #5b34d6;
 
   /* Semantic */
-  --color-success: #478a70;
-  --color-success-bg: #e0f0e7;
+  --color-success: #1d6b3f;
+  --color-success-bg: #9be8a6;
   --color-warning: #a97832;
-  --color-warning-bg: #f7eedb;
+  --color-warning-bg: #f6e6a0;
   --color-danger: #c56a72;
   --color-danger-bg: #f7e4e7;
-  --color-danger-text: #a8454f;
+  --color-danger-text: #b3261e;
   --color-info: #648aae;
   --color-info-bg: #e5eef6;
 
@@ -124,21 +124,21 @@
   --space-24: 96px;
 
   /* Radius */
-  --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
-  --radius-3xl: 32px;
-  --radius-full: 9999px;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-full: 4px;
 
   /* Soft shadows */
-  --shadow-raised: 0 2px 0 rgba(60, 54, 104, 0.12), 0 8px 20px rgba(60, 54, 104, 0.18);
-  --shadow-raised-sm: 0 1px 0 rgba(60, 54, 104, 0.12), 0 3px 8px rgba(60, 54, 104, 0.16);
-  --shadow-inset: inset 0 2px 4px rgba(60, 54, 104, 0.16);
-  --shadow-hover: 0 2px 0 rgba(60, 54, 104, 0.14), 0 12px 26px rgba(60, 54, 104, 0.26);
-  --shadow-floating: 0 12px 32px rgba(65, 59, 95, 0.1), 0 3px 10px rgba(65, 59, 95, 0.05);
+  --shadow-raised: 5px 5px 0 #0a0a0a;
+  --shadow-raised-sm: 3px 3px 0 #0a0a0a;
+  --shadow-inset: none;
+  --shadow-hover: 8px 8px 0 #0a0a0a;
+  --shadow-floating: 6px 6px 0 #0a0a0a;
 
   /* Motion */
   --duration-fast: 120ms;
