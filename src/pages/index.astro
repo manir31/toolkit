@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import ArtIcon from '../components/ArtIcon.astro';
 import SearchBox from '../components/SearchBox.astro';
 import ToolCard from '../components/ToolCard.astro';
 import { categories, readyTools, readyIn, toolsIn } from '../data/tools';
@@ -18,12 +19,9 @@ const quick = readyTools.slice(0, 6);
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-deco" aria-hidden="true"><span></span><span></span></div>
     <p class="eyebrow"><Icon name="shield-check" size={16} />Private by design. Nothing leaves your device.</p>
-    <h1 id="hero-title">Everyday tools, made calm and simple</h1>
-    <p class="lead">
-      Text, developer, security and more. Everything runs in your browser, so there is nothing to upload and no
-      account to create.
-    </p>
-    <SearchBox id="hero-search" placeholder="Search tools" />
+    <h1 id="hero-title">What are we doing today?</h1>
+    <SearchBox id="hero-search" placeholder="What do you need? Try format json" />
+    <p class="lead">Everything runs in your browser, so there is nothing to upload and no account to create.</p>
   </section>
 
   <section class="section" aria-labelledby="quick-title">
@@ -34,7 +32,7 @@ const quick = readyTools.slice(0, 6);
       {
         quick.map((t) => (
           <a href={`/tools/${t.slug}/`} data-category={t.category}>
-            <span class="cat-icon sm"><Icon name={t.icon} size={16} /></span>
+            <span class="cat-icon sm"><ArtIcon name={t.slug} size={24} /></span>
             {t.name}
           </a>
         ))
@@ -69,7 +67,7 @@ const quick = readyTools.slice(0, 6);
           const soon = toolsIn(c.slug).length - live;
           return (
             <a href={`/${c.slug}/`} data-category={c.slug} class:list={{ wide: live > 0 }}>
-              <span class="cat-icon lg"><Icon name={c.icon} size={26} /></span>
+              <span class="cat-icon lg"><ArtIcon name={`cat-${c.slug}`} size={40} /></span>
               <div>
                 <h3>{c.name}</h3>
                 <p>{c.blurb}</p>

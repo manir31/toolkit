@@ -527,3 +527,41 @@ ul.tool-grid { padding: 0; margin: 0; }
 [data-tooltip]::after { background: #0a0a0a; color: #fff; border-radius: 0; }
 .skip-link { border: 2px solid #0a0a0a; }
 body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
+
+/* ---------- Custom icon set and colourful cards ---------- */
+.art { display: block; flex: none; }
+.art path, .art rect, .art circle, .art ellipse, .art polygon { fill: none; }
+.art .o { stroke: #0a0a0a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.art .p { fill: #c9b8ff; } .art .y { fill: #ffe14d; } .art .c { fill: #9be8ff; } .art .g { fill: #9be8a6; }
+.art .k { fill: #ffb3c7; } .art .n { fill: #ffb36b; } .art .w { fill: #fff; } .art .b { fill: #0a0a0a; }
+
+.cat-icon { width: 48px; height: 48px; background: #fff; border: 2px solid #0a0a0a; border-radius: var(--radius-md); }
+.cat-icon.sm { width: 36px; height: 36px; border-radius: var(--radius-sm); }
+.cat-icon.lg { width: 64px; height: 64px; border-radius: var(--radius-lg); }
+.nav-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; background: #fff; border: 2px solid #0a0a0a; border-radius: var(--radius-sm); }
+.nav-link { gap: var(--space-3); padding: 7px var(--space-2); }
+.nav-group > summary { padding: 7px var(--space-2); }
+.brand-mark { width: 40px; height: 40px; background: #fff; border: 2px solid #fff; }
+
+[data-category="developer"], [data-category="business"] { --card-bg: #c9b8ff; }
+[data-category="text"], [data-category="social"] { --card-bg: #9be8a6; }
+[data-category="security"], [data-category="files"] { --card-bg: #ffe14d; }
+[data-category="images"], [data-category="design"] { --card-bg: #ffb3c7; }
+[data-category="pdf"], [data-category="utilities"] { --card-bg: #9be8ff; }
+[data-category="data"], [data-category="media"] { --card-bg: #ffb36b; }
+.tool-card, .bento a, .bento a.wide { background: var(--card-bg, #fff); }
+.tool-card:hover, .tool-card:focus-within { background: var(--card-bg, #fff); }
+.tool-card.is-soon, .tool-card.is-soon:hover { background: #f0ebe0; }
+.tool-card .desc, .bento p { color: #1d1c26; }
+.badge-category { background: #fff; }
+.quick a { background: #fff; }
+.tool-head .cat-icon { background: var(--card-bg, #fff); }
+
+/* Home: big question and command bar, no hero card */
+.hero { padding: var(--space-4) 0 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
+.hero-deco { display: none; }
+.hero h1 { font-size: 56px; line-height: 1.05; max-width: 14ch; margin-bottom: var(--space-6); }
+.hero .search { max-width: 100%; }
+.hero .input { min-height: 60px; font-size: 17px; box-shadow: 5px 5px 0 #0a0a0a; }
+.hero p.lead { margin: var(--space-5) 0 0; }
+@media (max-width: 767px) { .hero h1 { font-size: 38px; } .hero { padding-top: 0; } }

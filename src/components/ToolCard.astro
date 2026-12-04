@@ -1,5 +1,5 @@
 ---
-import Icon from './Icon.astro';
+import ArtIcon from './ArtIcon.astro';
 import FavButton from './FavButton.astro';
 import { categoryOf, type Tool } from '../data/tools';
 
@@ -21,7 +21,7 @@ const live = tool.status === 'ready';
   data-status={tool.status}
 >
   <div class="tool-card-top">
-    <span class="cat-icon"><Icon name={tool.icon} size={24} /></span>
+    <span class="cat-icon"><ArtIcon name={tool.slug} size={32} /></span>
     {live && <FavButton slug={tool.slug} name={tool.name} small />}
   </div>
   <div>

@@ -3,6 +3,7 @@
 import Base from '../../layouts/Base.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import FavButton from '../../components/FavButton.astro';
+import ArtIcon from '../../components/ArtIcon.astro';
 import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
 import { readyTools, categoryOf } from '../../data/tools';
@@ -35,7 +36,7 @@ const ToolUI = modules[`../../tools/${tool.slug}.astro`].default;
 
   <div class="tool-head" data-category={tool.category}>
     <div class="page-title">
-      <span class="cat-icon lg"><Icon name={tool.icon} size={28} /></span>
+      <span class="cat-icon lg"><ArtIcon name={tool.slug} size={40} /></span>
       <div>
         <h1>{tool.name}</h1>
         <p>{tool.description}</p>

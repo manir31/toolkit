@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
+import ArtIcon from '../../components/ArtIcon.astro';
 import Icon from '../../components/Icon.astro';
 import ToolCard from '../../components/ToolCard.astro';
 import { categories, categoryOf, toolsIn } from '../../data/tools';
@@ -23,7 +24,7 @@ const live = inCategory.filter((t) => t.status === 'ready').length;
   <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Categories', href: '/tools/' }, { label: cat.name }]} />
 
   <div class="page-title" data-category={cat.slug}>
-    <span class="cat-icon lg"><Icon name={cat.icon} size={28} /></span>
+    <span class="cat-icon lg"><ArtIcon name={`cat-${cat.slug}`} size={40} /></span>
     <div>
       <h1>{cat.name} tools</h1>
       <p>{cat.blurb} {live} live now{inCategory.length > live ? `, ${inCategory.length - live} coming soon` : ''}.</p>
