@@ -1,0 +1,65 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.aac,.flac,.webm,.mp4" aria-label="Choose a song" />
+  <Icon name="audio-lines" size={32} />
+  <b>Drop a song here or tap to choose</b>
+  <span class="muted">MP3, WAV, M4A, OGG and more. The song never leaves your device.</span>
+</div>
+<div class="result-box" id="out" hidden><b id="bpm"></b></div>
+<p class="muted" id="note"></p>
+<div class="controls" id="tap-box">
+  <button type="button" class="btn btn-secondary" id="tap">Tap along to check</button>
+  <span class="muted" id="tapout">Tap on every beat. Four taps or more.</span>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setupDropzone, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { decodeFile } from '../scripts/audio-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  /** Finds the tempo from how loud the sound pulses: measure energy in short windows, keep the rises, then look for the best repeating gap. */
+  function detect(buf: AudioBuffer): { bpm: number; confidence: number } {
+    const sr = buf.sampleRate, ch = buf.numberOfChannels, data = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+    const hop = Math.round(sr / 100); // 100 energy values per second
+    const total = Math.min(buf.length, sr * 120); // the first two minutes are plenty
+    const n = Math.floor(total / hop), env = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let s = 0; for (let k = i * hop; k < (i + 1) * hop; k++) { let v = 0; for (let c = 0; c < ch; c++) v += data[c][k]; s += v * v; } env[i] = Math.sqrt(s / hop); }
+    const flux = new Float32Array(n);
+    for (let i = 1; i < n; i++) flux[i] = Math.max(0, env[i] - env[i - 1]);
+    const mean = flux.reduce((a, b) => a + b, 0) / n; for (let i = 0; i < n; i++) flux[i] = Math.max(0, flux[i] - mean);
+    let best = 0, bestScore = -1, sum = 0, count = 0;
+    for (let bpm = 60; bpm <= 200; bpm += 0.5) {
+      const lag = (60 / bpm) * 100; let s = 0;
+      for (const mult of [1, 2, 3]) { const L = lag * mult; const l0 = Math.floor(L), fr = L - l0; for (let i = 0; i + l0 + 1 < n; i++) s += flux[i] * (flux[i + l0] * (1 - fr) + flux[i + l0 + 1] * fr); }
+      sum += s; count++;
+      if (s > bestScore) { bestScore = s; best = bpm; }
+    }
+    // A tempo and its double fit equally well. Prefer the one most songs use (70 to 160).
+    let bpm = best;
+    while (bpm > 160) bpm /= 2; while (bpm < 70) bpm *= 2;
+    return { bpm, confidence: bestScore / (sum / count) };
+  }
+  setupDropzone($('zone'), async ([f]) => {
+    try {
+      setStatus($('status'), 'info', 'Listening...');
+      const buf = await decodeFile(f);
+      const r = detect(buf);
+      $('bpm').textContent = `${Math.round(r.bpm)} BPM`; $('out').hidden = false;
+      $('note').textContent = r.confidence < 1.5 ? 'This song has a loose beat, so the answer may be off. Tap along below to check it.' : `Half time would be ${Math.round(r.bpm / 2)} and double time ${Math.round(r.bpm * 2)}.`;
+      clearStatus($('status'));
+    } catch (err) { $('out').hidden = true; setStatus($('status'), 'error', (err as Error).message); }
+  }, (f) => f.type.startsWith('audio/') || f.type.startsWith('video/') || /\.(mp3|wav|m4a|ogg|aac|flac|webm|mp4|opus)$/i.test(f.name));
+
+  let taps: number[] = [];
+  $('tap').addEventListener('click', () => {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2500) taps = [];
+    taps.push(now);
+    if (taps.length >= 4) { const gaps = taps.slice(1).map((t, i) => t - taps[i]); const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length; $('tapout').textContent = `${(60000 / avg).toFixed(1)} BPM from ${taps.length} taps.`; }
+    else $('tapout').textContent = `${taps.length} tap${taps.length === 1 ? '' : 's'}. Keep going.`;
+  });
+</script>

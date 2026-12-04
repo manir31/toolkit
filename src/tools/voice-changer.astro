@@ -1,0 +1,102 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.aac,.flac,.webm,.mp4" aria-label="Choose a sound file" />
+  <Icon name="audio-lines" size={32} />
+  <b>Drop a sound file here or tap to choose</b>
+  <span class="muted">MP3, WAV, M4A, OGG, WebM and more. The sound never leaves your device.</span>
+</div>
+
+<div class="field-grid">
+  <label class="field">Effect
+    <select id="fx" class="select">
+      <option value="chipmunk">Chipmunk (high and fast)</option><option value="deep">Deep voice (low and slow)</option><option value="giant">Giant (very low)</option>
+      <option value="robot">Robot</option><option value="alien">Alien</option><option value="echo">Echo</option>
+      <option value="telephone">Old telephone</option><option value="megaphone">Megaphone</option>
+    </select>
+  </label>
+</div>
+<div class="controls">
+  <label class="muted" for="fmt">Save as</label>
+  <select id="fmt" class="select"><option value="wav">WAV (best quality)</option><option value="mp3">MP3 (smaller)</option></select>
+  <button type="button" class="btn" id="start" disabled><Icon name="mic" size={16} />Change voice</button>
+</div>
+<progress id="progress" class="progress" max="100" value="0" hidden aria-label="Progress"></progress>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<div id="result" class="result-card" hidden>
+  <audio id="player" controls></audio>
+  <div class="file-info"><b id="result-name"></b><span class="muted" id="result-meta"></span></div>
+  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download</button>
+</div>
+
+<script>
+  import { downloadBlob, formatBytes, baseName, setStatus, setupDropzone, nextFrame } from '../scripts/tool-utils';
+  import { decodeFile, encodeWav, encodeMp3, makeBuffer, fmtTime } from '../scripts/audio-utils';
+  void [nextFrame, makeBuffer, fmtTime];
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const status = $('status'), start = $<HTMLButtonElement>('start'), bar = $<HTMLProgressElement>('progress');
+  let file: File | null = null, outBlob: Blob | null = null, outName = '', outUrl = '';
+
+
+  async function process(buf: AudioBuffer): Promise<AudioBuffer> {
+    const fx = val('fx'), rate = ({ chipmunk: 1.6, deep: 0.78, giant: 0.58, alien: 1.12 } as Record<string, number>)[fx] ?? 1;
+    const tail = fx === 'echo' ? 2 : 0;
+    const len = Math.ceil((buf.length / rate) + tail * buf.sampleRate);
+    const oc = new OfflineAudioContext(buf.numberOfChannels, len, buf.sampleRate);
+    const src = oc.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
+    let node: AudioNode = src;
+    const chain = (n: AudioNode) => { node.connect(n); node = n; return n; };
+    if (fx === 'robot' || fx === 'alien') {
+      const g = oc.createGain(); g.gain.value = 0;
+      const osc = oc.createOscillator(); osc.frequency.value = fx === 'robot' ? 55 : 320; osc.type = fx === 'robot' ? 'square' : 'sine'; osc.connect(g.gain); osc.start();
+      chain(g);
+    } else if (fx === 'echo') {
+      const dry = oc.createGain(), delay = oc.createDelay(1), fb = oc.createGain(), wet = oc.createGain(), mix = oc.createGain();
+      delay.delayTime.value = 0.28; fb.gain.value = 0.45; wet.gain.value = 0.6;
+      src.connect(dry); dry.connect(mix); src.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(mix); node = mix;
+    } else if (fx === 'telephone') {
+      const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 450; chain(hp);
+      const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; chain(lp);
+      const g = oc.createGain(); g.gain.value = 1.6; chain(g);
+    } else if (fx === 'megaphone') {
+      const bp = oc.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 0.8; chain(bp);
+      const sh = oc.createWaveShaper(), curve = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 4); }
+      sh.curve = curve; chain(sh);
+      const g = oc.createGain(); g.gain.value = 0.7; chain(g);
+    } else if (fx === 'giant' || fx === 'deep') {
+      const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = fx === 'giant' ? 3500 : 6000; chain(lp);
+    }
+    node.connect(oc.destination); src.start();
+    return oc.startRendering();
+  }
+
+  setupDropzone($('zone'), ([f]) => { file = f; start.disabled = false; $('result').hidden = true; setStatus(status, 'info', `${f.name} (${formatBytes(f.size)}) is ready.`); },
+    (f) => f.type.startsWith('audio/') || f.type.startsWith('video/') || /\.(mp3|wav|m4a|ogg|aac|flac|webm|mp4|opus)$/i.test(f.name));
+
+  start.addEventListener('click', async () => {
+    if (!file) return;
+    start.disabled = true; bar.hidden = false; bar.value = 0; $('result').hidden = true;
+    try {
+      setStatus(status, 'info', 'Reading the sound...');
+      const buf = await decodeFile(file);
+      setStatus(status, 'info', 'Working...');
+      const out = await process(buf);
+      const fmt = val('fmt');
+      setStatus(status, 'info', 'Saving...');
+      const blob = fmt === 'mp3' ? await encodeMp3(out, 192, (p) => (bar.value = p * 100)) : encodeWav(out);
+      if (outUrl) URL.revokeObjectURL(outUrl);
+      outBlob = blob; outUrl = URL.createObjectURL(blob); outName = `${baseName(file.name)}-voice.${fmt}`;
+      $<HTMLAudioElement>('player').src = outUrl; $('result-name').textContent = outName; $('result-meta').textContent = `${fmtTime(out.duration)}, ${formatBytes(blob.size)}`;
+      $('result').hidden = false; setStatus(status, 'success', 'Done. Press play to listen, then download.');
+    } catch (err) { setStatus(status, 'error', (err as Error).message || 'Something went wrong. Please try another file.'); }
+    finally { start.disabled = false; bar.hidden = true; }
+  });
+  $('download').addEventListener('click', () => { if (outBlob) downloadBlob(outName, outBlob); });
+</script>

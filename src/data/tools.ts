@@ -2,6 +2,8 @@
 // To add a tool: add a row here, then create src/tools/<slug>.astro. Set status to 'ready' when it works.
 // Icons are names from https://lucide.dev/icons
 
+import { aliasDefs } from './aliases';
+
 export type Category = { slug: string; name: string; blurb: string; icon: string };
 
 export const categories: Category[] = [
@@ -6436,6 +6438,216 @@ const baseTools: Tool[] = [
       "Download the lighter copy.",
     ],
   },
+  {
+    slug: 'voice-changer',
+    name: "Voice Changer",
+    category: 'media',
+    description: "Make a recording sound like a chipmunk, a robot, a giant and more.",
+    icon: 'mic',
+    status: 'ready',
+    howTo: [
+      "Choose a sound file.",
+      "Pick an effect.",
+      "Listen and download.",
+    ],
+  },
+  {
+    slug: 'audio-waveform-viewer',
+    name: "Audio Waveform Viewer",
+    category: 'media',
+    description: "See the shape, loudness and length of a sound file.",
+    icon: 'audio-lines',
+    status: 'ready',
+    howTo: [
+      "Choose a sound file.",
+      "Look at the waveform.",
+      "Read the loudness and clipping numbers.",
+    ],
+  },
+  {
+    slug: 'bpm-finder',
+    name: "BPM Finder",
+    category: 'media',
+    description: "Find the tempo of a song in beats per minute.",
+    icon: 'audio-lines',
+    status: 'ready',
+    howTo: [
+      "Choose a song.",
+      "Read the tempo.",
+      "Tap along to double check.",
+    ],
+  },
+  {
+    slug: 'noise-remover',
+    name: "Audio Noise Remover",
+    category: 'media',
+    description: "Turn down hiss and background noise in a recording.",
+    icon: 'audio-lines',
+    status: 'ready',
+    howTo: [
+      "Choose a recording.",
+      "Pick a strength.",
+      "Listen and download the cleaner copy.",
+    ],
+  },
+  {
+    slug: 'ringtone-maker',
+    name: "Ringtone Maker",
+    category: 'media',
+    description: "Cut your favourite part of a song for a ringtone.",
+    icon: 'scissors',
+    status: 'ready',
+    variantOf: 'audio-trimmer',
+    ui: 'audio-trimmer',
+    howTo: [
+      "Choose a song.",
+      "Set where the ringtone starts and ends.",
+      "Save it as MP3 or WAV.",
+    ],
+  },
+  {
+    slug: 'mute-video',
+    name: "Mute Video",
+    category: 'media',
+    description: "Remove the sound from a video.",
+    icon: 'volume-x',
+    status: 'ready',
+    howTo: [
+      "Choose a video.",
+      "Press Remove sound.",
+      "Download the silent video.",
+    ],
+  },
+  {
+    slug: 'video-trimmer',
+    name: "Video Trimmer",
+    category: 'media',
+    description: "Cut a video to the part you want.",
+    icon: 'scissors',
+    status: 'ready',
+    howTo: [
+      "Choose a video.",
+      "Set the start and end time.",
+      "Download the short clip.",
+    ],
+  },
+  {
+    slug: 'video-speed-changer',
+    name: "Video Speed Changer",
+    category: 'media',
+    description: "Make a video faster or slower.",
+    icon: 'gauge',
+    status: 'ready',
+    howTo: [
+      "Choose a video.",
+      "Pick a speed.",
+      "Download the new video.",
+    ],
+  },
+  {
+    slug: 'video-to-webm',
+    name: "Video to WebM",
+    category: 'media',
+    description: "Convert a video to the WebM format.",
+    icon: 'repeat',
+    status: 'ready',
+    howTo: [
+      "Choose a video.",
+      "Press Convert to WebM.",
+      "Download the WebM file.",
+    ],
+  },
+  {
+    slug: 'video-reverser',
+    name: "Video Reverser",
+    category: 'media',
+    description: "Play a short video backwards.",
+    icon: 'rewind',
+    status: 'ready',
+    howTo: [
+      "Choose a clip up to 30 seconds.",
+      "Press Reverse video.",
+      "Download the backwards video.",
+    ],
+  },
+  {
+    slug: 'gif-speed-changer',
+    name: "GIF Speed Changer",
+    category: 'media',
+    description: "Make a GIF faster or slower.",
+    icon: 'gauge',
+    status: 'ready',
+    howTo: [
+      "Choose a GIF.",
+      "Pick a speed.",
+      "Download the new GIF.",
+    ],
+  },
+  {
+    slug: 'gif-reverser',
+    name: "GIF Reverser",
+    category: 'media',
+    description: "Play a GIF backwards.",
+    icon: 'rewind',
+    status: 'ready',
+    howTo: [
+      "Choose a GIF.",
+      "Press Reverse GIF.",
+      "Download the reversed GIF.",
+    ],
+  },
+  {
+    slug: 'gif-resizer',
+    name: "GIF Resizer",
+    category: 'media',
+    description: "Change the width and height of a GIF.",
+    icon: 'scaling',
+    status: 'ready',
+    howTo: [
+      "Choose a GIF.",
+      "Type a new width or height.",
+      "Download the resized GIF.",
+    ],
+  },
+  {
+    slug: 'gif-cropper',
+    name: "GIF Cropper",
+    category: 'media',
+    description: "Crop a GIF to the part you want.",
+    icon: 'crop',
+    status: 'ready',
+    howTo: [
+      "Choose a GIF.",
+      "Set the crop area on the preview.",
+      "Download the cropped GIF.",
+    ],
+  },
+  {
+    slug: 'gif-compressor',
+    name: "GIF Compressor",
+    category: 'media',
+    description: "Make a GIF file smaller.",
+    icon: 'minimize-2',
+    status: 'ready',
+    howTo: [
+      "Choose a GIF.",
+      "Pick colours, size and frames.",
+      "Download the smaller GIF.",
+    ],
+  },
+  {
+    slug: 'gif-to-video',
+    name: "GIF to Video",
+    category: 'media',
+    description: "Turn a GIF into an MP4 or WebM video.",
+    icon: 'video',
+    status: 'ready',
+    howTo: [
+      "Choose a GIF.",
+      "Press Convert to video.",
+      "Download the video.",
+    ],
+  },
 ];
 
 // "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.
@@ -6511,7 +6723,13 @@ const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
   ],
 }));
 
-export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools];
+const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent]) => {
+  const p = baseTools.find((t) => t.slug === parent);
+  if (!p) throw new Error('Alias parent missing: ' + parent);
+  return { ...p, slug, name, description, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
+});
+
+export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools, ...aliasTools];
 
 export const readyTools = tools.filter((t) => t.status === 'ready');
 export const categoryOf = (slug: string) => categories.find((c) => c.slug === slug)!;
