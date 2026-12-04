@@ -1,0 +1,137 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="gradient-preview" id="preview" aria-label="Gradient preview"></div>
+
+<div class="split" style="margin-top: var(--space-5)">
+  <div class="panel">
+    <div class="field-grid">
+      <label class="field">Type
+        <select id="type" class="select" style="width: 100%">
+          <option value="linear">Linear</option>
+          <option value="radial">Radial</option>
+          <option value="conic">Conic</option>
+        </select>
+      </label>
+      <label class="field" id="angle-field">Angle: <b id="angle-label">90</b> degrees
+        <input id="angle" class="range" type="range" min="0" max="360" value="90" />
+      </label>
+    </div>
+    <div class="panel-head"><h2>Colors</h2>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="add"><Icon name="plus" size={16} />Add color</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="random"><Icon name="shuffle" size={16} />Surprise me</button>
+      </div>
+    </div>
+    <ul class="stop-list" id="stops"></ul>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="css">CSS</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy CSS</button>
+      </div>
+    </div>
+    <textarea id="css" class="textarea" style="min-height: 120px" readonly></textarea>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+</div>
+
+<script>
+  import { copyText } from '../scripts/tool-utils';
+
+  type Stop = { color: string; pos: number };
+  let stops: Stop[] = [
+    { color: '#7c5cff', pos: 0 },
+    { color: '#ff7ab6', pos: 100 },
+  ];
+
+  const type = document.getElementById('type') as HTMLSelectElement;
+  const angle = document.getElementById('angle') as HTMLInputElement;
+  const angleLabel = document.getElementById('angle-label')!;
+  const angleField = document.getElementById('angle-field')!;
+  const preview = document.getElementById('preview')!;
+  const css = document.getElementById('css') as HTMLTextAreaElement;
+  const list = document.getElementById('stops')!;
+  const status = document.getElementById('status')!;
+
+  function value() {
+    const parts = [...stops].sort((a, b) => a.pos - b.pos).map((s) => `${s.color} ${s.pos}%`).join(', ');
+    if (type.value === 'radial') return `radial-gradient(circle, ${parts})`;
+    if (type.value === 'conic') return `conic-gradient(from ${angle.value}deg, ${parts})`;
+    return `linear-gradient(${angle.value}deg, ${parts})`;
+  }
+
+  function update() {
+    angleLabel.textContent = angle.value;
+    angleField.hidden = type.value === 'radial';
+    const v = value();
+    preview.style.background = v;
+    css.value = `background: ${v};`;
+  }
+
+  function renderStops() {
+    list.replaceChildren();
+    stops.forEach((s, i) => {
+      const li = document.createElement('li');
+      li.className = 'stop-row';
+      const color = document.createElement('input');
+      color.type = 'color';
+      color.className = 'color-input small';
+      color.value = s.color;
+      color.setAttribute('aria-label', `Color ${i + 1}`);
+      color.addEventListener('input', () => {
+        s.color = color.value;
+        update();
+      });
+      const pos = document.createElement('input');
+      pos.type = 'range';
+      pos.className = 'range';
+      pos.min = '0';
+      pos.max = '100';
+      pos.value = String(s.pos);
+      pos.setAttribute('aria-label', `Position of color ${i + 1}`);
+      const num = document.createElement('span');
+      num.className = 'muted stop-pos';
+      num.textContent = `${s.pos}%`;
+      pos.addEventListener('input', () => {
+        s.pos = Number(pos.value);
+        num.textContent = `${s.pos}%`;
+        update();
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'icon-btn sm';
+      del.textContent = '×';
+      del.setAttribute('aria-label', `Remove color ${i + 1}`);
+      del.disabled = stops.length <= 2;
+      del.addEventListener('click', () => {
+        stops.splice(i, 1);
+        renderStops();
+        update();
+      });
+      li.append(color, pos, num, del);
+      list.append(li);
+    });
+  }
+
+  const rand = () => '#' + [0, 0, 0].map(() => Math.floor(Math.random() * 200 + 30).toString(16).padStart(2, '0')).join('');
+  document.getElementById('add')!.addEventListener('click', () => {
+    if (stops.length >= 6) return;
+    stops.push({ color: rand(), pos: 100 });
+    renderStops();
+    update();
+  });
+  document.getElementById('random')!.addEventListener('click', () => {
+    const n = 2 + Math.floor(Math.random() * 3);
+    stops = Array.from({ length: n }, (_, i) => ({ color: rand(), pos: Math.round((i / (n - 1)) * 100) }));
+    angle.value = String(Math.floor(Math.random() * 360));
+    renderStops();
+    update();
+  });
+  document.getElementById('copy')!.addEventListener('click', () => copyText(css.value, status));
+  [type, angle].forEach((el) => el.addEventListener('input', update));
+  renderStops();
+  update();
+</script>

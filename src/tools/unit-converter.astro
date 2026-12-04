@@ -1,0 +1,119 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls" role="group" aria-label="What to convert">
+  <label class="muted" for="category">Convert</label>
+  <select id="category" class="select"></select>
+</div>
+
+<div class="convert-row">
+  <label class="field">Value
+    <input id="value" class="input" type="number" inputmode="decimal" value="1" step="any" />
+  </label>
+  <label class="field">From
+    <select id="from" class="select" style="width: 100%"></select>
+  </label>
+  <button type="button" class="icon-btn" id="swap" aria-label="Swap units"><Icon name="arrow-left-right" size={18} /></button>
+  <label class="field">To
+    <select id="to" class="select" style="width: 100%"></select>
+  </label>
+</div>
+
+<div class="result-box" aria-live="polite">
+  <span class="muted" id="sentence"></span>
+  <b id="result">0</b>
+  <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy result</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<h2 class="small-heading">All units at once</h2>
+<div class="stat-grid" id="all"></div>
+
+<script>
+  import { copyText } from '../scripts/tool-utils';
+
+  type Unit = { name: string; f: number };
+  /** Each unit's f is how many base units one of it equals. Temperature is handled separately. */
+  const sets: Record<string, { base: string; units: Record<string, Unit> }> = {
+    Length: { base: 'm', units: { m: { name: 'Meters', f: 1 }, km: { name: 'Kilometers', f: 1000 }, cm: { name: 'Centimeters', f: 0.01 }, mm: { name: 'Millimeters', f: 0.001 }, mi: { name: 'Miles', f: 1609.344 }, yd: { name: 'Yards', f: 0.9144 }, ft: { name: 'Feet', f: 0.3048 }, in: { name: 'Inches', f: 0.0254 } } },
+    Weight: { base: 'kg', units: { kg: { name: 'Kilograms', f: 1 }, g: { name: 'Grams', f: 0.001 }, mg: { name: 'Milligrams', f: 1e-6 }, t: { name: 'Metric tons', f: 1000 }, lb: { name: 'Pounds', f: 0.45359237 }, oz: { name: 'Ounces', f: 0.028349523125 }, st: { name: 'Stone', f: 6.35029318 } } },
+    Temperature: { base: 'C', units: { C: { name: 'Celsius', f: 1 }, F: { name: 'Fahrenheit', f: 1 }, K: { name: 'Kelvin', f: 1 } } },
+    Volume: { base: 'l', units: { l: { name: 'Liters', f: 1 }, ml: { name: 'Milliliters', f: 0.001 }, m3: { name: 'Cubic meters', f: 1000 }, gal: { name: 'US gallons', f: 3.785411784 }, qt: { name: 'US quarts', f: 0.946352946 }, pt: { name: 'US pints', f: 0.473176473 }, cup: { name: 'US cups', f: 0.2365882365 }, floz: { name: 'US fluid ounces', f: 0.0295735295625 }, tbsp: { name: 'Tablespoons', f: 0.0147867647813 }, tsp: { name: 'Teaspoons', f: 0.00492892159375 } } },
+    Area: { base: 'm2', units: { m2: { name: 'Square meters', f: 1 }, km2: { name: 'Square kilometers', f: 1e6 }, cm2: { name: 'Square centimeters', f: 1e-4 }, ha: { name: 'Hectares', f: 1e4 }, ac: { name: 'Acres', f: 4046.8564224 }, ft2: { name: 'Square feet', f: 0.09290304 }, in2: { name: 'Square inches', f: 0.00064516 }, mi2: { name: 'Square miles', f: 2589988.110336 } } },
+    Speed: { base: 'ms', units: { ms: { name: 'Meters per second', f: 1 }, kmh: { name: 'Kilometers per hour', f: 1 / 3.6 }, mph: { name: 'Miles per hour', f: 0.44704 }, kn: { name: 'Knots', f: 0.514444444 }, fts: { name: 'Feet per second', f: 0.3048 } } },
+    Time: { base: 's', units: { s: { name: 'Seconds', f: 1 }, min: { name: 'Minutes', f: 60 }, h: { name: 'Hours', f: 3600 }, d: { name: 'Days', f: 86400 }, wk: { name: 'Weeks', f: 604800 }, mo: { name: 'Months (30 days)', f: 2592000 }, yr: { name: 'Years (365 days)', f: 31536000 } } },
+    'Digital storage': { base: 'B', units: { B: { name: 'Bytes', f: 1 }, KB: { name: 'Kilobytes (1000)', f: 1e3 }, MB: { name: 'Megabytes (1000²)', f: 1e6 }, GB: { name: 'Gigabytes (1000³)', f: 1e9 }, TB: { name: 'Terabytes (1000⁴)', f: 1e12 }, KiB: { name: 'Kibibytes (1024)', f: 1024 }, MiB: { name: 'Mebibytes (1024²)', f: 1024 ** 2 }, GiB: { name: 'Gibibytes (1024³)', f: 1024 ** 3 }, bit: { name: 'Bits', f: 0.125 } } },
+  };
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const category = $<HTMLSelectElement>('category');
+  const value = $<HTMLInputElement>('value');
+  const from = $<HTMLSelectElement>('from');
+  const to = $<HTMLSelectElement>('to');
+  const result = $('result');
+  const sentence = $('sentence');
+  const all = $('all');
+  const status = $('status');
+
+  const toCelsius = (v: number, u: string) => (u === 'F' ? ((v - 32) * 5) / 9 : u === 'K' ? v - 273.15 : v);
+  const fromCelsius = (c: number, u: string) => (u === 'F' ? (c * 9) / 5 + 32 : u === 'K' ? c + 273.15 : c);
+
+  function convert(v: number, a: string, b: string): number {
+    if (category.value === 'Temperature') return fromCelsius(toCelsius(v, a), b);
+    const u = sets[category.value].units;
+    return (v * u[a].f) / u[b].f;
+  }
+  const fmt = (n: number) => {
+    if (!Number.isFinite(n)) return '0';
+    if (n !== 0 && (Math.abs(n) >= 1e12 || Math.abs(n) < 1e-6)) return n.toExponential(6);
+    return Number(n.toPrecision(10)).toLocaleString('en-US', { maximumFractionDigits: 10 });
+  };
+
+  function fillUnits() {
+    const units = sets[category.value].units;
+    for (const sel of [from, to]) {
+      sel.replaceChildren(...Object.entries(units).map(([k, u]) => new Option(u.name, k)));
+    }
+    const keys = Object.keys(units);
+    from.value = keys[0];
+    to.value = keys[1] ?? keys[0];
+    update();
+  }
+
+  function update() {
+    const v = value.valueAsNumber;
+    if (Number.isNaN(v)) {
+      result.textContent = '';
+      sentence.textContent = 'Enter a number to convert.';
+      all.replaceChildren();
+      return;
+    }
+    const units = sets[category.value].units;
+    const out = convert(v, from.value, to.value);
+    result.textContent = `${fmt(out)} ${units[to.value].name.toLowerCase()}`;
+    sentence.textContent = `${fmt(v)} ${units[from.value].name.toLowerCase()} equals`;
+    all.replaceChildren(
+      ...Object.entries(units).map(([k, u]) => {
+        const box = document.createElement('div');
+        box.className = 'stat';
+        const b = document.createElement('b');
+        b.textContent = fmt(convert(v, from.value, k));
+        const s = document.createElement('span');
+        s.textContent = u.name;
+        box.append(b, s);
+        return box;
+      }),
+    );
+  }
+
+  category.replaceChildren(...Object.keys(sets).map((k) => new Option(k, k)));
+  category.addEventListener('change', fillUnits);
+  [value, from, to].forEach((el) => el.addEventListener('input', update));
+  $('swap').addEventListener('click', () => {
+    [from.value, to.value] = [to.value, from.value];
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(result.textContent || '', status));
+  fillUnits();
+</script>

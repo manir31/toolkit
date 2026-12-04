@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import Icon from '../components/Icon.astro';
 import ArtIcon from '../components/ArtIcon.astro';
 import SearchBox from '../components/SearchBox.astro';
 import ToolCard from '../components/ToolCard.astro';
@@ -18,8 +17,7 @@ const quick = readyTools.slice(0, 6);
 >
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-deco" aria-hidden="true"><span></span><span></span></div>
-    <p class="eyebrow"><Icon name="shield-check" size={16} />Private by design. Nothing leaves your device.</p>
-    <h1 id="hero-title">What are we doing today?</h1>
+    <h1 id="hero-title" class="sr-only">Toolkit: free tools that run in your browser</h1>
     <SearchBox id="hero-search" placeholder="What do you need? Try format json" />
     <p class="lead">Everything runs in your browser, so there is nothing to upload and no account to create.</p>
   </section>

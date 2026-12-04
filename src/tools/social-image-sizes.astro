@@ -1,0 +1,148 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head"><h2>Pick a size</h2></div>
+    <div class="table-wrap size-table">
+      <table class="data-table">
+        <thead><tr><th scope="col">Platform and use</th><th scope="col">Size</th><th scope="col"><span class="sr-only">Choose</span></th></tr></thead>
+        <tbody id="presets"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Resize your picture</h2></div>
+    <div class="dropzone" id="zone">
+      <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+      <Icon name="image-up" size={28} />
+      <b>Drop a picture here or tap to choose</b>
+    </div>
+    <div class="controls">
+      <label class="muted" for="preset">Size</label>
+      <select id="preset" class="select"></select>
+      <label class="muted" for="fit">Fit</label>
+      <select id="fit" class="select">
+        <option value="cover">Fill the frame (crops edges)</option>
+        <option value="contain">Show everything (adds bars)</option>
+      </select>
+      <label class="check" id="bg-field">Bars <input id="bg" type="color" value="#ffffff" class="color-input small" /></label>
+    </div>
+    <div class="qr-box"><canvas id="canvas" width="400" height="400" hidden aria-label="Preview"></canvas><p class="muted" id="placeholder">Your preview appears here.</p></div>
+    <div class="controls">
+      <button type="button" class="btn" id="png" disabled><Icon name="download" size={16} />Download PNG</button>
+      <button type="button" class="btn btn-secondary" id="jpg" disabled><Icon name="download" size={16} />Download JPG</button>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+</div>
+
+<script>
+  import { loadImage, canvasToBlob, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, baseName, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const presets = [
+    ['Instagram post (square)', 1080, 1080],
+    ['Instagram post (portrait)', 1080, 1350],
+    ['Instagram story or reel', 1080, 1920],
+    ['Facebook post', 1200, 630],
+    ['Facebook cover', 820, 312],
+    ['Facebook story', 1080, 1920],
+    ['X (Twitter) post', 1600, 900],
+    ['X (Twitter) header', 1500, 500],
+    ['X (Twitter) profile', 400, 400],
+    ['LinkedIn post', 1200, 627],
+    ['LinkedIn banner', 1584, 396],
+    ['LinkedIn profile', 400, 400],
+    ['YouTube thumbnail', 1280, 720],
+    ['YouTube channel banner', 2560, 1440],
+    ['Pinterest pin', 1000, 1500],
+    ['TikTok video', 1080, 1920],
+  ] as const;
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const preset = $<HTMLSelectElement>('preset');
+  const fit = $<HTMLSelectElement>('fit');
+  const bg = $<HTMLInputElement>('bg');
+  const bgField = $('bg-field');
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const placeholder = $('placeholder');
+  const status = $('status');
+  const png = $<HTMLButtonElement>('png');
+  const jpg = $<HTMLButtonElement>('jpg');
+  let image: Loaded | null = null;
+  let fileName = 'picture';
+
+  presets.forEach(([name, w, h], i) => preset.append(new Option(`${name} (${w} x ${h})`, String(i))));
+
+  const body = $('presets');
+  presets.forEach(([name, w, h], i) => {
+    const tr = document.createElement('tr');
+    const a = document.createElement('td');
+    a.textContent = name;
+    const b = document.createElement('td');
+    b.textContent = `${w} x ${h}`;
+    const c = document.createElement('td');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = 'Use';
+    btn.addEventListener('click', () => {
+      preset.value = String(i);
+      draw();
+      document.getElementById('zone')!.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    c.append(btn);
+    tr.append(a, b, c);
+    body.append(tr);
+  });
+
+  function draw() {
+    bgField.hidden = fit.value !== 'contain';
+    if (!image) return;
+    const [, w, h] = presets[Number(preset.value)];
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = fit.value === 'contain' ? bg.value : '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    const scale = (fit.value === 'cover' ? Math.max : Math.min)(w / image.width, h / image.height);
+    const dw = image.width * scale;
+    const dh = image.height * scale;
+    ctx.drawImage(image.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    canvas.style.width = '100%';
+    canvas.style.maxWidth = '420px';
+    canvas.style.height = 'auto';
+    canvas.hidden = false;
+    placeholder.hidden = true;
+    png.disabled = jpg.disabled = false;
+  }
+
+  setupDropzone(
+    $('zone'),
+    async ([file]) => {
+      try {
+        image?.close();
+        image = await loadImage(file);
+        fileName = baseName(file.name);
+        clearStatus(status);
+        draw();
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+      }
+    },
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+  );
+  [preset, fit, bg].forEach((el) => el.addEventListener('input', draw));
+  const save = (type: string, ext: string) => async () => {
+    const blob = await canvasToBlob(canvas, type, 0.92);
+    const [name, w, h] = presets[Number(preset.value)];
+    if (blob) downloadBlob(`${fileName}-${w}x${h}.${ext}`, blob);
+    setStatus(status, 'success', `Saved for ${name}.`);
+  };
+  png.addEventListener('click', save('image/png', 'png'));
+  jpg.addEventListener('click', save('image/jpeg', 'jpg'));
+  draw();
+</script>

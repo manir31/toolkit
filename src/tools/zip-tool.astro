@@ -1,0 +1,120 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head"><h2>Make a ZIP</h2></div>
+    <div class="dropzone" id="zone-make">
+      <input type="file" class="dz-input" multiple aria-label="Choose files to zip" />
+      <Icon name="file-up" size={28} />
+      <b>Drop files here or tap to choose</b>
+    </div>
+    <ul class="file-list" id="list"></ul>
+    <div class="controls">
+      <label class="muted" for="zipname">File name</label>
+      <input id="zipname" class="input" type="text" value="archive" style="max-width: 200px" autocomplete="off" />
+      <span class="muted">.zip</span>
+    </div>
+    <div class="controls">
+      <button type="button" class="btn" id="make" disabled><Icon name="package" size={16} />Create ZIP</button>
+      <button type="button" class="btn btn-ghost" id="clear-make" disabled><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+    <p class="status" id="status-make" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Open a ZIP</h2></div>
+    <div class="dropzone" id="zone-open">
+      <input type="file" class="dz-input" accept=".zip,application/zip" aria-label="Choose a ZIP file" />
+      <Icon name="folder-open" size={28} />
+      <b>Drop a ZIP here or tap to choose</b>
+    </div>
+    <p class="status" id="status-open" role="status" aria-live="polite"></p>
+    <ul class="file-list" id="entries"></ul>
+  </div>
+</div>
+
+<script>
+  import { zipSync, unzipSync } from 'fflate';
+  import { orderedList } from '../scripts/file-order';
+  import { setupDropzone, downloadBlob, formatBytes, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  /* Make */
+  const make = document.getElementById('make') as HTMLButtonElement;
+  const clearMake = document.getElementById('clear-make') as HTMLButtonElement;
+  const statusMake = document.getElementById('status-make')!;
+  const nameInput = document.getElementById('zipname') as HTMLInputElement;
+
+  const list = orderedList(document.getElementById('list')!, (files) => {
+    make.disabled = files.length === 0;
+    clearMake.disabled = files.length === 0;
+    clearStatus(statusMake);
+  });
+  setupDropzone(document.getElementById('zone-make')!, (files) => list.add(files));
+  clearMake.addEventListener('click', () => list.clear());
+
+  make.addEventListener('click', async () => {
+    make.disabled = true;
+    setStatus(statusMake, 'info', 'Creating the ZIP...');
+    try {
+      const entries: Record<string, Uint8Array> = {};
+      const used = new Set<string>();
+      for (const file of list.files) {
+        let name = file.name;
+        let n = 1;
+        while (used.has(name)) name = file.name.replace(/(\.[^.]*)?$/, `-${n++}$1`);
+        used.add(name);
+        entries[name] = new Uint8Array(await file.arrayBuffer());
+      }
+      const zipped = zipSync(entries, { level: 6 });
+      const base = nameInput.value.trim().replace(/[\\/:*?"<>|]+/g, '') || 'archive';
+      downloadBlob(`${base}.zip`, new Blob([zipped as BlobPart], { type: 'application/zip' }));
+      setStatus(statusMake, 'success', `Created ${base}.zip (${formatBytes(zipped.length)}).`);
+    } catch {
+      setStatus(statusMake, 'error', 'Could not create the ZIP. The files may be too large for this device.');
+    }
+    make.disabled = list.files.length === 0;
+  });
+
+  /* Open */
+  const statusOpen = document.getElementById('status-open')!;
+  const entriesEl = document.getElementById('entries')!;
+
+  setupDropzone(
+    document.getElementById('zone-open')!,
+    async ([file]) => {
+      entriesEl.replaceChildren();
+      setStatus(statusOpen, 'info', 'Reading the ZIP...');
+      try {
+        const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
+        const names = Object.keys(files).filter((n) => !n.endsWith('/'));
+        if (names.length === 0) return setStatus(statusOpen, 'info', 'This ZIP is empty.');
+        for (const name of names.slice(0, 500)) {
+          const data = files[name];
+          const row = document.createElement('li');
+          row.className = 'file-row';
+          const info = document.createElement('div');
+          info.className = 'file-info';
+          const b = document.createElement('b');
+          b.textContent = name;
+          const meta = document.createElement('span');
+          meta.className = 'muted';
+          meta.textContent = formatBytes(data.length);
+          info.append(b, meta);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-secondary btn-sm';
+          btn.textContent = 'Download';
+          btn.addEventListener('click', () => downloadBlob(name.split('/').pop() || name, new Blob([data as BlobPart])));
+          row.append(info, btn);
+          entriesEl.append(row);
+        }
+        setStatus(statusOpen, 'success', `${names.length} ${names.length === 1 ? 'file' : 'files'} inside${names.length > 500 ? ' (showing the first 500)' : ''}.`);
+      } catch {
+        setStatus(statusOpen, 'error', 'This does not look like a ZIP file, or it is damaged or protected with a password.');
+      }
+    },
+    (f) => /\.zip$/i.test(f.name) || f.type.includes('zip'),
+  );
+</script>

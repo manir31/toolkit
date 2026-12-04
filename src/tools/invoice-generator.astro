@@ -1,0 +1,313 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head"><h2>From</h2></div>
+    <label class="field">Your business or name<input id="from-name" class="input" type="text" autocomplete="organization" /></label>
+    <label class="field">Address and contact<textarea id="from-info" class="textarea" style="min-height: 80px" autocomplete="off"></textarea></label>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Bill to</h2></div>
+    <label class="field">Client name<input id="to-name" class="input" type="text" /></label>
+    <label class="field">Client address<textarea id="to-info" class="textarea" style="min-height: 80px"></textarea></label>
+  </div>
+</div>
+
+<div class="field-grid three" style="margin-top: var(--space-4)">
+  <label class="field">Invoice number<input id="number" class="input" type="text" value="INV-001" /></label>
+  <label class="field">Issue date<input id="issued" class="input" type="date" /></label>
+  <label class="field">Due date<input id="due" class="input" type="date" /></label>
+</div>
+<div class="field-grid three">
+  <label class="field">Currency
+    <select id="currency" class="select" style="width: 100%">
+      <option value="USD">US dollar (USD)</option>
+      <option value="EUR">Euro (EUR)</option>
+      <option value="GBP">British pound (GBP)</option>
+      <option value="INR">Indian rupee (INR)</option>
+      <option value="CAD">Canadian dollar (CAD)</option>
+      <option value="AUD">Australian dollar (AUD)</option>
+      <option value="JPY">Japanese yen (JPY)</option>
+      <option value="AED">UAE dirham (AED)</option>
+      <option value="SGD">Singapore dollar (SGD)</option>
+    </select>
+  </label>
+  <label class="field">Tax rate (%)<input id="tax" class="input" type="number" min="0" max="100" step="any" value="0" inputmode="decimal" /></label>
+  <label class="field">Discount (%)<input id="discount" class="input" type="number" min="0" max="100" step="any" value="0" inputmode="decimal" /></label>
+</div>
+
+<div class="panel" style="margin-top: var(--space-4)">
+  <div class="panel-head">
+    <h2>Items</h2>
+    <button type="button" class="btn btn-secondary btn-sm" id="add"><Icon name="plus" size={16} />Add item</button>
+  </div>
+  <div id="items" class="item-list"></div>
+</div>
+
+<div class="split" style="margin-top: var(--space-4)">
+  <label class="field">Notes or payment details<textarea id="notes" class="textarea" style="min-height: 110px" placeholder="Bank details, payment terms, thank you note"></textarea></label>
+  <div class="panel">
+    <div class="totals">
+      <div><span>Subtotal</span><b id="subtotal">0</b></div>
+      <div id="discount-row"><span>Discount</span><b id="discount-total">0</b></div>
+      <div><span>Tax</span><b id="tax-total">0</b></div>
+      <div class="grand"><span>Total</span><b id="total">0</b></div>
+    </div>
+    <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download PDF</button>
+    <p class="muted">The PDF is made on your device. It supports Latin letters, so accents work but other alphabets will show as question marks.</p>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+</div>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement>(id).value;
+  const status = $('status');
+  const itemsEl = $('items');
+  type Item = { desc: string; qty: number; price: number };
+  let items: Item[] = [{ desc: '', qty: 1, price: 0 }];
+
+  const today = new Date();
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  $<HTMLInputElement>('issued').value = iso(today);
+  $<HTMLInputElement>('due').value = iso(new Date(today.getTime() + 14 * 86400000));
+
+  const money = (n: number, display: 'symbol' | 'code' = 'symbol') =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: val('currency'), currencyDisplay: display, maximumFractionDigits: val('currency') === 'JPY' ? 0 : 2 }).format(n).replace(/ /g, ' ');
+
+  function totals() {
+    const sub = items.reduce((s, i) => s + i.qty * i.price, 0);
+    const disc = sub * ((Number(val('discount')) || 0) / 100);
+    const tax = (sub - disc) * ((Number(val('tax')) || 0) / 100);
+    return { sub, disc, tax, total: sub - disc + tax };
+  }
+
+  function updateTotals() {
+    const t = totals();
+    $('subtotal').textContent = money(t.sub);
+    $('discount-total').textContent = '-' + money(t.disc);
+    $('tax-total').textContent = money(t.tax);
+    $('total').textContent = money(t.total);
+    $('discount-row').hidden = t.disc === 0;
+    itemsEl.querySelectorAll<HTMLElement>('[data-line]').forEach((el, i) => (el.textContent = money(items[i].qty * items[i].price)));
+  }
+
+  function renderItems() {
+    itemsEl.replaceChildren();
+    items.forEach((it, i) => {
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      const desc = document.createElement('input');
+      desc.className = 'input';
+      desc.placeholder = 'Description';
+      desc.value = it.desc;
+      desc.setAttribute('aria-label', `Description of item ${i + 1}`);
+      desc.addEventListener('input', () => (it.desc = desc.value));
+      const qty = document.createElement('input');
+      qty.className = 'input';
+      qty.type = 'number';
+      qty.min = '0';
+      qty.step = 'any';
+      qty.inputMode = 'decimal';
+      qty.value = String(it.qty);
+      qty.setAttribute('aria-label', `Quantity of item ${i + 1}`);
+      qty.addEventListener('input', () => {
+        it.qty = Number(qty.value) || 0;
+        updateTotals();
+      });
+      const price = document.createElement('input');
+      price.className = 'input';
+      price.type = 'number';
+      price.min = '0';
+      price.step = 'any';
+      price.inputMode = 'decimal';
+      price.value = String(it.price);
+      price.setAttribute('aria-label', `Price of item ${i + 1}`);
+      price.addEventListener('input', () => {
+        it.price = Number(price.value) || 0;
+        updateTotals();
+      });
+      const line = document.createElement('b');
+      line.dataset.line = '';
+      line.className = 'item-line';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'icon-btn sm';
+      del.textContent = '×';
+      del.setAttribute('aria-label', `Remove item ${i + 1}`);
+      del.disabled = items.length === 1;
+      del.addEventListener('click', () => {
+        items.splice(i, 1);
+        renderItems();
+        updateTotals();
+      });
+      row.append(desc, qty, price, line, del);
+      itemsEl.append(row);
+    });
+    updateTotals();
+  }
+
+  const header = document.createElement('div');
+  header.className = 'item-row item-head';
+  for (const t of ['Description', 'Qty', 'Price', 'Amount', '']) {
+    const s = document.createElement('span');
+    s.textContent = t;
+    header.append(s);
+  }
+  itemsEl.before(header);
+
+  $('add').addEventListener('click', () => {
+    items.push({ desc: '', qty: 1, price: 0 });
+    renderItems();
+    (itemsEl.querySelectorAll('input.input')[(items.length - 1) * 3] as HTMLInputElement).focus();
+  });
+  ['currency', 'tax', 'discount'].forEach((id) => {
+    $(id).addEventListener('input', updateTotals);
+    $(id).addEventListener('change', updateTotals);
+  });
+
+  /* PDF */
+  async function buildPdf(): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const W = 595.28;
+    const H = 841.89;
+    const M = 48;
+    const ink = rgb(0.07, 0.07, 0.1);
+    const grey = rgb(0.4, 0.4, 0.45);
+    const line = rgb(0.8, 0.8, 0.85);
+
+    const safe = (text: string, f: PDFFont) => {
+      const set = new Set(f.getCharacterSet());
+      return [...text].map((c) => (c === '\n' || set.has(c.codePointAt(0)!) ? c : '?')).join('');
+    };
+    const wrap = (text: string, f: PDFFont, size: number, width: number) => {
+      const out: string[] = [];
+      for (const para of safe(text, f).split('\n')) {
+        let cur = '';
+        for (const word of para.split(' ')) {
+          const test = cur ? `${cur} ${word}` : word;
+          if (f.widthOfTextAtSize(test, size) <= width || !cur) cur = test;
+          else {
+            out.push(cur);
+            cur = word;
+          }
+        }
+        out.push(cur);
+      }
+      return out;
+    };
+
+    let page = doc.addPage([W, H]);
+    let y = H - M;
+    const text = (s: string, x: number, yy: number, size = 10, f = font, color = ink) => page.drawText(safe(s, f), { x, y: yy, size, font: f, color });
+    const right = (s: string, xr: number, yy: number, size = 10, f = font, color = ink) => {
+      const t = safe(s, f);
+      page.drawText(t, { x: xr - f.widthOfTextAtSize(t, size), y: yy, size, font: f, color });
+    };
+
+    text('INVOICE', M, y - 22, 26, bold);
+    right(val('number'), W - M, y - 8, 12, bold);
+    right(`Issued: ${val('issued')}`, W - M, y - 24, 10, font, grey);
+    right(`Due: ${val('due')}`, W - M, y - 38, 10, font, grey);
+    y -= 70;
+
+    const block = (title: string, name: string, info: string, x: number, width: number) => {
+      let yy = y;
+      text(title, x, yy, 9, bold, grey);
+      yy -= 14;
+      if (name.trim()) {
+        text(name, x, yy, 11, bold);
+        yy -= 14;
+      }
+      for (const l of wrap(info, font, 10, width)) {
+        if (l) text(l, x, yy, 10);
+        yy -= 13;
+      }
+      return yy;
+    };
+    const left = block('FROM', val('from-name'), val('from-info'), M, 230);
+    const bill = block('BILL TO', val('to-name'), val('to-info'), W / 2 + 10, 230);
+    y = Math.min(left, bill) - 22;
+
+    const cols = { qty: 340, price: 420, amount: W - M };
+    const tableHead = () => {
+      page.drawLine({ start: { x: M, y: y + 14 }, end: { x: W - M, y: y + 14 }, thickness: 1, color: ink });
+      text('Description', M, y, 9, bold, grey);
+      right('Qty', cols.qty, y, 9, bold, grey);
+      right('Price', cols.price, y, 9, bold, grey);
+      right('Amount', cols.amount, y, 9, bold, grey);
+      y -= 12;
+      page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: line });
+      y -= 16;
+    };
+    tableHead();
+    for (const it of items) {
+      const lines = wrap(it.desc || '-', font, 10, 260);
+      const need = lines.length * 13 + 8;
+      if (y - need < M + 140) {
+        page = doc.addPage([W, H]);
+        y = H - M - 10;
+        tableHead();
+      }
+      lines.forEach((l, i) => text(l, M, y - i * 13, 10));
+      right(String(it.qty), cols.qty, y, 10);
+      right(money(it.price, 'code'), cols.price, y, 10);
+      right(money(it.qty * it.price, 'code'), cols.amount, y, 10);
+      y -= need;
+      page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.3, color: line });
+    }
+
+    const t = totals();
+    if (y < M + 130) {
+      page = doc.addPage([W, H]);
+      y = H - M;
+    }
+    y -= 12;
+    const row = (label: string, value: string, f = font, size = 10) => {
+      text(label, 370, y, size, f, grey);
+      right(value, W - M, y, size, f);
+      y -= size + 8;
+    };
+    row('Subtotal', money(t.sub, 'code'));
+    if (t.disc > 0) row(`Discount (${val('discount')}%)`, '-' + money(t.disc, 'code'));
+    if (Number(val('tax')) > 0) row(`Tax (${val('tax')}%)`, money(t.tax, 'code'));
+    page.drawLine({ start: { x: 370, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 1, color: ink });
+    y -= 4;
+    row('Total', money(t.total, 'code'), bold, 13);
+
+    if (val('notes').trim()) {
+      y -= 18;
+      text('NOTES', M, y, 9, bold, grey);
+      y -= 14;
+      for (const l of wrap(val('notes'), font, 10, W - M * 2)) {
+        if (y < M) {
+          page = doc.addPage([W, H]);
+          y = H - M;
+        }
+        if (l) text(l, M, y, 10);
+        y -= 13;
+      }
+    }
+    return doc.save();
+  }
+
+  $('download').addEventListener('click', async () => {
+    try {
+      const bytes = await buildPdf();
+      const name = (val('number').trim() || 'invoice').replace(/[^\w.-]+/g, '-');
+      downloadBlob(`${name}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', `Saved ${name}.pdf.`);
+    } catch {
+      setStatus(status, 'error', 'Could not create the PDF.');
+    }
+  });
+
+  renderItems();
+</script>

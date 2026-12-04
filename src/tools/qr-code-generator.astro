@@ -1,0 +1,116 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="text">Link or text</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="text" class="textarea" style="min-height: 140px" placeholder="https://example.com"></textarea>
+    <div class="field-grid">
+      <label class="field">Size
+        <select id="size" class="select" style="width: 100%">
+          <option value="256">Small (256 px)</option>
+          <option value="512" selected>Medium (512 px)</option>
+          <option value="1024">Large (1024 px)</option>
+        </select>
+      </label>
+      <label class="field">Error correction
+        <select id="level" class="select" style="width: 100%">
+          <option value="L">Low (smallest code)</option>
+          <option value="M" selected>Medium</option>
+          <option value="Q">Quartile</option>
+          <option value="H">High (survives damage)</option>
+        </select>
+      </label>
+    </div>
+    <div class="field-grid">
+      <label class="field">Code color<input id="fg" class="color-input" type="color" value="#111111" /></label>
+      <label class="field">Background<input id="bg" class="color-input" type="color" value="#ffffff" /></label>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Your QR code</h2>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="png" disabled><Icon name="download" size={16} />PNG</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="svg" disabled><Icon name="download" size={16} />SVG</button>
+      </div>
+    </div>
+    <div class="qr-box">
+      <canvas id="canvas" width="256" height="256" aria-label="QR code" hidden></canvas>
+      <p class="muted" id="placeholder">Type something on the left and the code appears here.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  import QRCode from 'qrcode';
+  import { downloadBlob, downloadText, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const text = $<HTMLTextAreaElement>('text');
+  const size = $<HTMLSelectElement>('size');
+  const level = $<HTMLSelectElement>('level');
+  const fg = $<HTMLInputElement>('fg');
+  const bg = $<HTMLInputElement>('bg');
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const placeholder = $('placeholder');
+  const status = $('status');
+  const png = $<HTMLButtonElement>('png');
+  const svg = $<HTMLButtonElement>('svg');
+
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255).reduce((acc, c, i) => acc + [0.2126, 0.7152, 0.0722][i] * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), 0);
+  };
+
+  const opts = () => ({
+    width: Number(size.value),
+    margin: 2,
+    errorCorrectionLevel: level.value as 'L' | 'M' | 'Q' | 'H',
+    color: { dark: fg.value, light: bg.value },
+  });
+
+  async function render() {
+    const value = text.value;
+    png.disabled = svg.disabled = !value.trim();
+    canvas.hidden = !value.trim();
+    placeholder.hidden = !!value.trim();
+    if (!value.trim()) return clearStatus(status);
+    try {
+      await QRCode.toCanvas(canvas, value, opts());
+      canvas.style.width = '100%';
+      canvas.style.maxWidth = '320px';
+      canvas.style.height = 'auto';
+      const a = lum(fg.value);
+      const b = lum(bg.value);
+      const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (a > b) setStatus(status, 'info', 'Tip: many scanners need a dark code on a light background.');
+      else if (contrast < 3) setStatus(status, 'error', 'The colors are too close. Scanners may not read this code.');
+      else clearStatus(status);
+    } catch {
+      png.disabled = svg.disabled = true;
+      canvas.hidden = true;
+      setStatus(status, 'error', 'That is too much text for one QR code. Try something shorter or lower the error correction.');
+    }
+  }
+
+  [text, size, level, fg, bg].forEach((el) => el.addEventListener('input', render));
+  png.addEventListener('click', () => canvas.toBlob((b) => b && downloadBlob('qr-code.png', b), 'image/png'));
+  svg.addEventListener('click', async () => {
+    const markup = await QRCode.toString(text.value, { ...opts(), type: 'svg' });
+    downloadText('qr-code.svg', markup, 'image/svg+xml');
+  });
+  $('clear').addEventListener('click', () => {
+    text.value = '';
+    render();
+    text.focus();
+  });
+  render();
+</script>
