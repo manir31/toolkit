@@ -76,4 +76,12 @@ export const artIcons: Record<string, string> = {
   'nav-contact': `<rect x="3.500" y="6.500" width="25" height="19" rx="3.500" ${o('y')}/><path d="M4.500 9l11.500 8.500L27.500 9" ${o()}/>`,
   'nav-settings': `<path d="M13.500 3.500h5l.8 3 2.600 1.500 3-.9 2.500 4.300-2.300 2.200v3.200l2.300 2.200-2.500 4.300-3-.9-2.600 1.500-.8 3h-5l-.8-3-2.600-1.500-3 .9-2.500-4.300 2.300-2.200v-3.200L4.600 11l2.500-4.300 3 .9 2.600-1.500Z" ${o('c')}/><circle cx="16" cy="16" r="4" ${o('w')}/>`,
   'nav-brand': `<ellipse cx="16" cy="23.5" rx="12" ry="5.5" ${o('p')}/><ellipse cx="16" cy="15.5" rx="9" ry="4.8" ${o('y')}/><ellipse cx="16" cy="8.5" rx="6" ry="3.8" ${o('k')}/>`,
+
+  /* ---------- Images wave ---------- */
+  'image-rotate-flip': `<rect x="6.5" y="9.5" width="15" height="17" rx="3" ${o('c')}/><path d="M14 4.5h8a5 5 0 0 1 5 5v1.5M23.5 8l3.5 3.5L30 8" ${o()}/><path d="M10.5 22l3-4 2.5 3 2-2 2 3" ${o()}/>`,
+  'photo-filters': `<rect x="3.5" y="5" width="25" height="22" rx="4" ${o('w')}/><circle cx="12" cy="13" r="3.6" ${o('y')}/><path d="M4 24l7-6 5 4 4-3 8 6" ${o('k')}/><path d="M22 10.5h4" ${o()}/>`,
+  'pixelate-image': `<rect x="4.5" y="4.5" width="8" height="8" ${o('p')}/><rect x="12.5" y="4.5" width="8" height="8" ${o('c')}/><rect x="20.5" y="4.5" width="7" height="8" ${o('y')}/><rect x="4.5" y="12.5" width="8" height="8" ${o('k')}/><rect x="12.5" y="12.5" width="8" height="8" ${o('w')}/><rect x="20.5" y="12.5" width="7" height="8" ${o('g')}/><rect x="4.5" y="20.5" width="8" height="7" ${o('n')}/><rect x="12.5" y="20.5" width="8" height="7" ${o('p')}/>`,
+  'image-border': `<rect x="3.5" y="3.5" width="25" height="25" rx="3.5" ${o('y')}/><rect x="9" y="9" width="14" height="14" rx="1.5" ${o('w')}/><path d="M10.5 20.5l3-4 2.5 3 2-2 2.5 3" ${o()}/>`,
+  'circle-crop': `<rect x="3.5" y="3.5" width="25" height="25" rx="3.5" ${o('w')} stroke-dasharray="3 3"/><circle cx="16" cy="16" r="9.5" ${o('k')}/><circle cx="16" cy="13" r="3" ${o('w')}/><path d="M9.8 23c1.4-3 3.6-4 6.2-4s4.8 1 6.2 4" ${o()}/>`,
+  'remove-color-background': `<rect x="3.5" y="4.5" width="25" height="23" rx="3.5" ${o('w')}/><path d="M3.5 16h25M16 4.5v23" ${o()} stroke-width="1.4" opacity=".45"/><circle cx="16" cy="16" r="6.4" ${o('p')}/><path d="M12 22.5l-4 4M20.5 9.5l4-4" ${o()}/>`,
 };
