@@ -565,3 +565,17 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
 .hero .input { min-height: 60px; font-size: 17px; box-shadow: 5px 5px 0 #0a0a0a; }
 .hero p.lead { margin: var(--space-5) 0 0; }
 @media (max-width: 767px) { .hero h1 { font-size: 38px; } .hero { padding-top: 0; } }
+
+/* ---------- White sidebar ---------- */
+.sidebar { background: #ffffff; color: #0a0a0a; }
+.brand { color: #0a0a0a; }
+.brand-mark { border-color: #0a0a0a; }
+.nav-title, .nav-sub .soon { color: #3a3944; }
+.nav-link, .nav-group > summary { color: #0a0a0a; }
+.nav-link:hover, .nav-group > summary:hover { background: rgba(10, 10, 10, 0.07); color: #0a0a0a; }
+.nav-group[open] > summary { color: #0a0a0a; }
+.nav-link[aria-current="page"] { background: var(--color-primary); color: #0a0a0a; border-color: #0a0a0a; box-shadow: 3px 3px 0 #0a0a0a; }
+.nav-sub a { color: #1d1c26; }
+.nav-sub a:hover { background: rgba(10, 10, 10, 0.07); color: #0a0a0a; }
+.nav-sub a[aria-current="page"] { background: var(--color-primary); color: #0a0a0a; }
+.sidebar :focus-visible { outline-color: #0a0a0a; }
