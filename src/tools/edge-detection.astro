@@ -1,0 +1,90 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Find the edges in a picture and draw them as lines. Nothing is uploaded.</span>
+</div>
+
+<div class="field-grid">
+  <label class="field">Strength: <b id="amount-label">3</b>
+    <input id="amount" class="range" type="range" min="1" max="10" value="3" step="1" />
+  </label>
+  <label class="field">Save as
+    <select id="fmt" class="select"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select>
+  </label>
+</div>
+<div class="controls">
+  <div class="grow panel-actions">
+    <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<ul class="file-list" id="list"></ul>
+
+<script>
+  import { setupBatch } from '../scripts/batch';
+  import { loadImage, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const watch = ['amount','fmt'].map((id) => $(id));
+  watch.forEach((el) => {
+    const out = document.getElementById(el.id + '-label');
+    if (out) el.addEventListener('input', () => (out.textContent = (el as HTMLInputElement).value));
+  });
+  /** A blank canvas; white behind the picture when saving as JPG, which has no see through areas. */
+  function blank(w: number, h: number, fill?: string) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    const bg = fill ?? (val('fmt') === 'image/jpeg' ? '#ffffff' : '');
+    if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); }
+    return { c, x };
+  }
+  async function save(c: HTMLCanvasElement, file: File, suffix: string, type = val('fmt')) {
+    const blob = await canvasToBlob(c, type, 0.92);
+    if (!blob) throw new Error('This browser could not save that picture.');
+    return { name: `${baseName(file.name)}-${suffix}.${extFor(blob.type)}`, blob };
+  }
+
+  setupBatch({
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch,
+    zipName: 'edges-images.zip',
+    accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+    async process(file) {
+      const img = await loadImage(file);
+      try {
+        const { c, x } = blank(img.width, img.height);
+        x.drawImage(img.source, 0, 0);
+        const data = x.getImageData(0, 0, c.width, c.height);
+        const d = data.data;
+        const k = num('amount'), src = new Uint8ClampedArray(d), gray = new Float32Array(c.width * c.height);
+        for (let i = 0, j = 0; i < src.length; i += 4, j++) gray[j] = 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2];
+        const W = c.width, H = c.height, at = (x: number, y: number) => gray[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const gx = -at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1) + at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1);
+          const gy = -at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1) + at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1);
+          const v = Math.min(255, Math.hypot(gx, gy) * k / 2), i = (y * W + x) * 4;
+          d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+        }
+        x.putImageData(data, 0, 0);
+        return save(c, file, 'edges');
+      } finally {
+        img.close();
+      }
+    },
+  });
+</script>
