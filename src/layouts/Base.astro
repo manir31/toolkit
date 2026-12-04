@@ -60,6 +60,9 @@ const searchIndex = tools.map((t) => ({
         if (mq && mq.addEventListener) mq.addEventListener('change', apply);
       })();
     </script>
+    <script is:inline>
+      try { if (localStorage.getItem('toolkit:sidebar') === 'collapsed') document.documentElement.dataset.sidebar = 'collapsed'; } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
     <meta property="og:title" content={fullTitle} />
@@ -82,6 +85,16 @@ const searchIndex = tools.map((t) => ({
             aria-label="Open menu"
           >
             <Icon name="menu" size={20} />
+          </button>
+          <button
+            type="button"
+            class="icon-btn collapse-btn"
+            id="collapse-btn"
+            aria-controls="sidebar"
+            aria-expanded="true"
+            aria-label="Hide side panel"
+          >
+            <Icon name="panel-left" size={20} />
           </button>
           {!hideHeaderSearch && (
             <div class="header-search">
@@ -110,6 +123,22 @@ const searchIndex = tools.map((t) => ({
     {dynamicCards && <CardTemplates />}
     <script>
       import '../scripts/app';
+      const btn = document.getElementById('collapse-btn')!;
+      const root = document.documentElement;
+      const sync = () => {
+        const off = root.dataset.sidebar === 'collapsed';
+        btn.setAttribute('aria-expanded', String(!off));
+        btn.setAttribute('aria-label', off ? 'Show side panel' : 'Hide side panel');
+        document.getElementById('sidebar')!.inert = off && window.matchMedia('(min-width: 1024px)').matches;
+      };
+      btn.addEventListener('click', () => {
+        const off = root.dataset.sidebar !== 'collapsed';
+        if (off) root.dataset.sidebar = 'collapsed'; else delete root.dataset.sidebar;
+        try { localStorage.setItem('toolkit:sidebar', off ? 'collapsed' : 'open'); } catch {}
+        sync();
+      });
+      window.matchMedia('(min-width: 1024px)').addEventListener('change', sync);
+      sync();
     </script>
   </body>
 </html>

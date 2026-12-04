@@ -1422,6 +1422,34 @@ const baseTools: Tool[] = [
       'Download the video. It never leaves your device.',
     ],
   },
+  {
+    slug: 'video-to-gif',
+    name: 'Video to GIF',
+    category: 'media',
+    description: 'Turn a short video clip into an animated GIF.',
+    icon: 'film',
+    status: 'ready',
+    howTo: [
+      'Drop a video onto the box.',
+      'Pick where the clip starts and how long it runs.',
+      'Choose a width and frames per second. Smaller means a lighter GIF.',
+      'Press Make GIF, then download it.',
+    ],
+  },
+  {
+    slug: 'video-frame-extractor',
+    name: 'Video Frame Extractor',
+    category: 'media',
+    description: 'Save any moment of a video as a picture.',
+    icon: 'camera',
+    status: 'ready',
+    howTo: [
+      'Drop a video onto the box.',
+      'Pause on the moment you want.',
+      'Press Save this frame. Repeat for as many moments as you like.',
+      'Download each picture as PNG or JPG.',
+    ],
+  },
 ];
 
 // "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.

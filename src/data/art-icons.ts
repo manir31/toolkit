@@ -36,6 +36,8 @@ export const artIcons: Record<string, string> = {
   'video-to-mp3': `<circle cx="10" cy="23.5" r="4" ${o('n')}/><circle cx="23" cy="20.5" r="4" ${o('n')}/><path d="M14 23.5V7.5l13-3v16M14 12.5l13-3" ${o()}/>`,
   'voice-recorder': `<rect x="11" y="3.5" width="10" height="16" rx="5" ${o('p')}/><path d="M6.5 15a9.5 9.5 0 0 0 19 0M16 24.5v4M11.5 28.5h9" ${o()}/>`,
   'screen-recorder': `<rect x="3.5" y="5.5" width="25" height="17" rx="3.5" ${o('c')}/><circle cx="16" cy="14" r="4.5" ${o('k')}/><path d="M10 28h12M16 22.5V28" ${o()}/>`,
+  'video-to-gif': `<rect x="3.5" y="6.5" width="25" height="19" rx="3.5" ${o('c')}/><path d="M10 13v6a3 3 0 0 0 5 0M12 16h3M19 13v6M22 19v-6h3" ${o()}/>`,
+  'video-frame-extractor': `<rect x="3.5" y="5.5" width="25" height="21" rx="3.5" ${o('y')}/><path d="M3.5 11h25M3.5 21h25M9 5.5v5.5M16 5.5v5.5M23 5.5v5.5M9 21v5.5M16 21v5.5M23 21v5.5" ${o()}/><circle cx="16" cy="16" r="2.5" ${o('w')}/>`,
 
   /* ---------- Wave 1 tools ---------- */
   'split-pdf': `<rect x="5.5" y="3.5" width="21" height="10" rx="2.5" ${o('w')}/><rect x="5.5" y="18.5" width="21" height="10" rx="2.5" ${o('n')}/><path d="M3 16h26" ${o()} stroke-dasharray="3 3"/><circle cx="9" cy="16" r="2.4" ${o('y')}/><path d="M10 8.5h8M10 23.5h8" ${o()}/>`,

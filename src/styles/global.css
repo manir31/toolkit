@@ -836,3 +836,11 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
 .split > .panel:only-child { grid-column: 1 / -1; }
 .recorder { display: grid; gap: var(--space-4); justify-items: start; }
 .rec-time { font-family: var(--font-mono); font-size: 48px; font-weight: 700; line-height: 1; }
+
+/* ---------- Collapsible side panel (desktop) ---------- */
+.collapse-btn { display: none; }
+@media (min-width: 1024px) {
+  .collapse-btn { display: inline-grid; }
+  html[data-sidebar="collapsed"] .app-shell { grid-template-columns: minmax(0, 1fr); }
+  html[data-sidebar="collapsed"] .sidebar { display: none; }
+}
