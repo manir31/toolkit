@@ -1,0 +1,83 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">A word you like (optional)
+    <input id="w" class="input" type="text" value="" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field check"><input id="num" type="checkbox" checked /> Add numbers</label>
+</div>
+<div class="controls"><button type="button" class="btn" id="regen"><Icon name="refresh-cw" size={16} />Generate again</button></div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Ideas</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const adj = ['swift', 'brave', 'clever', 'cosmic', 'lucky', 'quiet', 'sunny', 'bold', 'happy', 'wild', 'tiny', 'mighty', 'pixel', 'neon', 'misty', 'golden', 'silent', 'frosty'];
+    const noun = ['fox', 'otter', 'panda', 'comet', 'falcon', 'pebble', 'maple', 'rocket', 'tiger', 'wizard', 'ninja', 'koala', 'river', 'ember', 'owl', 'lynx', 'robin', 'spark'];
+    const pick = (a: string[]) => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
+    const base = val('w').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const out: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const n = chk('num') ? String(crypto.getRandomValues(new Uint32Array(1))[0] % 100) : '';
+      const sep = ['', '_', '.'][i % 3];
+      out.push(base ? (i % 2 ? `${base}${sep}${pick(noun)}${n}` : `${pick(adj)}${sep}${base}${n}`) : `${pick(adj)}${sep}${pick(noun)}${n}`);
+    }
+    return out.join('\n');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['w', 'num'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('usernames.txt', output.value);
+  });
+  update();
+</script>

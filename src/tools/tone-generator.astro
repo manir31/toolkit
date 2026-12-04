@@ -1,0 +1,37 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Pitch: <b id="f-label">440</b> Hz
+    <input id="f" class="range" type="range" min="20" max="2000" value="440" />
+  </label>
+  <label class="field">Shape
+    <select id="w" class="select"><option value="sine">Sine (smooth)</option><option value="square">Square (buzzy)</option><option value="sawtooth">Sawtooth (bright)</option><option value="triangle">Triangle (soft)</option></select>
+  </label>
+  <label class="field">Volume: <b id="v-label">20</b>%
+    <input id="v" class="range" type="range" min="1" max="100" value="20" />
+  </label>
+</div>
+<div class="controls"><button type="button" class="btn" id="play"><Icon name="volume-2" size={16} />Play</button></div>
+<p class="muted">Keep the volume low when you wear headphones. 440 Hz is the note A.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let ac: AudioContext | null = null, osc: OscillatorNode | null = null, gain: GainNode | null = null;
+  const f = $<HTMLInputElement>('f'), w = $<HTMLSelectElement>('w'), v = $<HTMLInputElement>('v'), play = $<HTMLButtonElement>('play');
+  const sync = () => {
+    $('f-label').textContent = f.value; $('v-label').textContent = v.value;
+    if (osc && gain && ac) { osc.frequency.setTargetAtTime(Number(f.value), ac.currentTime, 0.01); osc.type = w.value as OscillatorType; gain.gain.setTargetAtTime(Number(v.value) / 100, ac.currentTime, 0.01); }
+  };
+  [f, w, v].forEach((el) => el.addEventListener('input', sync));
+  play.addEventListener('click', () => {
+    if (osc) { osc.stop(); osc.disconnect(); osc = null; ac?.close(); ac = null; play.innerHTML = play.innerHTML.replace('Stop', 'Play'); return; }
+    ac = new AudioContext(); osc = ac.createOscillator(); gain = ac.createGain();
+    osc.type = w.value as OscillatorType; osc.frequency.value = Number(f.value); gain.gain.value = Number(v.value) / 100;
+    osc.connect(gain).connect(ac.destination); osc.start();
+    play.innerHTML = play.innerHTML.replace('Play', 'Stop');
+  });
+  window.addEventListener('pagehide', () => { osc?.stop(); ac?.close(); });
+  sync();
+</script>

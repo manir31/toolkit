@@ -1,0 +1,47 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Speed: <b id="b-label">100</b> beats a minute
+    <input id="b" class="range" type="range" min="30" max="240" value="100" />
+  </label>
+  <label class="field">Beats in a bar
+    <select id="n" class="select"><option>2</option><option selected>4</option><option>3</option><option>6</option></select>
+  </label>
+</div>
+<div class="controls"><button type="button" class="btn" id="play"><Icon name="timer" size={16} />Start</button></div>
+<p class="stat" id="beat" aria-live="off" style="font-size:2rem;font-weight:800">1</p>
+<p class="muted">The first beat of each bar has a higher click.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const b = $<HTMLInputElement>('b'), n = $<HTMLSelectElement>('n'), play = $<HTMLButtonElement>('play');
+  let ac: AudioContext | null = null, timer = 0, next = 0, count = 0;
+  const sync = () => ($('b-label').textContent = b.value);
+  b.addEventListener('input', sync);
+  function click(t: number, accent: boolean) {
+    const o = ac!.createOscillator(), g = ac!.createGain();
+    o.frequency.value = accent ? 1200 : 800;
+    g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    o.connect(g).connect(ac!.destination); o.start(t); o.stop(t + 0.07);
+  }
+  function tick() {
+    while (ac && next < ac.currentTime + 0.15) {
+      const beat = count % Number(n.value);
+      click(next, beat === 0);
+      const shown = beat + 1, at = next;
+      setTimeout(() => ($('beat').textContent = String(shown)), Math.max(0, (at - ac.currentTime) * 1000));
+      next += 60 / Number(b.value);
+      count++;
+    }
+  }
+  play.addEventListener('click', () => {
+    if (ac) { clearInterval(timer); ac.close(); ac = null; play.innerHTML = play.innerHTML.replace('Stop', 'Start'); return; }
+    ac = new AudioContext(); count = 0; next = ac.currentTime + 0.05;
+    timer = window.setInterval(tick, 25); tick();
+    play.innerHTML = play.innerHTML.replace('Start', 'Stop');
+  });
+  window.addEventListener('pagehide', () => { clearInterval(timer); ac?.close(); });
+  sync();
+</script>

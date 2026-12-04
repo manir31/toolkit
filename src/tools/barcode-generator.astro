@@ -1,0 +1,86 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Type
+    <select id="kind" class="select"><option value="ean13">EAN-13 (shop products)</option><option value="c39">Code 39 (letters and numbers)</option></select>
+  </label>
+  <label class="field">Value
+    <input id="val" class="input" type="text" value="590123412345" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Bar height: <b id="h-label">100</b>
+    <input id="h" class="range" type="range" min="50" max="200" value="100" />
+  </label>
+  <label class="field check"><input id="txt" type="checkbox" checked /> Show the numbers under the bars</label>
+</div>
+<div class="qr-box"><canvas id="canvas" width="300" height="150" aria-label="Barcode" hidden></canvas><p class="muted" id="placeholder">Type a value and the barcode appears here.</p></div>
+<div class="controls"><button type="button" class="btn" id="png" disabled><Icon name="download" size={16} />Download PNG</button></div>
+<p class="muted" id="hint">EAN-13 needs 12 digits. The last check digit is added for you.</p>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { downloadBlob, setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const canvas = $<HTMLCanvasElement>('canvas');
+  const status = $('status');
+
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+  const R = L.map((c) => [...c].map((b) => (b === '0' ? '1' : '0')).join(''));
+  const G = R.map((c) => [...c].reverse().join(''));
+  const PAR = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+  const C39: Record<string, string> = { '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn', '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw', '8': 'wnnwnnwnn', '9': 'nnwwnnwnn', A: 'wnnnnwnnw', B: 'nnwnnwnnw', C: 'wnwnnwnnn', D: 'nnnnwwnnw', E: 'wnnnwwnnn', F: 'nnwnwwnnn', G: 'nnnnnwwnw', H: 'wnnnnwwnn', I: 'nnwnnwwnn', J: 'nnnnwwwnn', K: 'wnnnnnnww', L: 'nnwnnnnww', M: 'wnwnnnnwn', N: 'nnnnwnnww', O: 'wnnnwnnwn', P: 'nnwnwnnwn', Q: 'nnnnnnwww', R: 'wnnnnnwwn', S: 'nnwnnnwwn', T: 'nnnnwnwwn', U: 'wwnnnnnnw', V: 'nwwnnnnnw', W: 'wwwnnnnnn', X: 'nwnnwnnnw', Y: 'wwnnwnnnn', Z: 'nwwnwnnnn', '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '*': 'nwnnwnwnn', $: 'nwnwnwnnn', '/': 'nwnwnnnwn', '+': 'nwnnnwnwn', '%': 'nnnwnwnwn' };
+
+  function ean13(raw: string): { bits: string; text: string } {
+    const d = raw.replace(/\D/g, '');
+    if (d.length !== 12 && d.length !== 13) throw new Error('EAN-13 needs 12 digits (the check digit is added) or 13 digits.');
+    const nums = [...d.slice(0, 12)].map(Number);
+    const check = (10 - (nums.reduce((s, n, i) => s + n * (i % 2 ? 3 : 1), 0) % 10)) % 10;
+    if (d.length === 13 && Number(d[12]) !== check) throw new Error(`The last digit should be ${check} for these numbers.`);
+    const all = [...nums, check];
+    let bits = '101';
+    PAR[all[0]].split('').forEach((p, i) => (bits += (p === 'L' ? L : G)[all[i + 1]]));
+    bits += '01010';
+    for (let i = 7; i < 13; i++) bits += R[all[i]];
+    return { bits: bits + '101', text: all.join('') };
+  }
+  function code39(raw: string): { bits: string; text: string } {
+    const s = raw.toUpperCase();
+    if (!s) throw new Error('Type a value.');
+    for (const ch of s) if (!(ch in C39) || ch === '*') throw new Error(`"${ch}" cannot be used in Code 39. Use letters, numbers and - . $ / + % or a space.`);
+    let bits = '';
+    for (const ch of '*' + s + '*') {
+      [...C39[ch]].forEach((w, i) => (bits += (i % 2 === 0 ? '1' : '0').repeat(w === 'w' ? 3 : 1)));
+      bits += '0';
+    }
+    return { bits, text: s };
+  }
+
+  function draw() {
+    const kind = ($('kind') as HTMLSelectElement).value;
+    const value = ($('val') as HTMLInputElement).value.trim();
+    $('hint').textContent = kind === 'ean13' ? 'EAN-13 needs 12 digits. The last check digit is added for you.' : 'Code 39 takes capital letters, numbers and - . $ / + % or a space.';
+    $('h-label').textContent = ($('h') as HTMLInputElement).value;
+    if (!value) { canvas.hidden = true; $('placeholder').hidden = false; ($('png') as HTMLButtonElement).disabled = true; clearStatus(status); return; }
+    try {
+      const { bits, text } = kind === 'ean13' ? ean13(value) : code39(value);
+      const unit = kind === 'ean13' ? 3 : 2;
+      const quiet = 10 * unit, bh = Number(($('h') as HTMLInputElement).value) * 1.2, showText = ($('txt') as HTMLInputElement).checked;
+      canvas.width = bits.length * unit + quiet * 2;
+      canvas.height = bh + (showText ? 34 : 20);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#000';
+      [...bits].forEach((b, i) => b === '1' && ctx.fillRect(quiet + i * unit, 10, unit, bh));
+      if (showText) { ctx.font = '600 18px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center'; ctx.fillText(kind === 'ean13' ? text : `*${text}*`, canvas.width / 2, bh + 28); }
+      canvas.hidden = false; $('placeholder').hidden = true; ($('png') as HTMLButtonElement).disabled = false; clearStatus(status);
+    } catch (e) {
+      canvas.hidden = true; $('placeholder').hidden = false; ($('png') as HTMLButtonElement).disabled = true;
+      setStatus(status, 'error', (e as Error).message);
+    }
+  }
+  ['kind', 'val', 'h', 'txt'].forEach((id) => $(id).addEventListener('input', draw));
+  $('kind').addEventListener('change', () => { ($('val') as HTMLInputElement).value = ($('kind') as HTMLSelectElement).value === 'ean13' ? '590123412345' : 'PEBBLEBOX 1'; draw(); });
+  $('png').addEventListener('click', () => canvas.toBlob((b) => (b ? downloadBlob('barcode.png', b) : setStatus(status, 'error', 'Could not save the picture.'))));
+  draw();
+</script>

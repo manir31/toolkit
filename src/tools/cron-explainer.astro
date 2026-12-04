@@ -1,0 +1,121 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Cron expression</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="*/15 9-17 * * 1-5" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Meaning</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const parts = text.trim().split(/\s+/);
+    if (parts.length !== 5) throw new Error('A cron expression needs five parts: minute, hour, day, month, weekday.');
+    const names = ['minute', 'hour', 'day of the month', 'month', 'day of the week'];
+    const ranges: [number, number][] = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+    const mon = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const dow = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const label = (i: number, n: number) => (i === 3 ? mon[n - 1] : i === 4 ? dow[n] : String(n));
+    const sets = parts.map((p, i) => {
+      const [lo, hi] = ranges[i];
+      const out = new Set<number>();
+      for (const piece of p.split(',')) {
+        const m = piece.match(/^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/);
+        if (!m) throw new Error(`The ${names[i]} part "${piece}" is not valid.`);
+        let a = lo, b = hi;
+        if (m[1] !== '*') { const r = m[1].split('-').map(Number); a = r[0]; b = r.length > 1 ? r[1] : (m[2] ? hi : r[0]); }
+        if (a < lo || b > hi || a > b) throw new Error(`The ${names[i]} must be between ${lo} and ${hi}.`);
+        const step = m[2] ? Number(m[2]) : 1;
+        if (!step) throw new Error('A step cannot be zero.');
+        for (let n = a; n <= b; n += step) out.add(i === 4 && n === 7 ? 0 : n);
+      }
+      return out;
+    });
+    const say = (i: number) => {
+      const p = parts[i];
+      if (p === '*') return `every ${names[i]}`;
+      const list = [...sets[i]].sort((a, b) => a - b).map((n) => label(i, n));
+      return `${names[i]} ${list.length > 8 ? list.slice(0, 8).join(', ') + ' and more' : list.join(', ')}`;
+    };
+    const lines = [`Runs at ${say(0)}, ${say(1)}.`, `On ${say(2)}, ${say(3)}, ${say(4)}.`];
+    const next: string[] = [];
+    const d = new Date(); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() + 1);
+    for (let guard = 0; next.length < 5 && guard < 600000; guard++) {
+      const domOk = sets[2].has(d.getDate()), dowOk = sets[4].has(d.getDay());
+      const dayOk = parts[2] !== '*' && parts[4] !== '*' ? domOk || dowOk : domOk && dowOk;
+      if (sets[0].has(d.getMinutes()) && sets[1].has(d.getHours()) && sets[3].has(d.getMonth() + 1) && dayOk) next.push(d.toLocaleString());
+      d.setMinutes(d.getMinutes() + 1);
+    }
+    return lines.join('\n') + '\n\nNext runs (your time zone):\n' + (next.join('\n') || 'None found in the next year.');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  [].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = "*/15 9-17 * * 1-5";
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('cron.txt', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>
