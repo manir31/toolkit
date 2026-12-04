@@ -1,0 +1,95 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<label class="field">Your code
+  <textarea id="code" class="textarea" rows="10" spellcheck="false" aria-label="Your code"></textarea>
+</label>
+<div class="field-grid">
+  <label class="field">Theme
+    <select id="theme" class="select">
+      <option value="night">Night</option>
+      <option value="light">Light</option>
+      <option value="purple">Purple</option>
+      <option value="forest">Forest</option>
+    </select>
+  </label>
+  <label class="field">Font size: <b id="fs-label">16</b>
+    <input id="fs" class="range" type="range" min="10" max="32" value="16" />
+  </label>
+  <label class="field">Space around: <b id="pad-label">40</b>
+    <input id="pad" class="range" type="range" min="10" max="120" value="40" />
+  </label>
+  <label class="field">Window title<input id="title" class="input" type="text" value="hello.js" /></label>
+  <label class="field">Line numbers
+    <select id="nums" class="select"><option value="1">Show</option><option value="0">Hide</option></select>
+  </label>
+</div>
+<div class="stage"><canvas id="cv" style="max-width:100%;height:auto" aria-label="Preview of the code picture"></canvas></div>
+<div class="controls">
+  <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PNG</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { canvasToBlob } from '../scripts/image-utils';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id).value;
+  const THEMES: Record<string, { bg: [string, string]; win: string; text: string; dim: string; kw: string; str: string; num: string; com: string }> = {
+    night: { bg: ['#6d5dfc', '#ff7ac8'], win: '#16161d', text: '#e8e8f0', dim: '#6b6b80', kw: '#c792ea', str: '#a5e075', num: '#f9a65a', com: '#6b7a90' },
+    light: { bg: ['#ffe28a', '#ffb0d0'], win: '#ffffff', text: '#1f1f2a', dim: '#9a9aaa', kw: '#7a3fd0', str: '#1a8a3c', num: '#c25a00', com: '#7a8590' },
+    purple: { bg: ['#2b1b5a', '#7c5cff'], win: '#241a45', text: '#f1ecff', dim: '#8a7cc0', kw: '#ff9ad5', str: '#9ef0c0', num: '#ffd479', com: '#8a7cc0' },
+    forest: { bg: ['#0f3d2e', '#7bd88f'], win: '#0d1f19', text: '#dff5e6', dim: '#5f8a76', kw: '#7bd88f', str: '#f0d98a', num: '#f29a76', com: '#5f8a76' },
+  };
+  $<HTMLTextAreaElement>('code').value = 'function hello(name) {\n  return `Hello, ${name}!`;\n}\n\nconsole.log(hello(\'Pebblebox\'));';
+  const KEYWORDS = new Set('function return const let var if else for while class import from export default new async await try catch throw switch case break continue def in is not and or None True False null true false undefined this self public private static void int string interface type extends'.split(' '));
+
+  function tokens(line: string, t: (typeof THEMES)['night']) {
+    const out: { s: string; c: string }[] = [];
+    const re = /(\/\/.*|#.*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)|(\s+|.)/g;
+    let m;
+    while ((m = re.exec(line))) {
+      if (m[1]) out.push({ s: m[1], c: t.com });
+      else if (m[2]) out.push({ s: m[2], c: t.str });
+      else if (m[3]) out.push({ s: m[3], c: t.num });
+      else if (m[4]) out.push({ s: m[4], c: KEYWORDS.has(m[4]) ? t.kw : t.text });
+      else out.push({ s: m[5], c: t.text });
+    }
+    return out;
+  }
+  function render() {
+    const t = THEMES[v('theme')], fs = Number(v('fs')), pad = Number(v('pad')), nums = v('nums') === '1';
+    const lines = v('code').replace(/\t/g, '  ').split('\n');
+    const font = `${fs}px ui-monospace, Menlo, Consolas, monospace`;
+    const c = $<HTMLCanvasElement>('cv');
+    const probe = document.createElement('canvas').getContext('2d')!;
+    probe.font = font;
+    const cw = probe.measureText('M').width, lh = Math.round(fs * 1.5);
+    const gutter = nums ? Math.ceil(String(lines.length).length * cw + cw * 1.5) : 0;
+    const widest = Math.max(...lines.map((l) => l.length), 10);
+    const innerW = Math.ceil(gutter + widest * cw + fs * 2), head = 44, innerH = head + lines.length * lh + fs * 1.5;
+    const W = Math.ceil(innerW + pad * 2), H = Math.ceil(innerH + pad * 2);
+    c.width = W; c.height = H;
+    const x = c.getContext('2d')!;
+    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, t.bg[0]); g.addColorStop(1, t.bg[1]);
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 30; x.shadowOffsetY = 12;
+    x.fillStyle = t.win; x.beginPath(); x.roundRect(pad, pad, innerW, innerH, 14); x.fill(); x.restore();
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { x.fillStyle = col; x.beginPath(); x.arc(pad + 22 + i * 22, pad + 22, 6.5, 0, Math.PI * 2); x.fill(); });
+    x.font = '13px ui-sans-serif, system-ui, sans-serif'; x.fillStyle = t.dim; x.textAlign = 'center'; x.fillText(v('title'), pad + innerW / 2, pad + 26); x.textAlign = 'left';
+    x.font = font; x.textBaseline = 'middle';
+    lines.forEach((line, i) => {
+      const y = pad + head + i * lh + lh / 2;
+      if (nums) { x.fillStyle = t.dim; x.textAlign = 'right'; x.fillText(String(i + 1), pad + fs + gutter - cw, y); x.textAlign = 'left'; }
+      let px = pad + fs + gutter;
+      for (const tk of tokens(line, t)) { x.fillStyle = tk.c; x.fillText(tk.s, px, y); px += tk.s.length * cw; }
+    });
+  }
+  ['code', 'theme', 'fs', 'pad', 'title', 'nums'].forEach((id) => $(id).addEventListener('input', () => { if (id === 'fs' || id === 'pad') $(id + '-label').textContent = v(id); render(); }));
+  $('save').addEventListener('click', async () => {
+    const b = await canvasToBlob($<HTMLCanvasElement>('cv'), 'image/png');
+    if (b) { downloadBlob('code.png', b); setStatus($('status'), 'success', 'Your code picture is saved.'); }
+  });
+  render();
+</script>

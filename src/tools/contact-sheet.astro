@@ -1,0 +1,114 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Lay many pictures out as small thumbnails on one sheet. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <ul class="file-list" id="items"></ul>
+  <div class="field-grid">
+    <label class="field">Columns: <b id="cols-label">4</b>
+      <input id="cols" class="range" type="range" min="1" max="12" value="4" />
+    </label>
+    <label class="field">Thumbnail size: <b id="cell-label">200</b> pixels
+      <input id="cell" class="range" type="range" min="60" max="600" value="200" step="10" />
+    </label>
+    <label class="field">Space between: <b id="gap-label">12</b> pixels
+      <input id="gap" class="range" type="range" min="0" max="60" value="12" />
+    </label>
+    <label class="field">Show file names
+      <select id="names" class="select"><option value="1">Yes</option><option value="0">No</option></select>
+    </label>
+    <label class="field">Background<input id="bg" class="color-input" type="color" value="#ffffff" /></label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="make"><Icon name="grid-3x3" size={16} />Make contact sheet</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+  <div id="result" hidden>
+    <div class="stage"><img id="out" alt="The finished sheet" style="max-width:100%" /></div>
+    <div class="controls"><button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PNG</button><span class="muted" id="info"></span></div>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, formatBytes, setStatus, clearStatus, nextFrame } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let files: File[] = [];
+  let blob: Blob | null = null;
+  let url = '';
+  ['gap','cols','cell'].forEach((id) => { const el = document.getElementById(id); const lb = document.getElementById(id + '-label'); if (el && lb) el.addEventListener('input', () => (lb.textContent = (el as HTMLInputElement).value)); });
+
+  function renderList() {
+    const ul = $('items');
+    ul.replaceChildren();
+    files.forEach((f, i) => {
+      const li = document.createElement('li');
+      li.className = 'file-row';
+      const b = document.createElement('b');
+      b.textContent = `${i + 1}. ${f.name}`;
+      const up = document.createElement('button');
+      up.type = 'button'; up.className = 'btn btn-ghost btn-sm'; up.textContent = 'Move up'; up.disabled = i === 0;
+      up.addEventListener('click', () => { [files[i - 1], files[i]] = [files[i], files[i - 1]]; renderList(); });
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'btn btn-ghost btn-sm'; rm.textContent = 'Remove';
+      rm.addEventListener('click', () => { files.splice(i, 1); renderList(); });
+      li.append(b, up, rm);
+      ul.append(li);
+    });
+    $('work').hidden = files.length === 0;
+    $<HTMLButtonElement>('make').disabled = files.length < 1;
+  }
+
+  setupDropzone($('zone'), (added) => { files = files.concat(added); clearStatus($('status')); renderList(); },
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+  $('clear').addEventListener('click', () => { files = []; $('result').hidden = true; clearStatus($('status')); renderList(); });
+
+  $('make').addEventListener('click', async () => {
+    $<HTMLButtonElement>('make').disabled = true;
+    try {
+      const imgs = [];
+      for (let i = 0; i < files.length; i++) { setStatus($('status'), 'info', `Opening picture ${i + 1} of ${files.length}...`); await nextFrame(); imgs.push(await loadImage(files[i])); }
+      const cols = Math.min(Number($<HTMLInputElement>('cols').value), imgs.length), cell = Number($<HTMLInputElement>('cell').value), gap = Number($<HTMLInputElement>('gap').value);
+      const names = $<HTMLSelectElement>('names').value === '1', label = names ? 22 : 0;
+      const rows = Math.ceil(imgs.length / cols);
+      const W = cols * cell + (cols + 1) * gap, H = rows * (cell + label) + (rows + 1) * gap;
+      if (W > 16000 || H > 16000) throw new Error('The sheet would be too large. Use fewer columns or smaller thumbnails.');
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const x = c.getContext('2d')!;
+      x.fillStyle = $<HTMLInputElement>('bg').value; x.fillRect(0, 0, W, H);
+      x.imageSmoothingQuality = 'high';
+      const dark = (() => { const h = $<HTMLInputElement>('bg').value.slice(1); const n = parseInt(h, 16); return ((n >> 16) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) < 128; })();
+      x.fillStyle = dark ? '#ffffff' : '#111111'; x.font = '13px sans-serif'; x.textBaseline = 'middle';
+      imgs.forEach((im, i) => {
+        const col = i % cols, row = Math.floor(i / cols);
+        const px = gap + col * (cell + gap), py = gap + row * (cell + label + gap);
+        const s = Math.min(cell / im.width, cell / im.height), w = im.width * s, h = im.height * s;
+        x.drawImage(im.source, px + (cell - w) / 2, py + (cell - h) / 2, w, h);
+        if (names) { let n = files[i].name; while (n.length > 3 && x.measureText(n).width > cell) n = n.slice(0, -2); if (n !== files[i].name) n += '…'; x.fillText(n, px, py + cell + label / 2); }
+        im.close();
+      });
+      blob = await canvasToBlob(c, 'image/png');
+      if (!blob) throw new Error('This browser could not save that picture.');
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      $<HTMLImageElement>('out').src = url;
+      $('info').textContent = `${c.width} by ${c.height} pixels, ${formatBytes(blob.size)}`;
+      $('result').hidden = false;
+      setStatus($('status'), 'success', 'Your contact sheet is ready.');
+    } catch (e) {
+      setStatus($('status'), 'error', (e as Error).message || 'Could not make the sheet.');
+    } finally {
+      $<HTMLButtonElement>('make').disabled = files.length < 1;
+    }
+  });
+  $('save').addEventListener('click', () => blob && downloadBlob('contact-sheet.png', blob));
+  renderList();
+</script>

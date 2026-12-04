@@ -1,0 +1,95 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Style
+    <select id="style" class="select">
+      <option value="linear">Gradient</option>
+      <option value="radial">Radial glow</option>
+      <option value="stripes">Stripes</option>
+      <option value="dots">Dots</option>
+      <option value="grid">Grid</option>
+      <option value="waves">Waves</option>
+    </select>
+  </label>
+  <label class="field">First colour<input id="c1" class="color-input" type="color" value="#7c5cff" /></label>
+  <label class="field">Second colour<input id="c2" class="color-input" type="color" value="#ff7ac8" /></label>
+  <label class="field">Angle: <b id="angle-label">135</b> degrees
+    <input id="angle" class="range" type="range" min="0" max="360" value="135" />
+  </label>
+  <label class="field">Size
+    <select id="size" class="select">
+      <option value="1920x1080">1920 by 1080 (desktop)</option>
+      <option value="2560x1440">2560 by 1440</option>
+      <option value="1080x1920">1080 by 1920 (phone)</option>
+      <option value="1080x1080">1080 by 1080 (square)</option>
+      <option value="1500x500">1500 by 500 (banner)</option>
+      <option value="1280x720">1280 by 720</option>
+    </select>
+  </label>
+</div>
+<div class="stage"><canvas id="cv" style="max-width:100%;height:auto" aria-label="Background preview"></canvas></div>
+<div class="controls">
+  <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PNG</button>
+  <button type="button" class="btn btn-secondary" id="shuffle"><Icon name="shuffle" size={16} />Random colours</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { canvasToBlob } from '../scripts/image-utils';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+
+  function render() {
+    const [W, H] = v('size').split('x').map(Number);
+    const c = $<HTMLCanvasElement>('cv');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d')!;
+    const c1 = v('c1'), c2 = v('c2'), a = (Number(v('angle')) * Math.PI) / 180, st = v('style');
+    const lin = () => {
+      const cx = W / 2, cy = H / 2, r = Math.abs(Math.cos(a)) * W / 2 + Math.abs(Math.sin(a)) * H / 2;
+      const g = x.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      g.addColorStop(0, c1); g.addColorStop(1, c2); return g;
+    };
+    if (st === 'linear') { x.fillStyle = lin(); x.fillRect(0, 0, W, H); return; }
+    if (st === 'radial') {
+      x.fillStyle = c2; x.fillRect(0, 0, W, H);
+      const g = x.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2);
+      g.addColorStop(0, c1); g.addColorStop(1, c2); x.fillStyle = g; x.fillRect(0, 0, W, H); return;
+    }
+    x.fillStyle = c1; x.fillRect(0, 0, W, H);
+    x.fillStyle = c2; x.strokeStyle = c2;
+    const u = Math.max(W, H) / 40;
+    if (st === 'stripes') {
+      x.save(); x.translate(W / 2, H / 2); x.rotate(a); const L = Math.hypot(W, H);
+      for (let p = -L; p < L; p += u * 2) x.fillRect(p, -L, u, 2 * L);
+      x.restore();
+    } else if (st === 'dots') {
+      for (let py = u / 2; py < H + u; py += u * 1.5) for (let px = u / 2; px < W + u; px += u * 1.5) { x.beginPath(); x.arc(px, py, u * 0.22, 0, Math.PI * 2); x.fill(); }
+    } else if (st === 'grid') {
+      x.lineWidth = Math.max(1, u / 14);
+      for (let px = 0; px <= W; px += u) { x.beginPath(); x.moveTo(px, 0); x.lineTo(px, H); x.stroke(); }
+      for (let py = 0; py <= H; py += u) { x.beginPath(); x.moveTo(0, py); x.lineTo(W, py); x.stroke(); }
+    } else {
+      x.globalAlpha = 0.35;
+      for (let k = 0; k < 5; k++) {
+        x.beginPath(); x.moveTo(0, H);
+        for (let px = 0; px <= W; px += 10) x.lineTo(px, H * (0.35 + k * 0.12) + Math.sin(px / (W / (4 + k)) + k) * H * 0.06);
+        x.lineTo(W, H); x.closePath(); x.fill();
+      }
+      x.globalAlpha = 1;
+    }
+  }
+  ['style', 'c1', 'c2', 'angle', 'size'].forEach((id) => $(id).addEventListener('input', () => { if (id === 'angle') $('angle-label').textContent = v('angle'); render(); }));
+  $('shuffle').addEventListener('click', () => {
+    const rc = () => '#' + Array.from({ length: 3 }, () => Math.floor(60 + Math.random() * 180).toString(16).padStart(2, '0')).join('');
+    $<HTMLInputElement>('c1').value = rc(); $<HTMLInputElement>('c2').value = rc(); render();
+  });
+  $('save').addEventListener('click', async () => {
+    const b = await canvasToBlob($<HTMLCanvasElement>('cv'), 'image/png');
+    if (b) { downloadBlob('background.png', b); setStatus($('status'), 'success', 'Your background is saved.'); }
+  });
+  render();
+</script>

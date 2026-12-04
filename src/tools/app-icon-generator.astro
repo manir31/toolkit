@@ -1,0 +1,100 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop one square logo here or tap to choose</b>
+  <span class="muted">Get every app icon size in one ZIP. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div class="field-grid">
+    <label class="field">Corners: <b id="round-label">0</b> percent
+      <input id="round" class="range" type="range" min="0" max="50" value="0" />
+    </label>
+    <label class="field">Space around the logo: <b id="pad-label">0</b> percent
+      <input id="pad" class="range" type="range" min="0" max="40" value="0" />
+    </label>
+    <label class="field">Background
+      <select id="bgmode" class="select"><option value="none">See through</option><option value="color">Solid colour</option></select>
+    </label>
+    <label class="field">Colour<input id="bg" class="color-input" type="color" value="#ffffff" /></label>
+  </div>
+  <div class="stage"><canvas id="preview" width="128" height="128" style="width:128px;height:128px" aria-label="Icon preview"></canvas></div>
+  <div class="controls">
+    <button type="button" class="btn" id="make"><Icon name="package" size={16} />Download all sizes (ZIP)</button>
+    <span class="muted" id="info"></span>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { zipSync } from 'fflate';
+  import { loadImage, canvasToBlob, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const SIZES = [16, 32, 48, 64, 96, 120, 128, 144, 152, 167, 180, 192, 256, 384, 512, 1024];
+  let img: Loaded | null = null;
+  let base = 'icon';
+
+  function draw(size: number) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const x = c.getContext('2d')!;
+    const r = (Number($<HTMLInputElement>('round').value) / 100) * size;
+    x.save();
+    x.beginPath();
+    x.roundRect(0, 0, size, size, r);
+    x.clip();
+    if ($<HTMLSelectElement>('bgmode').value === 'color') { x.fillStyle = $<HTMLInputElement>('bg').value; x.fillRect(0, 0, size, size); }
+    if (img) {
+      const inner = size * (1 - (2 * Number($<HTMLInputElement>('pad').value)) / 100);
+      const s = Math.min(inner / img.width, inner / img.height), w = img.width * s, h = img.height * s;
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img.source, (size - w) / 2, (size - h) / 2, w, h);
+    }
+    x.restore();
+    return c;
+  }
+  function preview() {
+    const p = $<HTMLCanvasElement>('preview').getContext('2d')!;
+    p.clearRect(0, 0, 128, 128);
+    p.drawImage(draw(128), 0, 0);
+  }
+  ['round', 'pad'].forEach((id) => $(id).addEventListener('input', () => { $(id + '-label').textContent = $<HTMLInputElement>(id).value; preview(); }));
+  ['bgmode', 'bg'].forEach((id) => $(id).addEventListener('input', preview));
+
+  setupDropzone($('zone'), async (files) => {
+    clearStatus($('status'));
+    try {
+      img?.close();
+      img = await loadImage(files[0]);
+      base = files[0].name.replace(/\.[^.]+$/, '') || 'icon';
+      $('work').hidden = false;
+      $('info').textContent = img.width !== img.height ? 'Your picture is not square, so it is centred inside each icon.' : `${SIZES.length} sizes from 16 to 1024 pixels.`;
+      preview();
+    } catch (e) {
+      setStatus($('status'), 'error', (e as Error).message || 'Could not open that picture.');
+    }
+  }, (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+
+  $('make').addEventListener('click', async () => {
+    if (!img) return;
+    $<HTMLButtonElement>('make').disabled = true;
+    try {
+      const entries: Record<string, Uint8Array> = {};
+      for (const s of SIZES) {
+        const blob = await canvasToBlob(draw(s), 'image/png');
+        if (!blob) throw new Error('This browser could not save the icons.');
+        entries[`${base}-${s}x${s}.png`] = new Uint8Array(await blob.arrayBuffer());
+      }
+      downloadBlob(`${base}-app-icons.zip`, new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' }));
+      setStatus($('status'), 'success', 'Your icons are ready.');
+    } catch (e) {
+      setStatus($('status'), 'error', (e as Error).message || 'Could not make the icons.');
+    } finally {
+      $<HTMLButtonElement>('make').disabled = false;
+    }
+  });
+</script>
