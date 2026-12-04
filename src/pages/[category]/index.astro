@@ -1,6 +1,10 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { categories, tools, categoryOf } from '../../data/tools';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import ArtIcon from '../../components/ArtIcon.astro';
+import Icon from '../../components/Icon.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { categories, categoryOf, toolsIn } from '../../data/tools';
 
 export function getStaticPaths() {
   return categories.map((c) => ({ params: { category: c.slug } }));
@@ -8,38 +12,58 @@ export function getStaticPaths() {
 
 const { category } = Astro.params;
 const cat = categoryOf(category!);
-const inCategory = tools.filter((t) => t.category === cat.slug);
-const ready = inCategory.filter((t) => t.status === 'ready');
-const planned = inCategory.filter((t) => t.status === 'planned');
+const inCategory = toolsIn(cat.slug);
+const live = inCategory.filter((t) => t.status === 'ready').length;
 ---
 
-<Base title={`Free ${cat.name} Tools`} description={`${cat.blurb} Free ${cat.name.toLowerCase()} tools that run in your browser. No sign up and no uploads.`}>
-  <p class="muted" style="font-size:0.9rem"><a href="/">Home</a> / {cat.name}</p>
-  <h1 style="font-size:2rem;font-weight:800;margin:0.5rem 0">{cat.name} tools</h1>
-  <p class="muted" style="margin-bottom:1.5rem">{cat.blurb}</p>
+<Base
+  title={`Free ${cat.name} Tools`}
+  description={`${cat.blurb} Free ${cat.name.toLowerCase()} tools that run in your browser. No sign up and no uploads.`}
+  currentCategory={cat.slug}
+>
+  <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Categories', href: '/tools/' }, { label: cat.name }]} />
 
-  {ready.length > 0 && (
-    <div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));margin-bottom:2rem">
-      {ready.map((t) => (
-        <a class="card card-link" href={`/tools/${t.slug}/`}>
-          <strong>{t.name}</strong>
-          <p class="muted" style="font-size:0.9rem;margin:0.25rem 0 0">{t.description}</p>
-        </a>
-      ))}
+  <div class="page-title" data-category={cat.slug}>
+    <span class="cat-icon lg"><ArtIcon name={`cat-${cat.slug}`} size={40} /></span>
+    <div>
+      <h1>{cat.name} tools</h1>
+      <p>{cat.blurb} {live} live now{inCategory.length > live ? `, ${inCategory.length - live} coming soon` : ''}.</p>
     </div>
-  )}
+  </div>
 
-  {planned.length > 0 && (
-    <>
-      <h2 style="font-weight:700;margin-bottom:0.75rem">Coming soon</h2>
-      <div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))">
-        {planned.map((t) => (
-          <div class="card" style="opacity:0.7">
-            <strong>{t.name}</strong>
-            <p class="muted" style="font-size:0.9rem;margin:0.25rem 0 0">{t.description}</p>
-          </div>
-        ))}
+  <div data-filter-root>
+    <div class="toolbar">
+      <div class="search">
+        <div class="search-field">
+          <Icon name="search" size={18} />
+          <input class="input" type="search" placeholder={`Search ${cat.name.toLowerCase()} tools`} aria-label={`Search ${cat.name} tools`} data-filter-search />
+        </div>
       </div>
-    </>
-  )}
+      <label>
+        Sort
+        <select class="select" data-filter-sort>
+          <option value="default">Default</option>
+          <option value="az">Name A to Z</option>
+          <option value="za">Name Z to A</option>
+        </select>
+      </label>
+      <label>
+        Show
+        <select class="select" data-filter-status>
+          <option value="all">All tools</option>
+          <option value="ready">Live now</option>
+          <option value="planned">Coming soon</option>
+        </select>
+      </label>
+      <span class="muted" data-filter-count aria-live="polite"></span>
+    </div>
+
+    <ul class="tool-grid" data-filter-list>
+      {inCategory.map((t) => <li><ToolCard tool={t} hideCategory /></li>)}
+    </ul>
+    <div class="empty" data-filter-empty hidden>
+      <h3>No tools match</h3>
+      <p>Try a different word or change the filters.</p>
+    </div>
+  </div>
 </Base>

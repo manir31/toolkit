@@ -1,14 +1,35 @@
 ---
 import '../styles/global.css';
-import { categories } from '../data/tools';
+import Icon from '../components/Icon.astro';
+import Sidebar from '../components/Sidebar.astro';
+import SearchBox from '../components/SearchBox.astro';
+import CardTemplates from '../components/CardTemplates.astro';
+import { tools, categoryOf } from '../data/tools';
 
 interface Props {
   title: string;
   description: string;
+  currentCategory?: string;
+  currentTool?: string;
+  /** Home page has its own big search, so the header one is hidden there. */
+  hideHeaderSearch?: boolean;
+  /** Include the hidden card copies used for Recent, Favourites and Recommended lists. */
+  dynamicCards?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false } = Astro.props;
 const siteName = 'Toolkit'; // working name, change when the real name is chosen
 const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
+const pathname = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
+
+// Small search index, read by src/scripts/app.ts
+const searchIndex = tools.map((t) => ({
+  status: t.status,
+  slug: t.slug,
+  name: t.name,
+  description: t.description,
+  category: t.category,
+  categoryName: categoryOf(t.category).name,
+}));
 ---
 
 <!doctype html>
@@ -18,30 +39,56 @@ const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    <meta name="theme-color" content="#faf7ff" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
   </head>
-  <body>
-    <header style="border-bottom:1px solid var(--border)">
-      <div class="container-page" style="display:flex;align-items:center;justify-content:space-between;padding-top:0.9rem;padding-bottom:0.9rem">
-        <a href="/" style="font-weight:700;font-size:1.15rem;text-decoration:none">{siteName}</a>
-        <span class="muted" style="font-size:0.85rem">Free. Private. Runs on your device.</span>
-      </div>
-    </header>
+  <body data-nav-open="false">
+    <a class="skip-link" href="#content">Skip to content</a>
+    <div class="app-shell">
+      <Sidebar currentPath={pathname} currentCategory={currentCategory} currentTool={currentTool} />
+      <div class="scrim" data-close-nav></div>
 
-    <main class="container-page" style="padding-top:2rem;padding-bottom:3rem">
-      <slot />
-    </main>
+      <div class="main">
+        <header class="app-header">
+          <button
+            type="button"
+            class="icon-btn menu-btn"
+            data-open-nav
+            aria-controls="sidebar"
+            aria-expanded="false"
+            aria-label="Open menu"
+          >
+            <Icon name="menu" size={20} />
+          </button>
+          {!hideHeaderSearch && (
+            <div class="header-search">
+              <SearchBox id="header-search" />
+            </div>
+          )}
+          <span class="header-tag">Free. Private. Runs on your device.</span>
+        </header>
 
-    <footer style="border-top:1px solid var(--border)">
-      <div class="container-page muted" style="padding-top:1.5rem;padding-bottom:2rem;font-size:0.9rem">
-        <p style="margin-bottom:0.75rem">Your files never leave your browser. No sign up needed.</p>
-        <nav style="display:flex;flex-wrap:wrap;gap:0.4rem 1rem">
-          {categories.map((c) => <a href={`/${c.slug}/`}>{c.name}</a>)}
-        </nav>
+        <main class="page" id="content" data-tool-slug={currentTool}>
+          <slot />
+        </main>
+
+        <footer class="footer">
+          <p>Your files never leave your browser. No sign up needed.</p>
+          <nav aria-label="Footer">
+            <a href="/tools/">All tools</a>
+            <a href="/privacy/">Privacy</a>
+          </nav>
+        </footer>
       </div>
-    </footer>
+    </div>
+
+    <script type="application/json" id="tool-index" set:html={JSON.stringify(searchIndex)} />
+    {dynamicCards && <CardTemplates />}
+    <script>
+      import '../scripts/app';
+    </script>
   </body>
 </html>

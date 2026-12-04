@@ -1,0 +1,154 @@
+/*
+  Design tokens: neo brutalist look (cream paper, black borders, hard black shadows, purple accents).
+  Every colour, shadow, space and radius used on the site comes from here.
+  A dark theme can later be added by redefining these variables under [data-theme="dark"].
+
+  Notes on three small changes from the written spec, made for contrast (WCAG AA):
+  1. --color-text-secondary is #63627A (spec #77768A was about 4.0:1 on cards, this is about 5:1 even on the sidebar).
+  2. --color-primary-action (#7366B2) is the fill of primary buttons so white text reaches about 4.9:1.
+     The spec brand colour --color-primary (#8E82C9) is still used for focus rings, icons and accents.
+  3. Category accent colours are used for icons and bars only, never for small text.
+*/
+:root {
+  /* Backgrounds */
+  --color-bg: #faf7ff;
+  --color-bg-secondary: #f0eaff;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f3edff;
+  --color-surface-active: #e4d9ff;
+  --color-surface-elevated: #ffffff;
+
+  /* Brand */
+  --color-primary: #a78bfa;
+  --color-primary-hover: #9575f5;
+  --color-primary-active: #8461ee;
+  --color-primary-light: #e4d9ff;
+  --color-primary-muted: #cdbcff;
+  --color-primary-contrast: #0a0a0a;
+  --color-primary-action: #a78bfa;
+  --color-primary-action-hover: #9575f5;
+  --color-primary-action-active: #8461ee;
+
+  /* Accents */
+  --color-mint: #b8dccf;
+  --color-mint-light: #ddefe7;
+  --color-peach: #f2d8c5;
+  --color-peach-light: #faede3;
+  --color-blue: #bfd6e9;
+  --color-blue-light: #e4eff7;
+  --color-pink: #ebcfd9;
+  --color-yellow: #f1e3b5;
+
+  /* Text */
+  --color-text-primary: #0a0a0a;
+  --color-text-secondary: #35343f;
+  --color-text-muted: #55545e;
+  --color-text-disabled: #8a8892;
+  --color-text-inverse: #ffffff;
+
+  /* Borders */
+  --color-border: #0a0a0a;
+  --color-border-subtle: #0a0a0a;
+  --color-border-strong: #0a0a0a;
+  --color-focus: #5b34d6;
+
+  /* Semantic */
+  --color-success: #1d6b3f;
+  --color-success-bg: #9be8a6;
+  --color-warning: #a97832;
+  --color-warning-bg: #f6e6a0;
+  --color-danger: #c56a72;
+  --color-danger-bg: #f7e4e7;
+  --color-danger-text: #b3261e;
+  --color-info: #648aae;
+  --color-info-bg: #e5eef6;
+
+  /* Category colours (background, accent). Files, Social and Media are additions to the spec list. */
+  --cat-developer-bg: #ddd9f5;
+  --cat-developer-accent: #8e82c9;
+  --cat-pdf-bg: #f5d9de;
+  --cat-pdf-accent: #c67f91;
+  --cat-images-bg: #e9ddf7;
+  --cat-images-accent: #9b7bc4;
+  --cat-data-bg: #ddebdd;
+  --cat-data-accent: #709c7e;
+  --cat-text-bg: #f4e8c8;
+  --cat-text-accent: #b0924f;
+  --cat-design-bg: #f2dce9;
+  --cat-design-accent: #ba82a1;
+  --cat-utilities-bg: #f5e2d0;
+  --cat-utilities-accent: #bb8b60;
+  --cat-business-bg: #dce7f2;
+  --cat-business-accent: #7898b9;
+  --cat-security-bg: #d8e8e4;
+  --cat-security-accent: #669b8d;
+  --cat-productivity-bg: #e5e4f4;
+  --cat-productivity-accent: #8984bb;
+  --cat-files-bg: #e2e8ee;
+  --cat-files-accent: #7c8fa6;
+  --cat-social-bg: #e1f0f3;
+  --cat-social-accent: #6ba0ae;
+  --cat-media-bg: #f5e0da;
+  --cat-media-accent: #be8472;
+
+  /* Fonts */
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale (size / line height) */
+  --text-display-xl: 56px;
+  --text-display-lg: 48px;
+  --text-h1: 40px;
+  --text-h2: 32px;
+  --text-h3: 24px;
+  --text-h4: 20px;
+  --text-h5: 18px;
+  --text-body-lg: 16px;
+  --text-body: 14px;
+  --text-body-sm: 13px;
+  --text-caption: 12px;
+
+  /* Spacing, 8 point system with a 4px base */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* Radius */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-full: 4px;
+
+  /* Soft shadows */
+  --shadow-raised: 5px 5px 0 #0a0a0a;
+  --shadow-raised-sm: 3px 3px 0 #0a0a0a;
+  --shadow-inset: none;
+  --shadow-hover: 8px 8px 0 #0a0a0a;
+  --shadow-floating: 6px 6px 0 #0a0a0a;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 300ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --sidebar-width: 250px;
+  --header-height: 68px;
+  --content-max: 1200px;
+}

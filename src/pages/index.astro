@@ -1,74 +1,111 @@
 ---
 import Base from '../layouts/Base.astro';
-import { categories, tools, readyTools } from '../data/tools';
+import Icon from '../components/Icon.astro';
+import ArtIcon from '../components/ArtIcon.astro';
+import SearchBox from '../components/SearchBox.astro';
+import ToolCard from '../components/ToolCard.astro';
+import { categories, readyTools, readyIn, toolsIn } from '../data/tools';
 
-const countFor = (slug: string) => readyTools.filter((t) => t.category === slug).length;
+const popular = readyTools.filter((t) => t.popular).slice(0, 4);
+const quick = readyTools.slice(0, 6);
 ---
 
-<Base title="Toolkit" description="Free online tools that run in your browser. No sign up, no uploads, works offline once loaded.">
-  <section style="padding:1.5rem 0 2.5rem">
-    <h1 style="font-size:2.25rem;font-weight:800;line-height:1.15;margin-bottom:0.75rem">
-      Free tools that run on your device
-    </h1>
-    <p class="muted" style="font-size:1.1rem;max-width:40rem">
-      Text, images, PDF, developer and more. Nothing is uploaded, nothing needs an account.
-    </p>
-    <div style="margin-top:1.25rem;max-width:30rem">
-      <input id="search" class="field" type="search" placeholder="Search tools" aria-label="Search tools" />
+<Base
+  title="Toolkit"
+  description="Free online tools that run in your browser. No sign up, no uploads, works offline once loaded."
+  hideHeaderSearch
+  dynamicCards
+>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-deco" aria-hidden="true"><span></span><span></span></div>
+    <p class="eyebrow"><Icon name="shield-check" size={16} />Private by design. Nothing leaves your device.</p>
+    <h1 id="hero-title">What are we doing today?</h1>
+    <SearchBox id="hero-search" placeholder="What do you need? Try format json" />
+    <p class="lead">Everything runs in your browser, so there is nothing to upload and no account to create.</p>
+  </section>
+
+  <section class="section" aria-labelledby="quick-title">
+    <div class="section-head">
+      <div><h2 id="quick-title">Quick access</h2></div>
     </div>
-  </section>
-
-  <section id="results" hidden style="margin-bottom:2rem">
-    <h2 style="font-weight:700;margin-bottom:0.75rem">Results</h2>
-    <div id="results-list" style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))"></div>
-    <p id="no-results" class="muted" hidden>No tool found. More are coming soon.</p>
-  </section>
-
-  <section id="categories">
-    <h2 style="font-weight:700;margin-bottom:0.75rem">Browse by category</h2>
-    <div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))">
-      {categories.map((c) => (
-        <a class="card card-link" href={`/${c.slug}/`}>
-          <strong>{c.name}</strong>
-          <p class="muted" style="font-size:0.9rem;margin:0.25rem 0 0.5rem">{c.blurb}</p>
-          <span class="badge">{countFor(c.slug)} {countFor(c.slug) === 1 ? 'tool' : 'tools'} live</span>
-        </a>
-      ))}
-    </div>
-  </section>
-
-  <script define:vars={{ list: readyTools.map((t) => ({ slug: t.slug, name: t.name, description: t.description })) }}>
-    const input = document.getElementById('search');
-    const results = document.getElementById('results');
-    const resultsList = document.getElementById('results-list');
-    const noResults = document.getElementById('no-results');
-    const categoriesSection = document.getElementById('categories');
-
-    input.addEventListener('input', () => {
-      const q = input.value.trim().toLowerCase();
-      if (!q) {
-        results.hidden = true;
-        categoriesSection.hidden = false;
-        return;
+    <div class="quick">
+      {
+        quick.map((t) => (
+          <a href={`/tools/${t.slug}/`} data-category={t.category}>
+            <span class="cat-icon sm"><ArtIcon name={t.slug} size={24} /></span>
+            {t.name}
+          </a>
+        ))
       }
-      const found = list.filter((t) => (t.name + ' ' + t.description).toLowerCase().includes(q));
-      resultsList.innerHTML = '';
-      found.forEach((t) => {
-        const a = document.createElement('a');
-        a.className = 'card card-link';
-        a.href = '/tools/' + t.slug + '/';
-        const strong = document.createElement('strong');
-        strong.textContent = t.name;
-        const p = document.createElement('p');
-        p.className = 'muted';
-        p.style.cssText = 'font-size:0.9rem;margin:0.25rem 0 0';
-        p.textContent = t.description;
-        a.append(strong, p);
-        resultsList.append(a);
-      });
-      noResults.hidden = found.length > 0;
-      results.hidden = false;
-      categoriesSection.hidden = true;
-    });
-  </script>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="popular-title">
+    <div class="section-head">
+      <div>
+        <h2 id="popular-title">Popular tools</h2>
+        <p>Hand picked favourites to start with.</p>
+      </div>
+      <a href="/tools/">See all tools</a>
+    </div>
+    <ul class="tool-grid">
+      {popular.map((t) => <li><ToolCard tool={t} /></li>)}
+    </ul>
+  </section>
+
+  <section class="section" aria-labelledby="cat-title">
+    <div class="section-head">
+      <div>
+        <h2 id="cat-title">Browse by category</h2>
+        <p>{readyTools.length} tools live now and more coming.</p>
+      </div>
+    </div>
+    <div class="bento">
+      {
+        categories.map((c) => {
+          const live = readyIn(c.slug).length;
+          const soon = toolsIn(c.slug).length - live;
+          return (
+            <a href={`/${c.slug}/`} data-category={c.slug} class:list={{ wide: live > 0 }}>
+              <span class="cat-icon lg"><ArtIcon name={`cat-${c.slug}`} size={40} /></span>
+              <div>
+                <h3>{c.name}</h3>
+                <p>{c.blurb}</p>
+              </div>
+              <div class="foot">
+                {live > 0 && <span class="badge badge-live">{live} live</span>}
+                {soon > 0 && <span class="badge badge-soon">{soon} coming soon</span>}
+              </div>
+            </a>
+          );
+        })
+      }
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="recent-title" data-list="recent" data-limit="4">
+    <div class="section-head">
+      <div>
+        <h2 id="recent-title">Recently used</h2>
+        <p>Saved only in this browser.</p>
+      </div>
+      <a href="/recent/">See all</a>
+    </div>
+    <ul class="tool-grid" hidden></ul>
+    <div class="empty" data-empty>
+      <h3>Nothing here yet</h3>
+      <p>Tools you open will show up here so you can get back to them quickly.</p>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="rec-title" data-list="recommended" data-limit="4">
+    <div class="section-head">
+      <div>
+        <h2 id="rec-title">Try these next</h2>
+        <p>Tools you have not opened yet, starting with the kinds you use.</p>
+      </div>
+    </div>
+    <ul class="tool-grid" hidden></ul>
+    <div class="empty" data-empty><p>You have tried every live tool. New ones are coming.</p></div>
+  </section>
 </Base>

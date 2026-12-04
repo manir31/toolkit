@@ -1,0 +1,58 @@
+---
+import Icon from './Icon.astro';
+import ArtIcon from './ArtIcon.astro';
+import { categories, toolsIn, readyIn } from '../data/tools';
+
+interface Props {
+  currentPath: string;
+  currentCategory?: string;
+  currentTool?: string;
+}
+const { currentPath, currentCategory, currentTool } = Astro.props;
+const here = (path: string) => (currentPath === path ? 'page' : undefined);
+---
+
+<aside class="sidebar" id="sidebar" aria-label="Site navigation">
+  <a class="brand" href="/">
+    <span class="brand-mark"><ArtIcon name="nav-brand" size={26} /></span>
+    Toolkit
+  </a>
+
+  <nav class="nav" aria-label="Main">
+    <a class="nav-link" href="/" aria-current={here('/')}><span class="nav-ico"><ArtIcon name="nav-home" size={22} /></span>Home</a>
+    <a class="nav-link" href="/tools/" aria-current={here('/tools/')}><span class="nav-ico"><ArtIcon name="nav-explore" size={22} /></span>Explore tools</a>
+    <a class="nav-link" href="/recent/" aria-current={here('/recent/')}><span class="nav-ico"><ArtIcon name="nav-recent" size={22} /></span>Recent tools</a>
+    <a class="nav-link" href="/favourites/" aria-current={here('/favourites/')}><span class="nav-ico"><ArtIcon name="nav-favourites" size={22} /></span>Favourites</a>
+  </nav>
+
+  <nav class="nav" aria-label="Categories">
+    <span class="nav-title">Categories</span>
+    {
+      categories.map((c) => {
+        const ready = readyIn(c.slug);
+        const soon = toolsIn(c.slug).length - ready.length;
+        return (
+          <details class="nav-group" open={currentCategory === c.slug}>
+            <summary>
+              <span class="cat-icon sm" data-category={c.slug}><ArtIcon name={`cat-${c.slug}`} size={22} /></span>
+              {c.name}
+              <span class="nav-count" aria-label={`${ready.length} live tools`}>{ready.length}</span>
+              <Icon name="chevron-down" size={16} />
+            </summary>
+            <div class="nav-sub">
+              <a href={`/${c.slug}/`} aria-current={here(`/${c.slug}/`)}>All {c.name} tools</a>
+              {ready.map((t) => (
+                <a href={`/tools/${t.slug}/`} aria-current={currentTool === t.slug ? 'page' : undefined}>{t.name}</a>
+              ))}
+              {soon > 0 && <span class="soon">{soon} coming soon</span>}
+            </div>
+          </details>
+        );
+      })
+    }
+  </nav>
+
+  <nav class="nav" aria-label="About" style="margin-top:auto">
+    <a class="nav-link" href="/privacy/" aria-current={here('/privacy/')}><span class="nav-ico"><ArtIcon name="nav-privacy" size={22} /></span>Privacy</a>
+  </nav>
+</aside>

@@ -1,0 +1,25 @@
+---
+// Lucide icon, inlined as SVG at build time. Usage: <Icon name="search" size={20} />
+const icons = import.meta.glob('/node_modules/lucide-static/icons/*.svg', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
+
+interface Props {
+  name: string;
+  size?: number;
+}
+const { name, size = 20 } = Astro.props;
+const raw = icons[`/node_modules/lucide-static/icons/${name}.svg`];
+if (!raw) throw new Error(`Unknown Lucide icon: ${name}`);
+const svg = raw
+  .replace(/<!--[\s\S]*?-->/, '')
+  .replace('<svg', '<svg aria-hidden="true" focusable="false"')
+  .replace(/class="[^"]*"/, 'class="icon"')
+  .replace(/width="24"/, `width="${size}"`)
+  .replace(/height="24"/, `height="${size}"`)
+  .replace(/stroke-width="2"/, 'stroke-width="1.9"');
+---
+
+<Fragment set:html={svg} />

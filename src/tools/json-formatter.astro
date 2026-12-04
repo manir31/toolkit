@@ -1,50 +1,79 @@
-<label for="input" class="muted" style="font-size:0.9rem">Paste your JSON</label>
-<textarea id="input" class="field" placeholder='{"name": "Toolkit", "tools": [1, 2, 3]}' style="min-height:14rem"></textarea>
-<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem;align-items:center">
-  <button id="format" class="btn">Format</button>
-  <button id="minify" class="btn btn-ghost">Minify</button>
-  <button id="copy" class="btn btn-ghost">Copy</button>
-  <label class="muted" style="margin-left:auto;font-size:0.9rem">
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Input JSON</label>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+    <textarea
+      id="input"
+      class="textarea"
+      style="min-height:320px"
+      placeholder='{"name": "Toolkit", "tools": [1, 2, 3]}'
+      spellcheck="false"></textarea>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Output</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea" style="min-height:320px" readonly placeholder="The result appears here" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<div class="controls">
+  <button type="button" class="btn" id="format">Format</button>
+  <button type="button" class="btn btn-secondary" id="minify">Minify</button>
+  <label class="grow muted" style="display:inline-flex;align-items:center;gap:8px">
     Indent
-    <select id="indent" class="field" style="width:auto;display:inline-block;padding:0.3rem 0.5rem">
+    <select id="indent" class="select">
       <option value="2" selected>2 spaces</option>
       <option value="4">4 spaces</option>
       <option value="tab">Tab</option>
     </select>
   </label>
 </div>
-<p id="message" style="margin-top:0.75rem;min-height:1.25rem" aria-live="polite"></p>
+<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
   const input = document.getElementById('input') as HTMLTextAreaElement;
-  const message = document.getElementById('message')!;
+  const output = document.getElementById('output') as HTMLTextAreaElement;
+  const status = document.getElementById('status')!;
   const indent = document.getElementById('indent') as HTMLSelectElement;
 
-  function show(text: string, ok: boolean) {
-    message.textContent = text;
-    message.style.color = ok ? 'var(--muted)' : '#dc2626';
-  }
-
   function run(minify: boolean) {
-    if (!input.value.trim()) return show('Paste some JSON first.', false);
+    if (!input.value.trim()) return setStatus(status, 'error', 'Paste some JSON first.');
     try {
       const data = JSON.parse(input.value);
       const space = indent.value === 'tab' ? '\t' : Number(indent.value);
-      input.value = JSON.stringify(data, null, minify ? 0 : space);
-      show(minify ? 'Valid JSON. Minified.' : 'Valid JSON. Formatted.', true);
+      output.value = JSON.stringify(data, null, minify ? 0 : space);
+      setStatus(status, 'success', minify ? 'Valid JSON. Minified.' : 'Valid JSON. Formatted.');
     } catch (error) {
-      show('Invalid JSON: ' + (error as Error).message, false);
+      output.value = '';
+      setStatus(status, 'error', 'Invalid JSON. ' + (error as Error).message);
     }
   }
 
   document.getElementById('format')!.addEventListener('click', () => run(false));
   document.getElementById('minify')!.addEventListener('click', () => run(true));
-  document.getElementById('copy')!.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(input.value);
-      show('Copied', true);
-    } catch {
-      show('Could not copy. Select the text and copy it yourself.', false);
-    }
+  document.getElementById('copy')!.addEventListener('click', () => copyText(output.value, status));
+  document.getElementById('download')!.addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('formatted.json', output.value, 'application/json');
+  });
+  document.getElementById('clear')!.addEventListener('click', () => {
+    input.value = '';
+    output.value = '';
+    clearStatus(status);
+    input.focus();
   });
 </script>

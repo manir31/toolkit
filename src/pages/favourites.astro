@@ -1,0 +1,21 @@
+---
+import Base from '../layouts/Base.astro';
+import Breadcrumb from '../components/Breadcrumb.astro';
+---
+
+<Base title="Favourites" description="Your favourite tools, saved only in this browser." dynamicCards>
+  <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Favourites' }]} />
+  <div class="page-title">
+    <div>
+      <h1>Favourites</h1>
+      <p>Tools you starred. They are saved only in this browser, so they will not follow you to another device.</p>
+    </div>
+  </div>
+  <section style="margin-top:var(--space-8)" data-list="favourites" data-limit="50" aria-label="Favourite tools">
+    <ul class="tool-grid" hidden></ul>
+    <div class="empty" data-empty>
+      <h3>No favourites yet</h3>
+      <p>Press the star on any tool to keep it here. <a href="/tools/">Explore tools</a></p>
+    </div>
+  </section>
+</Base>

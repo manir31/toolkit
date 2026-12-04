@@ -1,0 +1,28 @@
+---
+import Icon from './Icon.astro';
+interface Props {
+  id: string;
+  placeholder?: string;
+}
+const { id, placeholder = 'Search tools' } = Astro.props;
+---
+
+<div class="search" data-global-search>
+  <div class="search-field">
+    <Icon name="search" size={18} />
+    <input
+      id={id}
+      class="input"
+      type="search"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls={`${id}-list`}
+      aria-autocomplete="list"
+      autocomplete="off"
+      placeholder={placeholder}
+      aria-label="Search all tools"
+    />
+    <kbd aria-hidden="true">Ctrl K</kbd>
+  </div>
+  <div class="search-panel" id={`${id}-list`} role="listbox" hidden></div>
+</div>

@@ -1,15 +1,33 @@
-<textarea id="text" class="field" placeholder="Type or paste your text here" aria-label="Your text"></textarea>
-<div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));margin-top:1rem">
-  <div class="stat"><b id="words">0</b><span class="muted">Words</span></div>
-  <div class="stat"><b id="chars">0</b><span class="muted">Characters</span></div>
-  <div class="stat"><b id="chars-no-space">0</b><span class="muted">Without spaces</span></div>
-  <div class="stat"><b id="sentences">0</b><span class="muted">Sentences</span></div>
-  <div class="stat"><b id="paragraphs">0</b><span class="muted">Paragraphs</span></div>
-  <div class="stat"><b id="reading">0 min</b><span class="muted">Reading time</span></div>
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="panel">
+  <div class="panel-head">
+    <label for="text">Your text</label>
+    <div class="panel-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+  </div>
+  <textarea id="text" class="textarea prose" placeholder="Type or paste your text here"></textarea>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</div>
+
+<div class="stat-grid" aria-label="Counts">
+  <div class="stat"><b id="words">0</b><span>Words</span></div>
+  <div class="stat"><b id="chars">0</b><span>Characters</span></div>
+  <div class="stat"><b id="chars-no-space">0</b><span>Without spaces</span></div>
+  <div class="stat"><b id="sentences">0</b><span>Sentences</span></div>
+  <div class="stat"><b id="paragraphs">0</b><span>Paragraphs</span></div>
+  <div class="stat"><b id="reading">0 min</b><span>Reading time</span></div>
 </div>
 
 <script>
+  import { clearStatus, copyText } from '../scripts/tool-utils';
+
   const text = document.getElementById('text') as HTMLTextAreaElement;
+  const status = document.getElementById('status')!;
   const set = (id: string, value: string | number) => {
     document.getElementById(id)!.textContent = String(value);
   };
@@ -30,6 +48,16 @@
     set('reading', words === 0 ? '0 min' : minutes < 1 ? 'Under 1 min' : `${Math.ceil(minutes)} min`);
   }
 
-  text.addEventListener('input', update);
+  text.addEventListener('input', () => {
+    clearStatus(status);
+    update();
+  });
+  document.getElementById('copy')!.addEventListener('click', () => copyText(text.value, status));
+  document.getElementById('clear')!.addEventListener('click', () => {
+    text.value = '';
+    clearStatus(status);
+    update();
+    text.focus();
+  });
   update();
 </script>
