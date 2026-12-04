@@ -1,0 +1,77 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="panel recorder">
+  <div class="rec-time" id="time" aria-live="off">00:00</div>
+  <div class="controls">
+    <button type="button" class="btn" id="start"><Icon name="mic" size={16} />Start recording</button>
+    <button type="button" class="btn btn-secondary" id="stop" disabled><Icon name="square" size={16} />Stop</button>
+  </div>
+  <p class="muted">Your browser will ask to use the microphone. The recording stays on this device.</p>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<div id="result" class="result-card" hidden>
+  <audio id="player" controls></audio>
+  <div class="file-info"><b id="result-name"></b><span class="muted" id="result-meta"></span></div>
+  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download recording</button>
+</div>
+
+<script>
+  import { downloadBlob, formatBytes, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let rec: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
+  let chunks: Blob[] = [];
+  let timer = 0;
+  let began = 0;
+  let blob: Blob | null = null;
+  let url = '';
+  let ext = 'webm';
+
+  const tick = () => {
+    const s = Math.floor((Date.now() - began) / 1000);
+    $('time').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  $('start').addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return setStatus(status, 'error', 'This browser cannot record audio.');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      return setStatus(status, 'error', 'The microphone is blocked or missing. Allow it in the address bar and try again.');
+    }
+    chunks = [];
+    rec = new MediaRecorder(stream);
+    ext = /mp4|aac/.test(rec.mimeType) ? 'm4a' : /ogg/.test(rec.mimeType) ? 'ogg' : 'webm';
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      clearInterval(timer);
+      stream?.getTracks().forEach((t) => t.stop());
+      blob = new Blob(chunks, { type: rec?.mimeType || 'audio/webm' });
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(blob);
+      $<HTMLAudioElement>('player').src = url;
+      $('result-name').textContent = `recording.${ext}`;
+      $('result-meta').textContent = formatBytes(blob.size);
+      $('result').hidden = false;
+      $<HTMLButtonElement>('start').disabled = false;
+      $<HTMLButtonElement>('stop').disabled = true;
+      setStatus(status, 'success', 'Recording saved. Listen to it, then download.');
+    };
+    rec.start();
+    began = Date.now();
+    tick();
+    timer = window.setInterval(tick, 500);
+    $('result').hidden = true;
+    clearStatus(status);
+    $<HTMLButtonElement>('start').disabled = true;
+    $<HTMLButtonElement>('stop').disabled = false;
+    setStatus(status, 'info', 'Recording...');
+  });
+  $('stop').addEventListener('click', () => rec?.state === 'recording' && rec.stop());
+  $('download').addEventListener('click', () => blob && downloadBlob(`recording.${ext}`, blob));
+</script>

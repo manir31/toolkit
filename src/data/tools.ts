@@ -1394,6 +1394,34 @@ const baseTools: Tool[] = [
       "Read the cost, then decide if it could be an email.",
     ],
   },
+  {
+    slug: 'voice-recorder',
+    name: 'Voice Recorder',
+    category: 'media',
+    description: 'Record your voice and save it as an audio file.',
+    icon: 'audio-lines',
+    status: 'ready',
+    howTo: [
+      'Press Start recording and allow the microphone when your browser asks.',
+      'Speak, then press Stop.',
+      'Play the recording back to check it.',
+      'Download the audio file. It never leaves your device.',
+    ],
+  },
+  {
+    slug: 'screen-recorder',
+    name: 'Screen Recorder',
+    category: 'media',
+    description: 'Record your screen or a window and save the video.',
+    icon: 'video',
+    status: 'ready',
+    howTo: [
+      'Press Start recording and choose a screen, window or tab to share.',
+      'Do what you want to show, then press Stop.',
+      'Play the recording back to check it.',
+      'Download the video. It never leaves your device.',
+    ],
+  },
 ];
 
 // "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.

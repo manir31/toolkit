@@ -834,3 +834,5 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
 .swatch-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2); margin: var(--space-4) 0; }
 .swatch-row > div { height: 88px; border: 2px solid var(--ink); border-radius: var(--radius-md); }
 .split > .panel:only-child { grid-column: 1 / -1; }
+.recorder { display: grid; gap: var(--space-4); justify-items: start; }
+.rec-time { font-family: var(--font-mono); font-size: 48px; font-weight: 700; line-height: 1; }
