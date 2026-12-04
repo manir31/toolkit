@@ -1,0 +1,115 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Write as
+    <select id="kind" class="select"><option value="interface">interface</option><option value="type">type</option></select>
+  </label>
+  <label class="field">Main name
+    <input id="root" class="input" type="text" value="Root" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">JSON</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">TypeScript</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const data = JSON.parse(text);
+    const defs: string[] = [];
+    const used = new Set<string>();
+    const pascal = (s: string) => s.replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c || '').toUpperCase()).replace(/^./, (c) => c.toUpperCase()) || 'Item';
+    const uniq = (n: string) => { let k = n, i = 2; while (used.has(k)) k = n + i++; used.add(k); return k; };
+    const kind = val('kind');
+    function ty(v: any, name: string): string {
+      if (v === null) return 'null';
+      if (Array.isArray(v)) {
+        if (!v.length) return 'unknown[]';
+        const parts = [...new Set(v.map((x) => ty(x, name + 'Item')))];
+        return (parts.length > 1 ? '(' + parts.join(' | ') + ')' : parts[0]) + '[]';
+      }
+      if (typeof v === 'object') {
+        const n = uniq(pascal(name));
+        const lines = Object.keys(v).map((k) => `  ${/^[A-Za-z_$][\w$]*$/.test(k) ? k : JSON.stringify(k)}: ${ty(v[k], k)};`);
+        defs.push(kind === 'interface' ? `interface ${n} {\n${lines.join('\n')}\n}` : `type ${n} = {\n${lines.join('\n')}\n};`);
+        return n;
+      }
+      return typeof v;
+    }
+    const top = ty(data, val('root') || 'Root');
+    if (!/^[A-Z]/.test(top) || defs.length === 0) defs.push(`type ${pascal(val('root') || 'Root')} = ${top};`);
+    return defs.reverse().join('\n\n');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['kind', 'root'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = "{\"id\":1,\"name\":\"Ada\",\"tags\":[\"a\",\"b\"],\"address\":{\"city\":\"London\",\"zip\":null},\"active\":true}";
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('types.ts', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

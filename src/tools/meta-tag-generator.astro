@@ -1,0 +1,93 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Page title
+    <input id="title" class="input" type="text" value="My Page Title" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Description
+    <input id="desc" class="input" type="text" value="A short summary of the page." placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Page link
+    <input id="url" class="input" type="text" value="https://example.com/" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Share image link
+    <input id="img" class="input" type="text" value="https://example.com/share.png" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+  <label class="field">Site name
+    <input id="site" class="input" type="text" value="My Site" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">HTML tags</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const e = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const t = e(val('title')), d = e(val('desc')), u = e(val('url')), i = e(val('img')), s = e(val('site'));
+    const L = [`<title>${t}</title>`, `<meta name="description" content="${d}">`];
+    if (u) L.push(`<link rel="canonical" href="${u}">`);
+    L.push(`<meta property="og:type" content="website">`, `<meta property="og:title" content="${t}">`, `<meta property="og:description" content="${d}">`);
+    if (u) L.push(`<meta property="og:url" content="${u}">`);
+    if (s) L.push(`<meta property="og:site_name" content="${s}">`);
+    if (i) L.push(`<meta property="og:image" content="${i}">`);
+    L.push(`<meta name="twitter:card" content="${i ? 'summary_large_image' : 'summary'}">`, `<meta name="twitter:title" content="${t}">`, `<meta name="twitter:description" content="${d}">`);
+    if (i) L.push(`<meta name="twitter:image" content="${i}">`);
+    return L.join('\n');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['title', 'desc', 'url', 'img', 'site'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('meta-tags.html', output.value);
+  });
+  update();
+</script>
