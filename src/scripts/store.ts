@@ -4,6 +4,7 @@
 const FAV_KEY = 'toolkit:favourites';
 const RECENT_KEY = 'toolkit:recent';
 const RECENT_LIMIT = 12;
+const SETTINGS_KEY = 'toolkit:settings';
 
 function read(key: string): string[] {
   try {
@@ -35,7 +36,55 @@ export function toggleFavourite(slug: string): boolean {
   return index < 0;
 }
 
+export type Settings = { rememberRecent: boolean };
+
+export function getSettings(): Settings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    return { rememberRecent: raw.rememberRecent !== false };
+  } catch {
+    return { rememberRecent: true };
+  }
+}
+
+export function saveSettings(next: Settings) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // Storage blocked or full.
+  }
+}
+
+export function clearRecent() {
+  write(RECENT_KEY, []);
+}
+
+export function clearFavourites() {
+  write(FAV_KEY, []);
+}
+
+/** Removes everything this site stored in this browser. */
+export function eraseAllLocalData() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('toolkit:')) localStorage.removeItem(key);
+  } catch {
+    // Storage blocked.
+  }
+}
+
+/** Approximate bytes this site keeps in localStorage. */
+export function usedBytes(): number {
+  try {
+    let n = 0;
+    for (const key of Object.keys(localStorage)) if (key.startsWith('toolkit:')) n += (key.length + (localStorage.getItem(key) ?? '').length) * 2;
+    return n;
+  } catch {
+    return 0;
+  }
+}
+
 export function pushRecent(slug: string) {
+  if (!getSettings().rememberRecent) return;
   const list = getRecent().filter((s) => s !== slug);
   list.unshift(slug);
   write(RECENT_KEY, list.slice(0, RECENT_LIMIT));

@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { contactEmail, xHandle, xUrl } from '../data/site';
+
+const mail = (subject: string) => (contactEmail ? `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}` : xUrl);
+const cards = [
+  { icon: 'bug', title: 'Report a bug', text: 'Tell me which tool you used, what you did and what happened. Please do not send private files. Describe them, or send a harmless sample instead.', subject: 'Pebblebox bug' },
+  { icon: 'lightbulb', title: 'Request a tool', text: 'Missing something you need? Describe the job and I will see if it can run in the browser.', subject: 'Pebblebox tool request' },
+  { icon: 'message-circle', title: 'Say hi', text: 'Feedback, ideas, or just letting me know Pebblebox saved you time. All welcome.', subject: 'Hello Pebblebox' },
+];
+---
+
+<Base title="Contact" description="Report a bug, ask for a tool or say hi.">
+  <article class="info-page">
+    <h1>Contact</h1>
+    <p class="info-lead">Pebblebox is built by one person. The fastest way to reach me is {contactEmail ? 'on X or by email' : 'on X'}.</p>
+
+    <div class="contact-buttons">
+      <a class="btn" href={xUrl} rel="noopener" target="_blank"><Icon name="at-sign" size={18} />@{xHandle} on X</a>
+      {contactEmail && <a class="btn btn-yellow" href={`mailto:${contactEmail}`}><Icon name="mail" size={18} />{contactEmail}</a>}
+    </div>
+
+    <div class="contact-cards">
+      {
+        cards.map((c) => (
+          <section class="contact-card">
+            <Icon name={c.icon} size={26} />
+            <h2>{c.title}</h2>
+            <p>{c.text}</p>
+            <a href={mail(c.subject)} rel="noopener" target={contactEmail ? undefined : '_blank'}>{contactEmail ? 'Email me' : 'Message me on X'} <span aria-hidden="true">→</span></a>
+          </section>
+        ))
+      }
+    </div>
+
+    <p class="info-note">Pebblebox is free. Read how your files are handled in the <a href="/privacy/">Privacy page</a>.</p>
+  </article>
+</Base>

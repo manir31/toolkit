@@ -53,6 +53,8 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
   </nav>
 
   <nav class="nav" aria-label="About" style="margin-top:auto">
+    <a class="nav-link" href="/contact/" aria-current={here('/contact/')}><span class="nav-ico"><ArtIcon name="nav-contact" size={22} /></span>Contact</a>
     <a class="nav-link" href="/privacy/" aria-current={here('/privacy/')}><span class="nav-ico"><ArtIcon name="nav-privacy" size={22} /></span>Privacy</a>
+    <a class="nav-link" href="/settings/" aria-current={here('/settings/')}><span class="nav-ico"><ArtIcon name="nav-settings" size={22} /></span>Settings</a>
   </nav>
 </aside>

@@ -1,0 +1,99 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<Base title="Settings" description="Choose what Pebblebox remembers in this browser. Nothing is synced or sent anywhere.">
+  <article class="info-page">
+    <h1>Settings</h1>
+    <p class="info-lead">Everything here is kept in this browser only. Nothing is synced or sent anywhere.</p>
+
+    <section class="setting">
+      <div>
+        <h2>Recently used tools</h2>
+        <p>Remember the tools you open so they show up on the home page and in <a href="/recent/">Recent tools</a>. Your files are never remembered.</p>
+      </div>
+      <div class="setting-actions">
+        <label class="switch"><input type="checkbox" id="remember" /><span class="switch-track" aria-hidden="true"></span><span id="remember-label">On</span></label>
+        <button type="button" class="btn btn-secondary btn-sm" id="clear-recent"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </section>
+
+    <section class="setting">
+      <div>
+        <h2>Favourites</h2>
+        <p id="fav-text">The tools you starred.</p>
+      </div>
+      <div class="setting-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="clear-fav"><Icon name="trash-2" size={16} />Clear favourites</button>
+      </div>
+    </section>
+
+    <section class="setting">
+      <div>
+        <h2>Local data</h2>
+        <p><span id="size">0 B</span> stored by Pebblebox in this browser: your favourites, recent tools and these settings. <a href="/privacy/">How your data is handled</a></p>
+      </div>
+      <div class="setting-actions">
+        <button type="button" class="btn btn-danger btn-sm" id="erase"><Icon name="trash-2" size={16} /><span id="erase-label">Erase all local data</span></button>
+      </div>
+    </section>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </article>
+</Base>
+
+<script>
+  import { getSettings, saveSettings, clearRecent, clearFavourites, eraseAllLocalData, getFavourites, getRecent, usedBytes } from '../scripts/store';
+  import { formatBytes, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const remember = $<HTMLInputElement>('remember');
+  const status = $('status');
+
+  function refresh() {
+    remember.checked = getSettings().rememberRecent;
+    $('remember-label').textContent = remember.checked ? 'On' : 'Off';
+    const favs = getFavourites().length;
+    const recent = getRecent().length;
+    $('fav-text').textContent = favs ? `You have ${favs} favourite tool${favs === 1 ? '' : 's'}.` : 'You have not starred any tools yet.';
+    $<HTMLButtonElement>('clear-fav').disabled = favs === 0;
+    $<HTMLButtonElement>('clear-recent').disabled = recent === 0;
+    $('size').textContent = formatBytes(usedBytes());
+  }
+
+  remember.addEventListener('change', () => {
+    saveSettings({ rememberRecent: remember.checked });
+    refresh();
+    setStatus(status, 'success', remember.checked ? 'Recent tools are remembered again.' : 'Recent tools are no longer remembered.');
+  });
+  $('clear-recent').addEventListener('click', () => {
+    clearRecent();
+    refresh();
+    setStatus(status, 'success', 'Your recent tools were cleared.');
+  });
+  $('clear-fav').addEventListener('click', () => {
+    clearFavourites();
+    refresh();
+    setStatus(status, 'success', 'Your favourites were cleared.');
+  });
+
+  // Two presses, so nothing is erased by accident (a browser pop up would block the page).
+  let armed = 0;
+  $('erase').addEventListener('click', () => {
+    if (!armed) {
+      $('erase-label').textContent = 'Press again to erase';
+      armed = window.setTimeout(() => {
+        armed = 0;
+        $('erase-label').textContent = 'Erase all local data';
+      }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = 0;
+    eraseAllLocalData();
+    $('erase-label').textContent = 'Erase all local data';
+    refresh();
+    setStatus(status, 'success', 'Everything Pebblebox stored in this browser was erased.');
+  });
+  refresh();
+</script>
