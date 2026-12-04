@@ -1,0 +1,146 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Add your name or logo to one or many pictures. Nothing is uploaded.</span>
+</div>
+
+<div class="field-grid">
+  <label class="field">Watermark text
+    <input id="text" class="input" type="text" value="© Your name" maxlength="80" autocomplete="off" />
+  </label>
+  <label class="field">Or use a logo picture (optional)
+    <input id="logo" class="input" type="file" accept="image/*" />
+  </label>
+  <label class="field">Position
+    <select id="pos" class="select">
+      <option value="br">Bottom right</option>
+      <option value="bl">Bottom left</option>
+      <option value="bc">Bottom centre</option>
+      <option value="c">Centre</option>
+      <option value="tr">Top right</option>
+      <option value="tl">Top left</option>
+      <option value="tile">Repeated across the picture</option>
+    </select>
+  </label>
+  <label class="field">Colour (text only)
+    <input id="color" type="color" value="#ffffff" class="color-input small" />
+  </label>
+  <label class="field">Size: <b id="size-label">6</b>% of the width
+    <input id="size" class="range" type="range" min="2" max="40" value="6" />
+  </label>
+  <label class="field">Strength: <b id="opacity-label">70</b>%
+    <input id="opacity" class="range" type="range" min="10" max="100" value="70" />
+  </label>
+</div>
+<div class="controls">
+  <div class="grow panel-actions">
+    <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<ul class="file-list" id="list"></ul>
+
+<script>
+  import { setupBatch } from '../scripts/batch';
+  import { loadImage, canvasToBlob, extFor, type Loaded } from '../scripts/image-utils';
+  import { baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const text = $<HTMLInputElement>('text');
+  const logoInput = $<HTMLInputElement>('logo');
+  const pos = $<HTMLSelectElement>('pos');
+  const color = $<HTMLInputElement>('color');
+  const size = $<HTMLInputElement>('size');
+  const opacity = $<HTMLInputElement>('opacity');
+  let logo: Loaded | null = null;
+  ['size', 'opacity'].forEach((id) => $(id).addEventListener('input', () => ($(id + '-label').textContent = $<HTMLInputElement>(id).value)));
+
+  logoInput.addEventListener('change', async () => {
+    logo?.close();
+    logo = null;
+    const f = logoInput.files?.[0];
+    if (f) {
+      try {
+        logo = await loadImage(f);
+      } catch {
+        logo = null;
+      }
+    }
+    logoInput.dispatchEvent(new Event('input'));
+  });
+
+  setupBatch({
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch: [text, logoInput, pos, color, size, opacity],
+    zipName: 'watermarked-images.zip',
+    accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+    async process(file) {
+      const img = await loadImage(file);
+      try {
+        if (!logo && !text.value.trim()) throw new Error('Type some watermark text or choose a logo.');
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(img.source, 0, 0);
+        ctx.globalAlpha = Number(opacity.value) / 100;
+        const target = (img.width * Number(size.value)) / 100;
+        const margin = Math.max(8, img.width * 0.02);
+
+        let w: number, h: number;
+        let draw: (x: number, y: number) => void;
+        if (logo) {
+          w = target;
+          h = (logo.height / logo.width) * w;
+          draw = (x, y) => ctx.drawImage(logo!.source, x, y, w, h);
+        } else {
+          const fontPx = Math.max(10, target / 4.5);
+          ctx.font = `700 ${fontPx}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+          ctx.textBaseline = 'top';
+          const label = text.value.trim();
+          w = ctx.measureText(label).width;
+          h = fontPx * 1.1;
+          draw = (x, y) => {
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillText(label, x + fontPx * 0.04, y + fontPx * 0.04);
+            ctx.fillStyle = color.value;
+            ctx.fillText(label, x, y);
+          };
+        }
+        const p = pos.value;
+        if (p === 'tile') {
+          const gx = w * 1.6;
+          const gy = h * 3;
+          ctx.save();
+          ctx.translate(img.width / 2, img.height / 2);
+          ctx.rotate(-Math.PI / 8);
+          const reach = Math.hypot(img.width, img.height) / 2;
+          for (let row = 0, y = -reach; y < reach; y += gy, row++) {
+            for (let x = -reach - (row % 2) * (gx / 2); x < reach; x += gx) draw(x, y);
+          }
+          ctx.restore();
+        } else {
+          const x = p.endsWith('l') ? margin : p.endsWith('r') ? img.width - w - margin : (img.width - w) / 2;
+          const y = p[0] === 't' ? margin : p[0] === 'b' ? img.height - h - margin : (img.height - h) / 2;
+          draw(x, y);
+        }
+        const type = ['image/png', 'image/webp', 'image/jpeg'].includes(file.type) ? file.type : 'image/png';
+        const blob = await canvasToBlob(canvas, type, 0.92);
+        if (!blob) throw new Error('This browser could not save that picture.');
+        return { name: `${baseName(file.name)}-watermarked.${extFor(blob.type)}`, blob };
+      } finally {
+        img.close();
+      }
+    },
+  });
+</script>

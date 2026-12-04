@@ -1,0 +1,197 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls">
+  <label class="muted" for="source">Make it from</label>
+  <select id="source" class="select">
+    <option value="text">A letter or emoji</option>
+    <option value="image">A picture</option>
+  </select>
+</div>
+
+<div id="text-panel">
+  <div class="field-grid three">
+    <label class="field">Letter or emoji
+      <input id="letter" class="input" type="text" value="T" maxlength="2" autocomplete="off" />
+    </label>
+    <label class="field">Background
+      <input id="bg" type="color" value="#a78bfa" class="color-input small" />
+    </label>
+    <label class="field">Letter colour
+      <input id="fg" type="color" value="#0a0a0a" class="color-input small" />
+    </label>
+    <label class="field">Shape
+      <select id="shape" class="select">
+        <option value="round">Rounded square</option>
+        <option value="circle">Circle</option>
+        <option value="square">Square</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div id="image-panel" hidden>
+  <div class="dropzone" id="zone">
+    <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+    <Icon name="image-up" size={28} />
+    <b>Drop a picture here or tap to choose</b>
+    <span class="muted">The middle square of your picture is used. Nothing is uploaded.</span>
+  </div>
+</div>
+
+<div class="fav-preview" id="preview" aria-label="Preview of each size"></div>
+
+<div class="controls">
+  <button type="button" class="btn" id="zip"><Icon name="package" size={16} />Download all as ZIP</button>
+  <button type="button" class="btn btn-secondary" id="ico"><Icon name="download" size={16} />Download favicon.ico</button>
+</div>
+
+<label class="field">Paste this into the head of your page
+  <textarea id="snippet" class="textarea" rows="6" readonly spellcheck="false"></textarea>
+</label>
+<div class="controls"><button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy code</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { zipSync } from 'fflate';
+  import { loadImage, type Loaded } from '../scripts/image-utils';
+  import { canvasBlob } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const source = $<HTMLSelectElement>('source');
+  const sizes = [16, 32, 48, 180, 192, 512];
+  let img: Loaded | null = null;
+
+  const snippet = `<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">`;
+  $<HTMLTextAreaElement>('snippet').value = snippet;
+
+  function draw(size: number): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d')!;
+    if (source.value === 'image') {
+      if (!img) return c;
+      const side = Math.min(img.width, img.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img.source, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+      return c;
+    }
+    const shape = $<HTMLSelectElement>('shape').value;
+    ctx.fillStyle = $<HTMLInputElement>('bg').value;
+    ctx.beginPath();
+    if (shape === 'circle') ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    else if (shape === 'round') ctx.roundRect(0, 0, size, size, size * 0.22);
+    else ctx.rect(0, 0, size, size);
+    ctx.fill();
+    const letter = $<HTMLInputElement>('letter').value.trim() || ' ';
+    ctx.fillStyle = $<HTMLInputElement>('fg').value;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${size * 0.62}px system-ui, -apple-system, "Segoe UI", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.fillText(letter, size / 2, size / 2 + size * 0.04);
+    return c;
+  }
+
+  function renderPreview() {
+    const box = $('preview');
+    box.replaceChildren();
+    for (const s of sizes) {
+      const fig = document.createElement('figure');
+      const c = draw(s);
+      c.style.width = c.style.height = `${Math.min(s, 96)}px`;
+      c.setAttribute('aria-label', `${s} by ${s}`);
+      const cap = document.createElement('figcaption');
+      cap.className = 'muted';
+      cap.textContent = `${s}`;
+      fig.append(c, cap);
+      box.append(fig);
+    }
+  }
+  ['letter', 'bg', 'fg', 'shape'].forEach((id) => $(id).addEventListener('input', renderPreview));
+  source.addEventListener('change', () => {
+    $('text-panel').hidden = source.value !== 'text';
+    $('image-panel').hidden = source.value !== 'image';
+    renderPreview();
+  });
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        img?.close();
+        img = await loadImage(f);
+        clearStatus(status);
+        renderPreview();
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+      }
+    },
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+  );
+
+  /** Builds a .ico file that holds PNG pictures of 16, 32 and 48 px. */
+  async function makeIco(): Promise<Uint8Array> {
+    const parts = await Promise.all([16, 32, 48].map(async (s) => new Uint8Array(await (await canvasBlob(draw(s))).arrayBuffer())));
+    const head = 6 + parts.length * 16;
+    const out = new Uint8Array(head + parts.reduce((n, p) => n + p.length, 0));
+    const view = new DataView(out.buffer);
+    view.setUint16(2, 1, true);
+    view.setUint16(4, parts.length, true);
+    let offset = head;
+    parts.forEach((p, i) => {
+      const size = [16, 32, 48][i];
+      const at = 6 + i * 16;
+      out[at] = size;
+      out[at + 1] = size;
+      view.setUint16(at + 4, 1, true);
+      view.setUint16(at + 6, 32, true);
+      view.setUint32(at + 8, p.length, true);
+      view.setUint32(at + 12, offset, true);
+      out.set(p, offset);
+      offset += p.length;
+    });
+    return out;
+  }
+
+  const ready = () => {
+    if (source.value === 'image' && !img) {
+      setStatus(status, 'error', 'Choose a picture first.');
+      return false;
+    }
+    return true;
+  };
+
+  $('ico').addEventListener('click', async () => {
+    if (!ready()) return;
+    downloadBlob('favicon.ico', new Blob([(await makeIco()) as BlobPart], { type: 'image/x-icon' }));
+  });
+
+  $('zip').addEventListener('click', async () => {
+    if (!ready()) return;
+    const bytes = async (s: number) => new Uint8Array(await (await canvasBlob(draw(s))).arrayBuffer());
+    const files: Record<string, Uint8Array> = {
+      'favicon.ico': await makeIco(),
+      'favicon-16x16.png': await bytes(16),
+      'favicon-32x32.png': await bytes(32),
+      'apple-touch-icon.png': await bytes(180),
+      'android-chrome-192x192.png': await bytes(192),
+      'android-chrome-512x512.png': await bytes(512),
+      'site.webmanifest': new TextEncoder().encode(
+        JSON.stringify({ name: '', short_name: '', icons: [{ src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' }, { src: '/android-chrome-512x512.png', sizes: '512x512', type: 'image/png' }], display: 'standalone' }, null, 2),
+      ),
+      'README.txt': new TextEncoder().encode(`Put these files in the root folder of your website, then paste this into the <head> of your pages:\n\n${snippet}\n`),
+    };
+    downloadBlob('favicons.zip', new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: 'application/zip' }));
+    setStatus(status, 'success', 'favicons.zip is ready. It has every size and a README.');
+  });
+
+  $('copy').addEventListener('click', () => copyText(snippet, status));
+  renderPreview();
+</script>

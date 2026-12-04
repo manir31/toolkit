@@ -1,0 +1,127 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">Get its main colours. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="qr-box"><canvas id="canvas" aria-label="Your picture"></canvas></div>
+  <div class="controls">
+    <label class="muted" for="count">Colours: <b id="count-label">6</b></label>
+    <input id="count" class="range" type="range" min="2" max="12" value="6" />
+  </div>
+  <div class="swatches" id="swatches"></div>
+  <div class="controls">
+    <button type="button" class="btn" id="copy-all"><Icon name="copy" size={16} />Copy all as CSS variables</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, drawToCanvas, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const count = $<HTMLInputElement>('count');
+  let pixels: Uint8ClampedArray | null = null;
+  let current: string[] = [];
+
+  const hex = (c: number[]) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+
+  /** Groups pixels into colour boxes (median cut) and returns the average of each box, biggest first. */
+  function palette(data: Uint8ClampedArray, n: number): number[][] {
+    const px: number[][] = [];
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 125) px.push([data[i], data[i + 1], data[i + 2]]);
+    if (!px.length) return [];
+    let boxes: number[][][] = [px];
+    while (boxes.length < n) {
+      let idx = -1;
+      let best = 0;
+      let channel = 0;
+      boxes.forEach((b, i) => {
+        if (b.length < 2) return;
+        for (let c = 0; c < 3; c++) {
+          let lo = 255;
+          let hi = 0;
+          for (const p of b) {
+            lo = Math.min(lo, p[c]);
+            hi = Math.max(hi, p[c]);
+          }
+          const score = (hi - lo) * Math.sqrt(b.length);
+          if (score > best) {
+            best = score;
+            idx = i;
+            channel = c;
+          }
+        }
+      });
+      if (idx < 0) break;
+      const b = boxes[idx].sort((a, z) => a[channel] - z[channel]);
+      const mid = b.length >> 1;
+      boxes.splice(idx, 1, b.slice(0, mid), b.slice(mid));
+    }
+    return boxes
+      .sort((a, b) => b.length - a.length)
+      .map((b) => [0, 1, 2].map((c) => b.reduce((s, p) => s + p[c], 0) / b.length));
+  }
+
+  function show() {
+    if (!pixels) return;
+    const colors = palette(pixels, Number(count.value));
+    current = colors.map(hex);
+    const box = $('swatches');
+    box.replaceChildren();
+    current.forEach((h, i) => {
+      const [r, g, b] = colors[i];
+      const dark = 0.299 * r + 0.587 * g + 0.114 * b < 140;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'swatch';
+      btn.style.background = h;
+      btn.style.color = dark ? '#fff' : '#0a0a0a';
+      btn.innerHTML = '<b></b><span></span>';
+      btn.querySelector('b')!.textContent = h.toUpperCase();
+      btn.querySelector('span')!.textContent = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+      btn.setAttribute('aria-label', `Copy ${h}`);
+      btn.addEventListener('click', () => copyText(h.toUpperCase(), status));
+      box.append(btn);
+    });
+  }
+  count.addEventListener('input', () => {
+    $('count-label').textContent = count.value;
+    show();
+  });
+  $('copy-all').addEventListener('click', () => copyText(`:root {\n${current.map((c, i) => `  --color-${i + 1}: ${c};`).join('\n')}\n}`, status));
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      let img: Loaded | null = null;
+      try {
+        img = await loadImage(f);
+        const small = Math.min(1, 160 / Math.max(img.width, img.height));
+        const sample = drawToCanvas(img, img.width * small, img.height * small);
+        pixels = sample.getContext('2d')!.getImageData(0, 0, sample.width, sample.height).data;
+        const view = $<HTMLCanvasElement>('canvas');
+        const k = Math.min(1, 480 / img.width);
+        view.width = Math.round(img.width * k);
+        view.height = Math.round(img.height * k);
+        view.getContext('2d')!.drawImage(img.source, 0, 0, view.width, view.height);
+        $('work').hidden = false;
+        clearStatus(status);
+        show();
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+      } finally {
+        img?.close();
+      }
+    },
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+  );
+</script>
