@@ -1,0 +1,43 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Phone number<input id="p" class="input" type="tel" placeholder="+1 555 123 4567" autocomplete="off" /></label>
+</div>
+<div class="qr-box"><canvas id="canvas" width="256" height="256" aria-label="Phone Number QR Code Generator" hidden></canvas><p class="muted" id="placeholder">Type a phone number and the code appears here.</p></div>
+<div class="controls">
+  <button type="button" class="btn" id="png" disabled><Icon name="download" size={16} />Download PNG</button>
+  <button type="button" class="btn btn-secondary" id="svg" disabled><Icon name="download" size={16} />Download SVG</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import QRCode from 'qrcode';
+  import { downloadBlob, downloadText, setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement>(id).value.trim();
+  const canvas = $<HTMLCanvasElement>('canvas');
+
+  function payload(): string {
+    const p = v('p').replace(/[^\d+]/g, '');
+    return p ? `tel:${p}` : '';
+  }
+
+  async function draw() {
+    const t = payload();
+    $<HTMLButtonElement>('png').disabled = $<HTMLButtonElement>('svg').disabled = canvas.hidden = !t;
+    $('placeholder').hidden = !!t;
+    if (!t) return;
+    try {
+      await QRCode.toCanvas(canvas, t, { width: 256, margin: 2, errorCorrectionLevel: 'M' });
+    } catch {
+      canvas.hidden = true;
+      $('placeholder').hidden = false;
+      setStatus($('status'), 'error', 'That is too much text for one QR code.');
+    }
+  }
+  ['p'].forEach((id) => $(id).addEventListener('input', draw));
+  $('png').addEventListener('click', () => canvas.toBlob((b) => (b ? downloadBlob('phone-qr-code-generator.png', b) : setStatus($('status'), 'error', 'Could not save the picture.'))));
+  $('svg').addEventListener('click', async () => downloadText('phone-qr-code-generator.svg', await QRCode.toString(payload(), { type: 'svg', margin: 2 }), 'image/svg+xml'));
+</script>
