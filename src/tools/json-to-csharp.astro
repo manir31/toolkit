@@ -1,0 +1,123 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Main class name
+    <input id="root" class="input" type="text" value="Root" placeholder="" autocomplete="off" spellcheck="false" />
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">JSON</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Code</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  function infer(v: any): any {
+    if (v === null) return { k: 'null' };
+    if (Array.isArray(v)) return { k: 'arr', e: v.length ? merge(v.map(infer)) : null };
+    if (typeof v === 'object') { const f: Record<string, any> = {}; for (const k of Object.keys(v)) f[k] = infer(v[k]); return { k: 'obj', f }; }
+    if (typeof v === 'string') return { k: 'str' };
+    if (typeof v === 'boolean') return { k: 'bool' };
+    return { k: Number.isInteger(v) ? 'int' : 'num' };
+  }
+  function merge(a: any[]): any {
+    const o = a.filter((x) => x.k === 'obj');
+    if (o.length === a.length) { const f: Record<string, any> = {}; for (const x of o) for (const k of Object.keys(x.f)) f[k] = f[k] ? merge([f[k], x.f[k]]) : x.f[k]; return { k: 'obj', f }; }
+    const n = a.find((x) => x.k === 'num'); if (n && a.every((x) => x.k === 'int' || x.k === 'num')) return n;
+    return a.find((x) => x.k !== 'null') ?? a[0];
+  }
+  const pascal = (s: string) => s.replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c || '').toUpperCase()).replace(/^./, (c) => c.toUpperCase()) || 'Item';
+  const camel = (s: string) => { const p = pascal(s); return p.charAt(0).toLowerCase() + p.slice(1); };
+  const snake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toLowerCase();
+  /** Writes one class per object. ty maps a scalar kind to a type name, list wraps a type, def writes one class. */
+  function classes(root: any, rootName: string, ty: Record<string, string>, list: (t: string) => string, def: (name: string, fields: [string, string][]) => string): string {
+    const out: string[] = [], used = new Set<string>();
+    const uniq = (n: string) => { let k = n, i = 2; while (used.has(k)) k = n + i++; used.add(k); return k; };
+    const name = (s: any, n: string): string => {
+      if (s.k === 'arr') return list(s.e ? name(s.e, n + 'Item') : ty.null);
+      if (s.k !== 'obj') return ty[s.k];
+      const cn = uniq(pascal(n));
+      const fields: [string, string][] = Object.keys(s.f).map((k) => [k, name(s.f[k], k)]);
+      out.push(def(cn, fields));
+      return cn;
+    };
+    name(root.k === 'arr' && root.e ? root.e : root, rootName);
+    return out.reverse().join('\n\n');
+  }
+  const parseJson = (text: string) => { const d = JSON.parse(text); const s = infer(d); return s.k === 'arr' && s.e ? s.e : s; };
+  async function transform(text: string): Promise<string> {
+    const s = parseJson(text);
+    const ty = { str: 'string', int: 'int', num: 'double', bool: 'bool', null: 'object', obj: 'object', arr: 'object' };
+    return classes(s, val('root') || 'Root', ty, (x) => `List<${x}>`, (n, f) => `public class ${n}\n{\n${f.map(([k, t]) => `    public ${t} ${pascal(k)} { get; set; }`).join('\n')}\n}`);
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['root'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = "{\"id\":1,\"name\":\"Ada\",\"tags\":[\"a\",\"b\"],\"price\":9.5,\"address\":{\"city\":\"London\",\"zip\":null},\"active\":true}";
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('Models.cs', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

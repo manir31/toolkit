@@ -1,0 +1,85 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Animation
+    <select id="a" class="select"><option value="fade">Fade in</option><option value="slide">Slide up</option><option value="bounce">Bounce</option><option value="pulse">Pulse</option><option value="spin">Spin</option><option value="shake">Shake</option><option value="zoom">Zoom in</option></select>
+  </label>
+  <label class="field">Duration (seconds)
+    <input id="d" class="input" type="number" min="0.1" max="20" value="1" />
+  </label>
+  <label class="field">Delay (seconds)
+    <input id="de" class="input" type="number" min="0" max="20" value="0" />
+  </label>
+  <label class="field">Easing
+    <select id="e" class="select"><option value="ease">Ease</option><option value="linear">Linear</option><option value="ease-in-out">Ease in out</option><option value="ease-out">Ease out</option></select>
+  </label>
+  <label class="field">Repeat
+    <select id="i" class="select"><option value="1">Once</option><option value="3">3 times</option><option value="0">Forever</option></select>
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Result</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const k: Record<string, string> = { fade: '0% { opacity: 0; }\n  100% { opacity: 1; }', slide: '0% { transform: translateY(24px); opacity: 0; }\n  100% { transform: translateY(0); opacity: 1; }', bounce: '0%, 100% { transform: translateY(0); }\n  50% { transform: translateY(-20px); }', pulse: '0%, 100% { transform: scale(1); }\n  50% { transform: scale(1.08); }', spin: 'from { transform: rotate(0deg); }\n  to { transform: rotate(360deg); }', shake: '0%, 100% { transform: translateX(0); }\n  25% { transform: translateX(-8px); }\n  75% { transform: translateX(8px); }', zoom: '0% { transform: scale(0.5); opacity: 0; }\n  100% { transform: scale(1); opacity: 1; }' };
+    const n = val('a');
+    return `@keyframes ${n} {\n  ${k[n]}\n}\n\n.animated {\n  animation: ${n} ${num('d')}s ${val('e')} ${num('de')}s ${val('i') === '0' ? 'infinite' : val('i')};\n}`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['a', 'd', 'de', 'e', 'i'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('animation.css', output.value);
+  });
+  update();
+</script>

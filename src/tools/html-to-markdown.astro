@@ -1,0 +1,109 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">HTML</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Markdown</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const doc = new DOMParser().parseFromString(text, 'text/html');
+    const walk = (n: Node, ctx: { ol?: number; li?: boolean } = {}): string => {
+      if (n.nodeType === 3) return (n.textContent || '').replace(/\s+/g, ' ');
+      if (n.nodeType !== 1) return '';
+      const el = n as HTMLElement, tag = el.tagName.toLowerCase();
+      const kids = (c = ctx) => Array.from(el.childNodes).map((x) => walk(x, c)).join('');
+      switch (tag) {
+        case 'h1': case 'h2': case 'h3': case 'h4': case 'h5': case 'h6': return `\n\n${'#'.repeat(Number(tag[1]))} ${kids().trim()}\n\n`;
+        case 'p': case 'div': return `\n\n${kids().trim()}\n\n`;
+        case 'br': return '  \n';
+        case 'strong': case 'b': return `**${kids().trim()}**`;
+        case 'em': case 'i': return `*${kids().trim()}*`;
+        case 'code': return el.parentElement?.tagName === 'PRE' ? kids() : `\`${kids()}\``;
+        case 'pre': return `\n\n\`\`\`\n${el.textContent}\n\`\`\`\n\n`;
+        case 'a': return `[${kids().trim()}](${el.getAttribute('href') || ''})`;
+        case 'img': return `![${el.getAttribute('alt') || ''}](${el.getAttribute('src') || ''})`;
+        case 'hr': return '\n\n---\n\n';
+        case 'blockquote': return '\n\n' + kids().trim().split('\n').map((l) => '> ' + l).join('\n') + '\n\n';
+        case 'ul': return '\n\n' + Array.from(el.children).map((c) => '- ' + walk(c, { li: true }).trim()).join('\n') + '\n\n';
+        case 'ol': return '\n\n' + Array.from(el.children).map((c, i) => `${i + 1}. ` + walk(c, { li: true }).trim()).join('\n') + '\n\n';
+        case 'li': return kids();
+        case 'script': case 'style': return '';
+        default: return kids();
+      }
+    };
+    return walk(doc.body).replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  [].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = "<h1>Title</h1><p>Some <strong>bold</strong> and <a href=\"https://example.com\">a link</a>.</p><ul><li>One</li><li>Two</li></ul>";
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('page.md', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

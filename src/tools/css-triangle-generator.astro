@@ -1,0 +1,82 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Direction
+    <select id="d" class="select"><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option></select>
+  </label>
+  <label class="field">Width: <b id="w-label">60</b>
+    <input id="w" class="range" type="range" min="10" max="200" value="60" />
+  </label>
+  <label class="field">Height: <b id="h-label">50</b>
+    <input id="h" class="range" type="range" min="10" max="200" value="50" />
+  </label>
+  <label class="field">Colour
+    <input id="c" class="input" type="color" value="#ef4444" />
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Result</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+
+  async function transform(text: string): Promise<string> {
+    const w = num('w'), h = num('h'), c = val('c'), d = val('d');
+    const m: Record<string, string> = { up: `border-width: 0 ${w / 2}px ${h}px ${w / 2}px;\n  border-color: transparent transparent ${c} transparent;`, down: `border-width: ${h}px ${w / 2}px 0 ${w / 2}px;\n  border-color: ${c} transparent transparent transparent;`, left: `border-width: ${w / 2}px ${h}px ${w / 2}px 0;\n  border-color: transparent ${c} transparent transparent;`, right: `border-width: ${w / 2}px 0 ${w / 2}px ${h}px;\n  border-color: transparent transparent transparent ${c};` };
+    return `.triangle {\n  width: 0;\n  height: 0;\n  border-style: solid;\n  ${m[d]}\n}`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['d', 'w', 'h', 'c'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('regen')?.addEventListener('click', update);
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('triangle.css', output.value);
+  });
+  update();
+</script>
