@@ -1,0 +1,55 @@
+<label for="input" class="muted" style="font-size:0.9rem">Input</label>
+<textarea id="input" class="field" placeholder="Type or paste text, or a Base64 string" style="min-height:8rem"></textarea>
+<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin:1rem 0">
+  <button id="encode" class="btn">Encode to Base64</button>
+  <button id="decode" class="btn btn-ghost">Decode from Base64</button>
+  <button id="copy" class="btn btn-ghost">Copy result</button>
+</div>
+<label for="output" class="muted" style="font-size:0.9rem">Result</label>
+<textarea id="output" class="field" readonly style="min-height:8rem"></textarea>
+<p id="message" class="muted" style="margin-top:0.5rem;min-height:1.25rem" aria-live="polite"></p>
+
+<script>
+  const input = document.getElementById('input') as HTMLTextAreaElement;
+  const output = document.getElementById('output') as HTMLTextAreaElement;
+  const message = document.getElementById('message')!;
+
+  // Works with any language and emoji, not just plain English text.
+  function encode(text: string): string {
+    const bytes = new TextEncoder().encode(text);
+    let binary = '';
+    bytes.forEach((b) => (binary += String.fromCharCode(b)));
+    return btoa(binary);
+  }
+
+  function decode(text: string): string {
+    const clean = text.trim().replace(/-/g, '+').replace(/_/g, '/');
+    const binary = atob(clean);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  }
+
+  document.getElementById('encode')!.addEventListener('click', () => {
+    message.textContent = '';
+    output.value = encode(input.value);
+  });
+
+  document.getElementById('decode')!.addEventListener('click', () => {
+    try {
+      message.textContent = '';
+      output.value = decode(input.value);
+    } catch {
+      output.value = '';
+      message.textContent = 'This is not valid Base64 text.';
+    }
+  });
+
+  document.getElementById('copy')!.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(output.value);
+      message.textContent = 'Copied';
+    } catch {
+      message.textContent = 'Could not copy. Select the result and copy it yourself.';
+    }
+  });
+</script>

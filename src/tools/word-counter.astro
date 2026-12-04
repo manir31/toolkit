@@ -1,0 +1,35 @@
+<textarea id="text" class="field" placeholder="Type or paste your text here" aria-label="Your text"></textarea>
+<div style="display:grid;gap:0.75rem;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));margin-top:1rem">
+  <div class="stat"><b id="words">0</b><span class="muted">Words</span></div>
+  <div class="stat"><b id="chars">0</b><span class="muted">Characters</span></div>
+  <div class="stat"><b id="chars-no-space">0</b><span class="muted">Without spaces</span></div>
+  <div class="stat"><b id="sentences">0</b><span class="muted">Sentences</span></div>
+  <div class="stat"><b id="paragraphs">0</b><span class="muted">Paragraphs</span></div>
+  <div class="stat"><b id="reading">0 min</b><span class="muted">Reading time</span></div>
+</div>
+
+<script>
+  const text = document.getElementById('text') as HTMLTextAreaElement;
+  const set = (id: string, value: string | number) => {
+    document.getElementById(id)!.textContent = String(value);
+  };
+
+  function update() {
+    const value = text.value;
+    const trimmed = value.trim();
+    const words = trimmed ? trimmed.split(/\s+/).length : 0;
+    const sentences = trimmed ? (trimmed.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? []).length : 0;
+    const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter((p) => p.trim()).length : 0;
+    const minutes = words / 200;
+
+    set('words', words);
+    set('chars', value.length);
+    set('chars-no-space', value.replace(/\s/g, '').length);
+    set('sentences', sentences);
+    set('paragraphs', paragraphs);
+    set('reading', words === 0 ? '0 min' : minutes < 1 ? 'Under 1 min' : `${Math.ceil(minutes)} min`);
+  }
+
+  text.addEventListener('input', update);
+  update();
+</script>

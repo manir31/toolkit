@@ -1,0 +1,47 @@
+<textarea id="text" class="field" placeholder="Type or paste your text here" aria-label="Your text"></textarea>
+<div id="buttons" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem">
+  <button class="btn btn-ghost" data-mode="upper">UPPER CASE</button>
+  <button class="btn btn-ghost" data-mode="lower">lower case</button>
+  <button class="btn btn-ghost" data-mode="title">Title Case</button>
+  <button class="btn btn-ghost" data-mode="sentence">Sentence case</button>
+  <button class="btn btn-ghost" data-mode="camel">camelCase</button>
+  <button class="btn btn-ghost" data-mode="snake">snake_case</button>
+  <button class="btn btn-ghost" data-mode="kebab">kebab-case</button>
+</div>
+<div style="margin-top:1rem">
+  <button id="copy" class="btn">Copy text</button>
+  <span id="status" class="muted" style="margin-left:0.75rem" aria-live="polite"></span>
+</div>
+
+<script>
+  const text = document.getElementById('text') as HTMLTextAreaElement;
+  const status = document.getElementById('status')!;
+
+  const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+
+  const modes: Record<string, (s: string) => string> = {
+    upper: (s) => s.toUpperCase(),
+    lower: (s) => s.toLowerCase(),
+    title: (s) => s.toLowerCase().replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase()),
+    sentence: (s) => s.toLowerCase().replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()),
+    camel: (s) => words(s).map((w, i) => (i === 0 ? w : cap(w))).join(''),
+    snake: (s) => words(s).join('_'),
+    kebab: (s) => words(s).join('-'),
+  };
+
+  document.getElementById('buttons')!.addEventListener('click', (event) => {
+    const mode = (event.target as HTMLElement).closest('button')?.dataset.mode;
+    if (mode) text.value = modes[mode](text.value);
+  });
+
+  document.getElementById('copy')!.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text.value);
+      status.textContent = 'Copied';
+    } catch {
+      status.textContent = 'Could not copy. Select the text and copy it yourself.';
+    }
+    setTimeout(() => (status.textContent = ''), 2000);
+  });
+</script>
