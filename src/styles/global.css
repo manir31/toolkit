@@ -139,7 +139,7 @@ button { font: inherit; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: 44px; padding: 0 var(--space-5); border-radius: var(--radius-md);
-  border: 1px solid transparent; cursor: pointer; font-weight: 600; font-size: var(--text-body);
+  border: 1.5px solid var(--color-border-strong); cursor: pointer; font-weight: 600; font-size: var(--text-body);
   background: var(--color-primary-action); color: var(--color-primary-contrast);
   box-shadow: 0 3px 8px rgba(115, 102, 178, 0.35);
   text-decoration: none;
@@ -190,7 +190,7 @@ button { font: inherit; }
 .input, .select {
   width: 100%; min-height: 48px; padding: 0 var(--space-4);
   background: var(--color-bg); color: var(--color-text-primary);
-  border: 1px solid transparent; border-radius: var(--radius-md);
+  border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md);
   box-shadow: var(--shadow-inset); font: inherit; font-size: var(--text-body);
   transition: border-color var(--duration-normal) var(--ease-standard), box-shadow var(--duration-normal) var(--ease-standard);
 }
@@ -201,7 +201,7 @@ button { font: inherit; }
 .textarea {
   width: 100%; min-height: 240px; padding: var(--space-4); resize: vertical;
   background: var(--color-bg); color: var(--color-text-primary);
-  border: 1px solid transparent; border-radius: var(--radius-md); box-shadow: var(--shadow-inset);
+  border: 1.5px solid var(--color-border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-inset);
   font-family: var(--font-mono); font-size: 14px; line-height: 1.6;
 }
 .textarea::placeholder { color: var(--color-text-secondary); opacity: 0.8; }

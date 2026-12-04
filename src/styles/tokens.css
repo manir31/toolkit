@@ -11,12 +11,12 @@
 */
 :root {
   /* Backgrounds */
-  --color-bg: #e9e7f3;
-  --color-bg-secondary: #eae9f2;
-  --color-surface: #f7f6fc;
-  --color-surface-hover: #efeef6;
-  --color-surface-active: #e9e7f1;
-  --color-surface-elevated: #faf9fd;
+  --color-bg: #dedbed;
+  --color-bg-secondary: #d3d0e5;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f1effa;
+  --color-surface-active: #e2dff2;
+  --color-surface-elevated: #ffffff;
 
   /* Brand */
   --color-primary: #8e82c9;
@@ -25,9 +25,9 @@
   --color-primary-light: #e5e1f5;
   --color-primary-muted: #d8d1ee;
   --color-primary-contrast: #ffffff;
-  --color-primary-action: #5c4f9e;
-  --color-primary-action-hover: #504490;
-  --color-primary-action-active: #453a80;
+  --color-primary-action: #4a3d8c;
+  --color-primary-action-hover: #3f3379;
+  --color-primary-action-active: #342a68;
 
   /* Accents */
   --color-mint: #b8dccf;
@@ -40,17 +40,17 @@
   --color-yellow: #f1e3b5;
 
   /* Text */
-  --color-text-primary: #15141f;
-  --color-text-secondary: #46455c;
-  --color-text-muted: #6a6980;
+  --color-text-primary: #0c0b14;
+  --color-text-secondary: #34334a;
+  --color-text-muted: #55546b;
   --color-text-disabled: #8f8da0;
   --color-text-inverse: #ffffff;
 
   /* Borders */
-  --color-border: #c9c6da;
-  --color-border-subtle: #d6d3e4;
-  --color-border-strong: #a9a5c2;
-  --color-focus: #5c4f9e;
+  --color-border: #a7a3c0;
+  --color-border-subtle: #b6b2cd;
+  --color-border-strong: #8581a6;
+  --color-focus: #4a3d8c;
 
   /* Semantic */
   --color-success: #478a70;
@@ -134,10 +134,10 @@
   --radius-full: 9999px;
 
   /* Soft shadows */
-  --shadow-raised: 7px 7px 16px rgba(160, 157, 184, 0.55), -7px -7px 16px rgba(255, 255, 255, 0.9);
-  --shadow-raised-sm: 3px 3px 8px rgba(190, 188, 204, 0.35), -3px -3px 8px rgba(255, 255, 255, 0.85);
-  --shadow-inset: inset 4px 4px 8px rgba(190, 188, 204, 0.35), inset -4px -4px 8px rgba(255, 255, 255, 0.85);
-  --shadow-hover: 9px 9px 20px rgba(190, 188, 204, 0.42), -9px -9px 20px rgba(255, 255, 255, 0.92);
+  --shadow-raised: 7px 7px 16px rgba(110, 106, 150, 0.45), -7px -7px 16px rgba(255, 255, 255, 0.95);
+  --shadow-raised-sm: 3px 3px 8px rgba(110, 106, 150, 0.4), -3px -3px 8px rgba(255, 255, 255, 0.95);
+  --shadow-inset: inset 3px 3px 7px rgba(110, 106, 150, 0.4), inset -3px -3px 7px rgba(255, 255, 255, 0.9);
+  --shadow-hover: 9px 9px 20px rgba(110, 106, 150, 0.5), -9px -9px 20px rgba(255, 255, 255, 0.95);
   --shadow-floating: 0 12px 32px rgba(65, 59, 95, 0.1), 0 3px 10px rgba(65, 59, 95, 0.05);
 
   /* Motion */
