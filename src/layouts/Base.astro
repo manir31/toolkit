@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import Icon from '../components/Icon.astro';
+import ArtIcon from '../components/ArtIcon.astro';
 import Sidebar from '../components/Sidebar.astro';
 import SearchBox from '../components/SearchBox.astro';
 import CardTemplates from '../components/CardTemplates.astro';
@@ -41,12 +42,12 @@ const searchIndex = tools.map((t) => ({
     <meta name="description" content={description} />
     <meta name="theme-color" content="#faf7ff" />
     <script is:inline>
-      // Sets the colour theme before the page paints, so there is no flash. Saved choice: toolkit:settings.theme (system, light or dark).
+      // Sets the colour theme before the page paints, so there is no flash. Light is the default. Saved choice: toolkit:settings.theme (system, light or dark).
       (function () {
         var root = document.documentElement;
         var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
         function choice() {
-          try { return JSON.parse(localStorage.getItem('toolkit:settings') || '{}').theme || 'system'; } catch (e) { return 'system'; }
+          try { return JSON.parse(localStorage.getItem('toolkit:settings') || '{}').theme || 'light'; } catch (e) { return 'light'; }
         }
         function apply() {
           var c = choice();
@@ -86,6 +87,7 @@ const searchIndex = tools.map((t) => ({
           >
             <Icon name="menu" size={20} />
           </button>
+          <a class="brand mobile-brand" href="/"><span class="brand-mark"><ArtIcon name="nav-brand" size={22} /></span>Pebblebox</a>
           <button
             type="button"
             class="icon-btn collapse-btn"
@@ -119,6 +121,15 @@ const searchIndex = tools.map((t) => ({
       </div>
     </div>
 
+
+    <nav class="tabbar" aria-label="Quick links">
+      <a href="/" aria-current={pathname === '/' ? 'page' : undefined}><Icon name="house" size={22} />Home</a>
+      <a href="/tools/" aria-current={pathname.startsWith('/tools') && !currentTool ? 'page' : undefined}><Icon name="layout-grid" size={22} />Browse</a>
+      <button type="button" class="tab-search" id="tab-search" aria-label="Search tools"><span><Icon name="search" size={22} /></span></button>
+      <a href="/recent/" aria-current={pathname === '/recent/' ? 'page' : undefined}><Icon name="clock" size={22} />Recent</a>
+      <a href="/settings/" aria-current={pathname === '/settings/' ? 'page' : undefined}><Icon name="settings" size={22} />Settings</a>
+    </nav>
+
     <script type="application/json" id="tool-index" set:html={JSON.stringify(searchIndex)} />
     {dynamicCards && <CardTemplates />}
     <script>
@@ -139,6 +150,11 @@ const searchIndex = tools.map((t) => ({
       });
       window.matchMedia('(min-width: 1024px)').addEventListener('change', sync);
       sync();
+      document.getElementById('tab-search')!.addEventListener('click', () => {
+        const input = Array.from(document.querySelectorAll<HTMLInputElement>('[data-global-search] input')).find((i) => i.offsetParent !== null);
+        if (input) { window.scrollTo({ top: 0, behavior: 'smooth' }); input.focus(); }
+        else location.href = '/tools/';
+      });
     </script>
   </body>
 </html>

@@ -42,9 +42,9 @@ export type Settings = { rememberRecent: boolean; theme: Theme };
 export function getSettings(): Settings {
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-    return { rememberRecent: raw.rememberRecent !== false, theme: raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : 'system' };
+    return { rememberRecent: raw.rememberRecent !== false, theme: raw.theme === 'system' || raw.theme === 'dark' ? raw.theme : 'light' };
   } catch {
-    return { rememberRecent: true, theme: 'system' };
+    return { rememberRecent: true, theme: 'light' };
   }
 }
 
