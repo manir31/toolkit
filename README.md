@@ -1,4 +1,4 @@
-# Toolkit (working name)
+# Pebblebox
 
 Free online tools that run entirely in the visitor's browser. No sign up, no uploads.
 

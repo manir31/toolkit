@@ -17,7 +17,7 @@ interface Props {
   dynamicCards?: boolean;
 }
 const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false } = Astro.props;
-const siteName = 'Toolkit'; // working name, change when the real name is chosen
+const siteName = 'Pebblebox';
 const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
 const pathname = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 

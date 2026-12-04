@@ -1,4 +1,4 @@
-// Custom icon set for Toolkit. One 32 by 32 drawing per tool, category and menu item.
+// Custom icon set for Pebblebox. One 32 by 32 drawing per tool, category and menu item.
 // Style rules (keep every new icon consistent):
 //   - Black outline, 2.2 wide, round caps and joins (class "o").
 //   - Flat fills from the site palette: p purple, y yellow, c cyan, g green, k pink, n orange, w white, b black.
@@ -73,5 +73,5 @@ export const artIcons: Record<string, string> = {
   'nav-recent': `<circle cx="16" cy="16" r="12" ${o('c')}/><path d="M16 9v7l4.500 3" ${o()}/>`,
   'nav-favourites': `<path d="M16 3.500l3.800 7.900 8.700 1.200-6.300 6.100 1.500 8.600L16 23.100l-7.700 4.200 1.500-8.600-6.300-6.100 8.700-1.200Z" ${o('y')}/>`,
   'nav-privacy': `<path d="M16 3.500l10.500 4v7.800c0 6-4.400 10.400-10.500 13.200C9.900 25.700 5.500 21.300 5.500 15.300V7.500Z" ${o('p')}/><rect x="11.500" y="14.500" width="9" height="7" rx="1.800" ${o('w')}/><path d="M13 14.500v-2a3 3 0 0 1 6 0v2" ${o()}/>`,
-  'nav-brand': `<rect x="4" y="4" width="10.500" height="10.500" rx="2.500" ${o('p')}/><rect x="17.500" y="4" width="10.500" height="10.500" rx="5.250" ${o('y')}/><rect x="4" y="17.500" width="10.500" height="10.500" rx="5.250" ${o('g')}/><rect x="17.500" y="17.500" width="10.500" height="10.500" rx="2.500" ${o('k')}/>`,
+  'nav-brand': `<ellipse cx="16" cy="23.5" rx="12" ry="5.5" ${o('p')}/><ellipse cx="16" cy="15.5" rx="9" ry="4.8" ${o('y')}/><ellipse cx="16" cy="8.5" rx="6" ry="3.8" ${o('k')}/>`,
 };
