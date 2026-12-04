@@ -1,0 +1,86 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Search commands</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Matches</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const DATA: string[][] = [["git init", "Start a new repository here"], ["git clone <url>", "Copy a repository from a link"], ["git status", "See changed and staged files"], ["git add .", "Stage all changes"], ["git add -p", "Stage changes piece by piece"], ["git commit -m \"message\"", "Save staged changes with a message"], ["git commit --amend", "Change the last commit"], ["git log --oneline", "Short list of commits"], ["git log --graph --oneline --all", "Commits drawn as a tree"], ["git diff", "See unstaged changes"], ["git diff --staged", "See staged changes"], ["git branch", "List branches"], ["git branch <name>", "Make a branch"], ["git switch <name>", "Move to a branch"], ["git switch -c <name>", "Make a branch and move to it"], ["git merge <name>", "Merge a branch into this one"], ["git rebase <name>", "Replay your commits on top of another branch"], ["git stash", "Put changes aside"], ["git stash pop", "Bring stashed changes back"], ["git pull", "Fetch and merge from the remote"], ["git push", "Send commits to the remote"], ["git push -u origin <name>", "Push a new branch and remember it"], ["git fetch", "Download changes without merging"], ["git remote -v", "Show remotes"], ["git restore <file>", "Throw away changes in a file"], ["git restore --staged <file>", "Unstage a file"], ["git reset --soft HEAD~1", "Undo the last commit and keep the changes staged"], ["git reset --hard HEAD~1", "Undo the last commit and delete its changes"], ["git revert <commit>", "Make a new commit that undoes another"], ["git cherry-pick <commit>", "Copy one commit onto this branch"], ["git tag v1.0.0", "Mark a commit with a tag"], ["git blame <file>", "See who changed each line"], ["git show <commit>", "See one commit"], ["git clean -fd", "Delete untracked files and folders"], ["git branch -d <name>", "Delete a merged branch"], ["git reflog", "See where HEAD has been, useful to recover lost commits"], ["git config --global user.name \"Name\"", "Set your name"], ["git config --global user.email \"me@example.com\"", "Set your email"], ["git bisect start", "Find the commit that broke something"], ["git submodule update --init", "Fetch submodules"]];
+  async function transform(text: string): Promise<string> {
+    const q = text.trim().toLowerCase();
+    const hit = DATA.filter((r) => !q || r.join(' ').toLowerCase().includes(q));
+    return hit.length ? hit.map((r) => r.join('  |  ')).join('\n') : 'Nothing matches.';
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  [].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = `branch`;
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('git-commands.txt', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

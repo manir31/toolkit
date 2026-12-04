@@ -1,0 +1,92 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Numbers (separated by spaces, commas or new lines)</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Results</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const nums = (s: string) => (s.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi) ?? []).map(Number);
+  const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const r = (n: number) => +n.toFixed(6);
+  async function transform(text: string): Promise<string> {
+    const a = nums(text);
+    if (!a.length) return '';
+    const n = a.length, sum = a.reduce((x, y) => x + y, 0), mean = sum / n;
+    const counts = new Map<number, number>(); a.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
+    const top = Math.max(...counts.values()), mode = top > 1 ? [...counts].filter(([, c]) => c === top).map(([v]) => v).join(', ') : 'none';
+    const varP = a.reduce((x, y) => x + (y - mean) ** 2, 0) / n, varS = n > 1 ? a.reduce((x, y) => x + (y - mean) ** 2, 0) / (n - 1) : NaN;
+    return [`Count: ${n}`, `Sum: ${r(sum)}`, `Mean: ${r(mean)}`, `Median: ${r(med(a))}`, `Mode: ${mode}`, `Smallest: ${Math.min(...a)}`, `Largest: ${Math.max(...a)}`, `Range: ${r(Math.max(...a) - Math.min(...a))}`, `Variance (population): ${r(varP)}`, `Standard deviation (population): ${r(Math.sqrt(varP))}`, `Variance (sample): ${r(varS)}`, `Standard deviation (sample): ${r(Math.sqrt(varS))}`].join('\n');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  [].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = `4, 8, 15, 16, 23, 42, 8`;
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('stats.txt', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>
