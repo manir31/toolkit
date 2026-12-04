@@ -226,6 +226,10 @@ button { font: inherit; }
   max-height: 360px; overflow-y: auto;
 }
 .search-panel[hidden] { display: none; }
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.search-option.is-soon { cursor: default; color: var(--color-text-secondary); }
+.search-option.is-soon:hover { background: transparent; }
+.search-option .badge { margin-left: auto; flex: none; }
 .search-option {
   display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md); text-decoration: none; cursor: pointer;
@@ -316,16 +320,16 @@ ul.tool-grid { padding: 0; margin: 0; }
 
 /* Hero */
 .hero {
-  position: relative; overflow: hidden; border-radius: var(--radius-3xl);
+  position: relative; border-radius: var(--radius-3xl);
   padding: var(--space-12) var(--space-10); background: var(--color-surface);
   border: 1px solid var(--color-border-subtle); box-shadow: var(--shadow-raised);
 }
-.hero::before, .hero::after {
-  content: ""; position: absolute; border-radius: var(--radius-full); pointer-events: none; z-index: 0;
-}
-.hero::before { width: 260px; height: 260px; right: -60px; top: -90px; background: var(--color-primary-light); }
-.hero::after { width: 180px; height: 180px; right: 120px; bottom: -90px; background: var(--color-peach-light); }
-.hero > * { position: relative; z-index: 1; }
+/* Decorations live in their own clipped layer so the search results box can extend past the card. */
+.hero-deco { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: 0; }
+.hero-deco span { position: absolute; border-radius: var(--radius-full); }
+.hero-deco span:first-child { width: 260px; height: 260px; right: -60px; top: -90px; background: var(--color-primary-light); }
+.hero-deco span:last-child { width: 180px; height: 180px; right: 120px; bottom: -90px; background: var(--color-peach-light); }
+.hero > :not(.hero-deco) { position: relative; z-index: 1; }
 .hero .eyebrow { display: inline-flex; gap: var(--space-2); align-items: center; font-weight: 600; font-size: var(--text-body-sm); color: var(--color-text-secondary); margin-bottom: var(--space-4); }
 .hero h1 { font-size: var(--text-display-lg); line-height: 1.15; font-weight: 800; max-width: 18ch; }
 .hero p.lead { font-size: var(--text-body-lg); color: var(--color-text-secondary); max-width: 52ch; margin: var(--space-4) 0 var(--space-6); line-height: 1.6; }

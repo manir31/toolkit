@@ -1,7 +1,14 @@
 // Site wide behaviour: mobile menu, search, favourites, recently used and list filtering.
 import { getFavourites, getRecent, pushRecent, toggleFavourite } from './store';
 
-type IndexTool = { slug: string; name: string; description: string; category: string; categoryName: string };
+type IndexTool = {
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  categoryName: string;
+  status: 'ready' | 'planned';
+};
 
 const toolIndex: IndexTool[] = (() => {
   try {
@@ -75,7 +82,7 @@ function renderLists() {
         [...recent, ...favs].map((s) => toolIndex.find((t) => t.slug === s)?.category).filter(Boolean),
       );
       slugs = toolIndex
-        .filter((t) => !recent.includes(t.slug))
+        .filter((t) => t.status === 'ready' && !recent.includes(t.slug))
         .sort((a, b) => Number(usedCategories.has(b.category)) - Number(usedCategories.has(a.category)))
         .map((t) => t.slug);
     }
@@ -136,7 +143,12 @@ function setupSearch() {
       const found = toolIndex
         .map((t) => ({ t, s: score(t, q) }))
         .filter((x) => x.s > 0)
-        .sort((a, b) => b.s - a.s || a.t.name.localeCompare(b.t.name))
+        .sort(
+          (a, b) =>
+            Number(b.t.status === 'ready') - Number(a.t.status === 'ready') ||
+            b.s - a.s ||
+            a.t.name.localeCompare(b.t.name),
+        )
         .slice(0, 8);
 
       panel.replaceChildren();
@@ -144,25 +156,36 @@ function setupSearch() {
       if (found.length === 0) {
         const none = document.createElement('p');
         none.className = 'search-empty';
-        none.textContent = 'No live tool matches yet. More are on the way.';
+        none.textContent = 'No tool matches that search.';
         panel.append(none);
       }
-      found.forEach(({ t }, i) => {
-        const a = document.createElement('a');
-        a.className = 'search-option';
-        a.href = `/tools/${t.slug}/`;
-        a.id = `${input.id}-opt-${i}`;
-        a.setAttribute('role', 'option');
-        a.setAttribute('aria-selected', 'false');
+      found.forEach(({ t }) => {
+        const live = t.status === 'ready';
+        const row = document.createElement(live ? 'a' : 'div');
+        row.className = live ? 'search-option' : 'search-option is-soon';
+        row.setAttribute('role', 'option');
+        if (live) {
+          (row as HTMLAnchorElement).href = `/tools/${t.slug}/`;
+          row.id = `${input.id}-opt-${options.length}`;
+          row.setAttribute('aria-selected', 'false');
+        } else {
+          row.setAttribute('aria-disabled', 'true');
+        }
         const text = document.createElement('span');
         const strong = document.createElement('strong');
         strong.textContent = t.name;
         const small = document.createElement('small');
         small.textContent = `${t.categoryName}: ${t.description}`;
         text.append(strong, small);
-        a.append(text);
-        panel.append(a);
-        options.push(a);
+        row.append(text);
+        if (!live) {
+          const badge = document.createElement('span');
+          badge.className = 'badge badge-soon';
+          badge.textContent = 'Coming soon';
+          row.append(badge);
+        }
+        panel.append(row);
+        if (live) options.push(row as HTMLAnchorElement);
       });
       panel.hidden = false;
       input.setAttribute('aria-expanded', 'true');

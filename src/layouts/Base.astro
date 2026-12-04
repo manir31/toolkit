@@ -4,7 +4,7 @@ import Icon from '../components/Icon.astro';
 import Sidebar from '../components/Sidebar.astro';
 import SearchBox from '../components/SearchBox.astro';
 import CardTemplates from '../components/CardTemplates.astro';
-import { readyTools, categoryOf } from '../data/tools';
+import { tools, categoryOf } from '../data/tools';
 
 interface Props {
   title: string;
@@ -22,7 +22,8 @@ const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
 const pathname = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 
 // Small search index, read by src/scripts/app.ts
-const searchIndex = readyTools.map((t) => ({
+const searchIndex = tools.map((t) => ({
+  status: t.status,
   slug: t.slug,
   name: t.name,
   description: t.description,
