@@ -1,0 +1,92 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info" style="white-space:pre-line"></p>
+
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="code" size={16} />Save as HTML</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb, degrees, PDFName, PDFHexString, PDFString, PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFTextField } from 'pdf-lib';
+  import { isPdf, openPdfJs, openPdfWithPassword, renderPage, canvasBlob, closePdf, parseRanges, pageLines, rowText, paragraphs, rasterPdf, wrapText, firstBadChar } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, downloadText, setStatus, clearStatus, baseName, formatBytes, nextFrame } from '../scripts/tool-utils';
+  void [StandardFonts, rgb, degrees, PDFName, PDFHexString, PDFString, openPdfJs, openPdfWithPassword, renderPage, canvasBlob, closePdf, parseRanges, pageLines, rowText, paragraphs, rasterPdf, wrapText, firstBadChar, downloadText, formatBytes, nextFrame];
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let file: File | null = null;
+  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id)).value;
+  const checked = (id: string) => $<HTMLInputElement>(id).checked;
+  const progress = (m: string) => setStatus(status, 'info', m);
+  type Result = { blob: Blob; name: string; msg: string };
+
+  /** Runs when a file is chosen. Returns text for the info line. */
+  async function load(f: File): Promise<string> {
+    const doc = await openPdfJs(f); const n = doc.numPages; await closePdf(doc);
+    return `${f.name}: ${n} page${n === 1 ? '' : 's'}. The text becomes a simple web page.`;
+  }
+  /** Runs when the main button is pressed. */
+  async function run(f: File): Promise<Result> {
+    const doc = await openPdfJs(f);
+    try {
+      const pages: string[][] = [];
+      for (let p = 1; p <= doc.numPages; p++) { progress(`Reading page ${p} of ${doc.numPages}...`); pages.push(paragraphs(await pageLines(doc, p))); }
+      if (pages.every((p) => !p.length)) throw new Error('No text was found. This PDF may be a scan, which is only pictures of text.');
+      const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const title = esc(baseName(f.name));
+      const body = pages.map((ps, i) => `<section><h2>Page ${i + 1}</h2>${ps.map((t) => `<p>${esc(t)}</p>`).join('')}</section>`).join('\n');
+      const out = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;line-height:1.6}h2{margin-top:2.5rem;color:#555;font-size:1rem}</style></head><body><h1>${title}</h1>\n${body}</body></html>`;
+      return { blob: new Blob([out], { type: 'text/html' }), name: `${baseName(f.name)}.html`, msg: `Saved ${pages.length} page${pages.length === 1 ? '' : 's'} of text.` };
+    } finally { await closePdf(doc); }
+  }
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const info = await load(f);
+        file = f;
+        $('info').textContent = info;
+        $('work').hidden = false;
+        clearStatus(status);
+      } catch (err) {
+        file = null;
+        $('work').hidden = true;
+        setStatus(status, 'error', (err as Error).message || `"${f.name}" could not be opened. It may be damaged or protected with a password.`);
+      }
+    },
+    isPdf,
+  );
+  $('clear').addEventListener('click', () => {
+    file = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+  const goBtn = document.getElementById('go');
+  goBtn?.addEventListener('click', async () => {
+    if (!file) return;
+    (goBtn as HTMLButtonElement).disabled = true;
+    try {
+      const r = await run(file);
+      downloadBlob(r.name, r.blob);
+      setStatus(status, 'success', r.msg);
+    } catch (err) {
+      setStatus(status, 'error', (err as Error).message || 'Something went wrong. Please try another file.');
+    } finally {
+      (goBtn as HTMLButtonElement).disabled = false;
+    }
+  });
+</script>

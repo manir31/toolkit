@@ -73,3 +73,100 @@ export async function closePdf(doc: PDFDocumentProxy) {
     /* already closed */
   }
 }
+
+/** Like openPdfJs, but with an optional password and clearer messages about passwords. */
+export async function openPdfWithPassword(file: File, password = ''): Promise<PDFDocumentProxy> {
+  const pdfjs = await import('pdfjs-dist');
+  const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  const data = new Uint8Array(await file.arrayBuffer());
+  try {
+    return await pdfjs.getDocument({ data, password }).promise;
+  } catch (err) {
+    const e = err as { name?: string; code?: number };
+    if (e?.name === 'PasswordException') throw new Error(e.code === 2 ? 'That password is not correct.' : `"${file.name}" needs a password. Type it above.`);
+    throw new Error(`"${file.name}" could not be opened. It may be damaged or not a real PDF.`);
+  }
+}
+
+export interface TextLine { y: number; items: { str: string; x: number; w: number }[]; }
+
+/** Reads the text of one page as lines (top to bottom), each with its pieces and their x positions. */
+export async function pageLines(doc: PDFDocumentProxy, pageNumber: number): Promise<TextLine[]> {
+  const page = await doc.getPage(pageNumber);
+  const content = await page.getTextContent();
+  const rows: TextLine[] = [];
+  for (const it of content.items as { str?: string; transform?: number[]; width?: number }[]) {
+    if (!it.str || !it.str.trim() || !it.transform) continue;
+    const x = it.transform[4], y = it.transform[5];
+    let row = rows.find((r) => Math.abs(r.y - y) < 3);
+    if (!row) { row = { y, items: [] }; rows.push(row); }
+    row.items.push({ str: it.str, x, w: it.width ?? 0 });
+  }
+  rows.sort((a, b) => b.y - a.y);
+  rows.forEach((r) => r.items.sort((a, b) => a.x - b.x));
+  page.cleanup();
+  return rows;
+}
+
+export const rowText = (r: TextLine) => r.items.map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim();
+
+/** Joins page lines into paragraphs. A bigger vertical gap starts a new paragraph. */
+export function paragraphs(rows: TextLine[]): string[] {
+  const out: string[] = [];
+  let cur = '', lastY = 0, gap = 0;
+  const gaps = rows.slice(1).map((r, i) => rows[i].y - r.y).filter((g) => g > 0).sort((a, b) => a - b);
+  gap = (gaps[Math.floor(gaps.length / 2)] || 12) * 1.5;
+  rows.forEach((r, i) => {
+    const t = rowText(r);
+    if (i > 0 && lastY - r.y > gap) { if (cur) out.push(cur); cur = t; } else cur = cur ? cur + ' ' + t : t;
+    lastY = r.y;
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+
+/** Draws every page as a picture and builds a new PDF from them. The look can be changed per page with fx. */
+export async function rasterPdf(
+  doc: PDFDocumentProxy,
+  dpi: number,
+  fx: (canvas: HTMLCanvasElement, pageNumber: number) => void | Promise<void>,
+  onProgress?: (n: number, total: number) => void,
+): Promise<Uint8Array> {
+  const { PDFDocument } = await import('pdf-lib');
+  const out = await PDFDocument.create();
+  const scale = dpi / 72;
+  for (let p = 1; p <= doc.numPages; p++) {
+    onProgress?.(p, doc.numPages);
+    const canvas = await renderPage(doc, p, scale);
+    await fx(canvas, p);
+    const blob = await canvasBlob(canvas, 'image/jpeg', 0.85);
+    const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+    const page = out.addPage([canvas.width / scale, canvas.height / scale]);
+    page.drawImage(img, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
+    canvas.width = canvas.height = 1;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  return out.save();
+}
+
+/** Splits text into lines that fit a width, for drawing with pdf-lib. */
+export function wrapText(font: { widthOfTextAtSize(t: string, s: number): number }, text: string, size: number, maxWidth: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split('\n')) {
+    if (!para.trim()) { out.push(''); continue; }
+    let line = '';
+    for (const word of para.split(/\s+/)) {
+      const test = line ? line + ' ' + word : word;
+      if (font.widthOfTextAtSize(test, size) <= maxWidth || !line) line = test; else { out.push(line); line = word; }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+/** The standard PDF fonts only draw Latin letters. Returns the first character that cannot be drawn, or null. */
+export function firstBadChar(text: string): string | null {
+  for (const ch of text) { const c = ch.codePointAt(0)!; if (c > 255 && !'‘’“”–—•…€™'.includes(ch)) return ch; }
+  return null;
+}

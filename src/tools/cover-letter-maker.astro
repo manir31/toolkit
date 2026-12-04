@@ -1,0 +1,60 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Your name<input id="name" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Your email or phone<input id="contact" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Your city<input id="place" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Date<input id="date" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Hiring manager name<input id="to" class="input" type="text" placeholder="Hiring Manager" autocomplete="off" /></label>
+  <label class="field">Company<input id="company" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Job you are applying for<input id="job" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Paper<select id="paper" class="select"><option value="a4">A4</option><option value="letter">US Letter</option></select></label>
+</div>
+<label class="field">Letter body. Leave a blank line between paragraphs.
+  <textarea id="body" class="textarea" rows="10" placeholder="I am excited to apply for...&#10;&#10;In my last role I..."></textarea></label>
+<div class="controls">
+  <button type="button" class="btn btn-secondary" id="fill">Fill with a starter letter</button>
+  <button type="button" class="btn" id="go"><Icon name="file-text" size={16} />Make letter PDF</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import { wrapText, firstBadChar } from '../scripts/pdf-utils';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement>(id).value.trim();
+  $<HTMLInputElement>('date').value = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  $('fill').addEventListener('click', () => {
+    const job = val('job') || 'the open position', co = val('company') || 'your company';
+    $<HTMLTextAreaElement>('body').value = `I am writing to apply for ${job} at ${co}. I enjoy work where I can learn quickly, take ownership and help a team deliver something people use.\n\nIn my recent work I have [describe one result with a number]. I am careful, I communicate clearly, and I like turning rough ideas into finished work.\n\nI would welcome the chance to talk about how I can help ${co}. Thank you for your time and consideration.`;
+  });
+  $('go').addEventListener('click', async () => {
+    const status = $('status');
+    try {
+      if (!val('name') || !val('body')) throw new Error('Add your name and the letter text.');
+      const bad = firstBadChar(['name', 'contact', 'place', 'date', 'to', 'company', 'job', 'body'].map(val).join(' '));
+      if (bad) throw new Error(`The letter "${bad}" cannot be drawn by the built in PDF fonts. Please use Latin letters.`);
+      const doc = await PDFDocument.create(), font = await doc.embedFont(StandardFonts.TimesRoman), bold = await doc.embedFont(StandardFonts.TimesRomanBold);
+      const [W, H] = val('paper') === 'letter' ? [612, 792] : [595, 842], M = 72, maxW = W - M * 2, size = 11.5, lead = 16;
+      let page = doc.addPage([W, H]), y = H - M;
+      const line = (t: string, f = font) => { if (y < M) { page = doc.addPage([W, H]); y = H - M; } page.drawText(t, { x: M, y, size, font: f, color: rgb(0.08, 0.08, 0.08) }); y -= lead; };
+      line(val('name'), bold);
+      for (const t of [val('contact'), val('place'), val('date')]) if (t) line(t);
+      y -= lead;
+      line(val('to') || 'Hiring Manager'); if (val('company')) line(val('company'));
+      y -= lead;
+      line(`Dear ${val('to') || 'Hiring Manager'},`); y -= lead / 2;
+      if (val('job')) { line(`Re: ${val('job')}`, bold); y -= lead / 2; }
+      for (const ln of wrapText(font, val('body').replace(/\r/g, ''), size, maxW)) { if (ln === '') y -= lead / 2; else line(ln); }
+      y -= lead; line('Sincerely,'); y -= lead; line(val('name'), bold);
+      doc.setTitle('Cover letter'); doc.setAuthor(val('name'));
+      const bytes = await doc.save();
+      downloadBlob('cover-letter.pdf', new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', 'Your letter is ready.');
+    } catch (err) { setStatus(status, 'error', (err as Error).message); }
+  });
+</script>

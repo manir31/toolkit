@@ -1,0 +1,82 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Full name<input id="name" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Job title<input id="role" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Email<input id="email" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Phone<input id="phone" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">City and country<input id="place" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Website or profile<input id="web" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Accent colour
+    <select id="accent" class="select"><option value="1d4ed8">Blue</option><option value="0f766e">Teal</option><option value="7c3aed">Purple</option><option value="b91c1c">Red</option><option value="111111">Black</option></select>
+  </label>
+  <label class="field">Paper
+    <select id="paper" class="select"><option value="a4">A4</option><option value="letter">US Letter</option></select>
+  </label>
+</div>
+<label class="field">Summary<textarea id="summary" class="textarea" rows="3" placeholder="Two or three lines about you."></textarea></label>
+<label class="field">Experience. Put a blank line between jobs. The first line of a job is its heading, each line after it is a bullet.
+  <textarea id="exp" class="textarea" rows="8" placeholder="Designer, Acme Studio, 2021 to now&#10;Led the redesign of the mobile app&#10;Cut support tickets by 30 percent&#10;&#10;Intern, Bright Labs, 2020&#10;Built landing pages"></textarea></label>
+<label class="field">Education, same layout<textarea id="edu" class="textarea" rows="4" placeholder="BSc Computer Science, City University, 2020"></textarea></label>
+<label class="field">Skills, separated by commas<input id="skills" class="input" type="text" placeholder="Figma, HTML, CSS, Public speaking" autocomplete="off" /></label>
+<div class="controls"><button type="button" class="btn" id="go"><Icon name="file-text" size={16} />Make resume PDF</button></div>
+<p class="muted">Your details stay in this page. The PDF is built on your device. Letters outside the basic Latin set (such as Tamil or Chinese) cannot be drawn by the built in PDF fonts.</p>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import { wrapText, firstBadChar } from '../scripts/pdf-utils';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement>(id).value.trim();
+  $('go').addEventListener('click', async () => {
+    const status = $('status');
+    try {
+      if (!val('name')) throw new Error('Type your name first.');
+      const all = ['name', 'role', 'email', 'phone', 'place', 'web', 'summary', 'exp', 'edu', 'skills'].map(val).join(' ');
+      const bad = firstBadChar(all);
+      if (bad) throw new Error(`The letter "${bad}" cannot be drawn by the built in PDF fonts. Please use Latin letters.`);
+      const doc = await PDFDocument.create();
+      const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+      const hex = val('accent'), accent = rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4), 16) / 255);
+      const [W, H] = val('paper') === 'letter' ? [612, 792] : [595, 842];
+      const M = 48, maxW = W - M * 2;
+      let page = doc.addPage([W, H]), y = H - M;
+      const need = (h: number) => { if (y - h < M) { page = doc.addPage([W, H]); y = H - M; } };
+      const text = (t: string, x: number, size: number, font = reg, color = rgb(0.1, 0.1, 0.1)) => page.drawText(t, { x, y, size, font, color });
+      const para = (t: string, size: number, x = M, width = maxW, font = reg, lead = 1.35) => {
+        for (const ln of wrapText(font, t, size, width)) { need(size * lead); y -= size * lead; text(ln, x, size, font); }
+      };
+      const heading = (t: string) => {
+        need(34); y -= 22; text(t.toUpperCase(), M, 10.5, bold, accent); y -= 5;
+        page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: accent });
+      };
+      // Header
+      y -= 26; text(val('name'), M, 26, bold);
+      if (val('role')) { y -= 20; text(val('role'), M, 13, reg, accent); }
+      const contact = [val('email'), val('phone'), val('place'), val('web')].filter(Boolean).join('   |   ');
+      if (contact) { y -= 18; for (const ln of wrapText(reg, contact, 9.5, maxW)) { text(ln, M, 9.5); y -= 13; } y += 13; }
+      if (val('summary')) { heading('Profile'); y -= 2; para(val('summary'), 10.5); }
+      const blocks = (id: string) => val(id).split(/\n\s*\n/).map((b) => b.split('\n').map((s) => s.trim()).filter(Boolean)).filter((b) => b.length);
+      for (const [title, id] of [['Experience', 'exp'], ['Education', 'edu']] as const) {
+        const bl = blocks(id); if (!bl.length) continue;
+        heading(title);
+        for (const b of bl) {
+          need(40); y -= 6; para(b[0], 11, M, maxW, bold);
+          for (const li of b.slice(1)) {
+            const lines = wrapText(reg, li.replace(/^[-*•]\s*/, ''), 10.5, maxW - 14);
+            lines.forEach((ln, i) => { need(14); y -= 14; if (i === 0) page.drawCircle({ x: M + 4, y: y + 3.5, size: 1.6, color: accent }); text(ln, M + 14, 10.5); });
+          }
+        }
+      }
+      if (val('skills')) { heading('Skills'); y -= 2; para(val('skills').split(',').map((s) => s.trim()).filter(Boolean).join('   |   '), 10.5); }
+      doc.setTitle(`${val('name')} resume`); doc.setAuthor(val('name'));
+      const bytes = await doc.save();
+      downloadBlob('resume.pdf', new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', `Your resume is ready: ${doc.getPageCount()} page${doc.getPageCount() === 1 ? '' : 's'}.`);
+    } catch (err) { setStatus(status, 'error', (err as Error).message); }
+  });
+</script>
