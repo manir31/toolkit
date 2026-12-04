@@ -828,3 +828,9 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
 .textarea.mono { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
 .field.check { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
 .field.check input { width: 20px; height: 20px; accent-color: var(--color-primary-action); }
+.demo-stage { display: grid; place-items: center; min-height: 220px; margin: var(--space-4) 0; padding: var(--space-6); background: var(--color-bg-secondary); border: 2px solid var(--ink); border-radius: var(--radius-md); }
+.demo-box { width: 160px; height: 160px; background: #c9b8ff; border: 2px solid #0a0a0a; border-radius: 16px; }
+.sig-stage { place-items: start; background: #ffffff; color: #222222; }
+.swatch-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2); margin: var(--space-4) 0; }
+.swatch-row > div { height: 88px; border: 2px solid var(--ink); border-radius: var(--radius-md); }
+.split > .panel:only-child { grid-column: 1 / -1; }

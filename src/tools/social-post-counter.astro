@@ -1,0 +1,64 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Your post<textarea id="t" class="textarea" rows="5" spellcheck="false">Launching something new today. Free tools that run right in your browser. #buildinpublic</textarea></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const ids = ["t"] as string[];
+  const read = () => Object.fromEntries(ids.map((id) => {
+    const el = $<HTMLInputElement | HTMLSelectElement>(id);
+    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
+  })) as Record<string, any>;
+  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
+  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
+  type Row = [string, string, boolean?];
+
+  function compute(v: Record<string, any>): Row[] {
+    const n = [...String(v.t)].length;
+    const left = (max: number) => (max - n >= 0 ? `${fmt(max - n, 0)} left` : `${fmt(n - max, 0)} too long`);
+    return [['Characters', fmt(n, 0), true], ['X post (280)', left(280)], ['Threads (500)', left(500)], ['Bluesky (300)', left(300)], ['LinkedIn post (3,000)', left(3000)], ['Instagram caption (2,200)', left(2200)], ['Facebook post (63,206)', left(63206)], ['Words', fmt(String(v.t).trim() ? String(v.t).trim().split(/\s+/).length : 0, 0)]];
+  }
+
+  function render() {
+    const box = $('results');
+    try {
+      const rows = compute(read());
+      box.replaceChildren(...rows.map(([label, value, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }));
+      clearStatus(status);
+    } catch (e) {
+      box.replaceChildren();
+      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+    }
+  }
+  ids.forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      render();
+    });
+    el.addEventListener('change', render);
+  });
+  render();
+</script>
