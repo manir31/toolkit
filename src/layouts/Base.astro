@@ -103,7 +103,11 @@ const searchIndex = tools.map((t) => ({
               <SearchBox id="header-search" />
             </div>
           )}
-          <span class="header-tag">Free. Private. Runs on your device.</span>
+          <div class="header-actions">
+            <a class="local-badge" href="/privacy/" title="Your files never leave this device"><span class="dot" aria-hidden="true"></span>Local<span class="local-long"> · Runs on your device</span></a>
+            <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to dark theme"><Icon name="moon" size={18} /></button>
+            <a class="icon-btn" href="/contact/" aria-label="Contact"><Icon name="mail" size={18} /></a>
+          </div>
         </header>
 
         <main class="page" id="content" data-tool-slug={currentTool}>
@@ -134,6 +138,21 @@ const searchIndex = tools.map((t) => ({
     {dynamicCards && <CardTemplates />}
     <script>
       import '../scripts/app';
+      import { getSettings, saveSettings } from '../scripts/store';
+      const tt = document.getElementById('theme-toggle')!;
+      const isDark = () => document.documentElement.dataset.theme === 'dark';
+      const paint = () => {
+        tt.setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme');
+        tt.querySelector('svg')!.innerHTML = isDark()
+          ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>'
+          : '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>';
+      };
+      tt.addEventListener('click', () => {
+        saveSettings({ ...getSettings(), theme: isDark() ? 'light' : 'dark' });
+        (window as any).__applyTheme?.();
+        paint();
+      });
+      paint();
       const btn = document.getElementById('collapse-btn')!;
       const root = document.documentElement;
       const sync = () => {
