@@ -33,7 +33,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
         const soon = toolsIn(c.slug).length - ready.length;
         return (
           <details class="nav-group" open={currentCategory === c.slug}>
-            <summary>
+            <summary data-href={`/${c.slug}/`}>
               <span class="cat-icon sm" data-category={c.slug}><ArtIcon name={`cat-${c.slug}`} size={22} /></span>
               {c.name}
               <span class="nav-count" aria-label={`${ready.length} live tools`}>{ready.length}</span>
@@ -58,3 +58,18 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
     <a class="nav-link" href="/settings/" aria-current={here('/settings/')}><span class="nav-ico"><ArtIcon name="nav-settings" size={22} /></span>Settings</a>
   </nav>
 </aside>
+
+<script>
+  // Clicking a category opens its page on the right, like a normal link.
+  // Keyboard users get the same on Enter and Space because summary clicks fire for both.
+  document.querySelectorAll<HTMLElement>('.nav-group > summary[data-href]').forEach((s) => {
+    s.addEventListener('click', (e) => {
+      e.preventDefault();
+      const href = s.dataset.href!;
+      if (location.pathname === href) {
+        const d = s.parentElement as HTMLDetailsElement;
+        d.open = !d.open;
+      } else location.href = href;
+    });
+  });
+</script>
