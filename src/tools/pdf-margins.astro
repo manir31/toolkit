@@ -1,0 +1,96 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+
+<div id="work" hidden>
+  <p class="muted" id="info"></p>
+  <div class="field-grid">
+    <label class="field">Top (points)
+      <input id="top" class="input" type="number" value="36" min="0" max="400" />
+    </label>
+    <label class="field">Bottom (points)
+      <input id="bottom" class="input" type="number" value="36" min="0" max="400" />
+    </label>
+    <label class="field">Left (points)
+      <input id="left" class="input" type="number" value="36" min="0" max="400" />
+    </label>
+    <label class="field">Right (points)
+      <input id="right" class="input" type="number" value="36" min="0" max="400" />
+    </label>
+  </div>
+  <p class="muted">72 points is one inch.</p>
+  <div class="controls">
+    <button type="button" class="btn" id="go"><Icon name="frame" size={16} />Add margins</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import { isPdf } from '../scripts/pdf-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let file: File | null = null;
+  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement>(id)).value;
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const doc = await PDFDocument.load(await f.arrayBuffer());
+        file = f;
+        $('info').textContent = `${f.name}: ${doc.getPageCount()} pages.`;
+        $('work').hidden = false;
+        clearStatus(status);
+      } catch {
+        file = null;
+        $('work').hidden = true;
+        setStatus(status, 'error', `"${f.name}" could not be opened. It may be damaged or protected with a password.`);
+      }
+    },
+    isPdf,
+  );
+  $('clear').addEventListener('click', () => {
+    file = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('go').addEventListener('click', async () => {
+    if (!file) return;
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      let doc = await PDFDocument.load(await file.arrayBuffer());
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      let msg = '';
+      const n = (id: string) => Math.min(400, Math.max(0, Number(val(id)) || 0)), t = n('top'), b = n('bottom'), l = n('left'), r = n('right');
+      const out = await PDFDocument.create();
+      const src = await PDFDocument.load(await file!.arrayBuffer());
+      for (const page of src.getPages()) {
+        const { width, height } = page.getSize();
+        const emb = await out.embedPage(page);
+        const np = out.addPage([width + l + r, height + t + b]);
+        np.drawPage(emb, { x: l, y: b });
+      }
+      doc = out;
+      msg = `Added space around ${out.getPageCount()} pages.`;
+      const bytes = await doc.save();
+      downloadBlob(`${baseName(file.name)}-margins.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', msg);
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'The PDF could not be saved. It may be protected with a password.');
+    } finally {
+      $<HTMLButtonElement>('go').disabled = false;
+    }
+  });
+</script>

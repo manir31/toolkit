@@ -1,0 +1,45 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <div class="field"><span>First file</span>
+    <div class="dropzone" id="za"><input type="file" id="fa" class="dz-input" aria-label="Choose the first file" /><Icon name="file-up" size={28} /><b id="la">Choose the first file</b></div></div>
+  <div class="field"><span>Second file</span>
+    <div class="dropzone" id="zb"><input type="file" id="fb" class="dz-input" aria-label="Choose the second file" /><Icon name="file-up" size={28} /><b id="lb">Choose the second file</b></div></div>
+</div>
+<div class="controls"><button type="button" class="btn" id="go" disabled><Icon name="git-compare" size={16} />Compare files</button></div>
+<pre class="result-box" id="out" hidden style="white-space:pre-wrap;word-break:break-all"></pre>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setupDropzone, setStatus, formatBytes } from '../scripts/tool-utils';
+  import { sha256Hex } from '../scripts/file-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  let a: File | null = null, b: File | null = null;
+  const upd = () => ($<HTMLButtonElement>('go').disabled = !(a && b));
+  setupDropzone($('za'), ([f]) => { a = f; $('la').textContent = f.name; upd(); });
+  setupDropzone($('zb'), ([f]) => { b = f; $('lb').textContent = f.name; upd(); });
+  $('go').addEventListener('click', async () => {
+    if (!a || !b) return;
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      setStatus($('status'), 'info', 'Comparing...');
+      const lines = [`${a.name}: ${formatBytes(a.size)} (${a.size} bytes)`, `${b.name}: ${formatBytes(b.size)} (${b.size} bytes)`];
+      let first = -1;
+      if (a.size <= 512 * 1024 ** 2 && b.size <= 512 * 1024 ** 2) {
+        const CH = 1 << 20, n = Math.min(a.size, b.size);
+        for (let o = 0; o < n && first < 0; o += CH) {
+          const x = new Uint8Array(await a.slice(o, o + CH).arrayBuffer()), y = new Uint8Array(await b.slice(o, o + CH).arrayBuffer());
+          for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) { first = o + i; break; }
+        }
+        if (first < 0 && a.size !== b.size) first = n;
+        lines.push('', first < 0 ? 'The files are identical, byte for byte.' : `The files are different. The first difference is at byte ${first} (hex ${first.toString(16).toUpperCase()}).`);
+      } else lines.push('', 'These files are too large to compare byte by byte here.');
+      if (a.size <= 1024 ** 3 && b.size <= 1024 ** 3) lines.push('', `SHA-256 of the first:  ${await sha256Hex(a)}`, `SHA-256 of the second: ${await sha256Hex(b)}`);
+      $('out').hidden = false; $('out').textContent = lines.join('\n');
+      setStatus($('status'), 'success', first < 0 ? 'Identical.' : 'Different.');
+    } catch (e) { setStatus($('status'), 'error', (e as Error).message || 'Could not compare the files.'); }
+    finally { upd(); }
+  });
+</script>

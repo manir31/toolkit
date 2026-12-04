@@ -1,0 +1,108 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Add text, highlights and boxes to a PDF. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div class="controls">
+    <button type="button" class="btn btn-secondary btn-sm" id="prev"><Icon name="chevron-left" size={16} />Back</button>
+    <span id="pg" class="muted"></span>
+    <button type="button" class="btn btn-secondary btn-sm" id="next">Next<Icon name="chevron-right" size={16} /></button>
+  </div>
+  <div class="field-grid">
+    <label class="field">Tool
+      <select id="tool" class="select"><option value="text">Text (click where it goes)</option><option value="hl">Highlight (drag over text)</option><option value="box">Box (drag)</option></select>
+    </label>
+    <label class="field">Text<input id="txt" class="input" type="text" value="Note" /></label>
+    <label class="field">Text size<input id="size" class="input" type="number" min="6" max="72" value="14" /></label>
+    <label class="field">Colour<input id="color" class="color-input" type="color" value="#d90429" /></label>
+  </div>
+  <div class="stage" style="overflow:auto;max-height:70vh"><canvas id="cv" style="max-width:100%;height:auto;cursor:crosshair;touch-action:none" aria-label="PDF page. Click or drag to add notes."></canvas></div>
+  <div class="controls">
+    <button type="button" class="btn btn-ghost btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo last</button>
+    <button type="button" class="btn" id="go"><Icon name="download" size={16} />Download annotated PDF</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+  import type { PDFDocumentProxy } from 'pdfjs-dist';
+  import { isPdf, openPdfJs, renderPage, closePdf } from '../scripts/pdf-utils';
+  import { toLatin } from '../scripts/doc-pdf';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const SCALE = 1.3;
+  type A = { page: number; type: 'text' | 'hl' | 'box'; x: number; y: number; w: number; h: number; text: string; size: number; color: string };
+  let file: File | null = null, view: PDFDocumentProxy | null = null, n = 1, base: HTMLCanvasElement | null = null;
+  let annots: A[] = [];
+  const cv = $<HTMLCanvasElement>('cv');
+  const hex = (c: string) => rgb(parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255);
+
+  function paint(drag?: { x: number; y: number; w: number; h: number }) {
+    if (!base) return;
+    cv.width = base.width; cv.height = base.height;
+    const x = cv.getContext('2d')!; x.drawImage(base, 0, 0);
+    const draw = (a: { type: string; x: number; y: number; w: number; h: number; text?: string; size?: number; color: string }) => {
+      const px = a.x * SCALE, py = a.y * SCALE, pw = a.w * SCALE, ph = a.h * SCALE;
+      if (a.type === 'hl') { x.globalAlpha = 0.4; x.fillStyle = '#ffe500'; x.fillRect(px, py, pw, ph); x.globalAlpha = 1; }
+      else if (a.type === 'box') { x.strokeStyle = a.color; x.lineWidth = 2; x.strokeRect(px, py, pw, ph); }
+      else { x.fillStyle = a.color; x.font = `${(a.size ?? 14) * SCALE}px Helvetica, Arial, sans-serif`; x.textBaseline = 'top'; x.fillText(a.text ?? '', px, py); }
+    };
+    annots.filter((a) => a.page === n).forEach(draw);
+    if (drag) draw({ type: v('tool'), ...drag, color: v('color') });
+  }
+  async function load() {
+    if (!view) return;
+    base = await renderPage(view, n, SCALE);
+    $('pg').textContent = `Page ${n} of ${view.numPages}`;
+    paint();
+  }
+  const pt = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * cv.width / SCALE, y: ((e.clientY - r.top) / r.height) * cv.height / SCALE }; };
+  let start: { x: number; y: number } | null = null;
+  cv.addEventListener('pointerdown', (e) => { start = pt(e); cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (!start || v('tool') === 'text') return; const p = pt(e); paint({ x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) }); });
+  cv.addEventListener('pointerup', (e) => {
+    if (!start) return;
+    const p = pt(e), t = v('tool') as A['type'], size = Number(v('size')) || 14;
+    if (t === 'text') { if (v('txt').trim()) annots.push({ page: n, type: 'text', x: start.x, y: start.y, w: 0, h: size, text: v('txt'), size, color: v('color') }); }
+    else { const w = Math.abs(p.x - start.x), h = Math.abs(p.y - start.y); if (w > 3 && h > 3) annots.push({ page: n, type: t, x: Math.min(start.x, p.x), y: Math.min(start.y, p.y), w, h, text: '', size: 0, color: v('color') }); }
+    start = null; paint();
+  });
+  $('undo').addEventListener('click', () => { const i = annots.map((a) => a.page).lastIndexOf(n); if (i >= 0) annots.splice(i, 1); paint(); });
+  $('prev').addEventListener('click', () => { if (view && n > 1) { n--; load(); } });
+  $('next').addEventListener('click', () => { if (view && n < view.numPages) { n++; load(); } });
+  setupDropzone($('zone'), async ([f]) => {
+    clearStatus($('status'));
+    try { if (view) await closePdf(view); view = await openPdfJs(f); file = f; n = 1; annots = []; $('work').hidden = false; await load(); }
+    catch (e) { $('work').hidden = true; setStatus($('status'), 'error', (e as Error).message); }
+  }, isPdf);
+  $('clear').addEventListener('click', () => { annots = []; file = null; $('work').hidden = true; clearStatus($('status')); });
+  $('go').addEventListener('click', async () => {
+    if (!file) return;
+    if (!annots.length) return setStatus($('status'), 'error', 'Add at least one note first.');
+    $<HTMLButtonElement>('go').disabled = true;
+    try {
+      const doc = await PDFDocument.load(await file.arrayBuffer());
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const pages = doc.getPages();
+      for (const a of annots) {
+        const pg = pages[a.page - 1]; if (!pg) continue;
+        const H = pg.getHeight();
+        if (a.type === 'hl') pg.drawRectangle({ x: a.x, y: H - a.y - a.h, width: a.w, height: a.h, color: rgb(1, 0.9, 0), opacity: 0.4 });
+        else if (a.type === 'box') pg.drawRectangle({ x: a.x, y: H - a.y - a.h, width: a.w, height: a.h, borderColor: hex(a.color), borderWidth: 1.5 });
+        else pg.drawText(toLatin(a.text), { x: a.x, y: H - a.y - a.size * 0.9, size: a.size, font, color: hex(a.color) });
+      }
+      downloadBlob(`${baseName(file.name)}-annotated.pdf`, new Blob([(await doc.save()) as BlobPart], { type: 'application/pdf' }));
+      setStatus($('status'), 'success', `Saved with ${annots.length} note${annots.length === 1 ? '' : 's'}.`);
+    } catch (e) { setStatus($('status'), 'error', (e as Error).message || 'Could not save the PDF.'); }
+    finally { $<HTMLButtonElement>('go').disabled = false; }
+  });
+</script>

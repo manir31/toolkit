@@ -1,0 +1,97 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Base size (px)
+    <input id="base" class="input" type="number" value="16" />
+  </label>
+  <label class="field">Ratio
+    <select id="ratio" class="select"><option value="1.125">Major second (1.125)</option><option value="1.2">Minor third (1.2)</option><option value="1.25">Major third (1.25)</option><option value="1.333">Perfect fourth (1.333)</option><option value="1.5">Perfect fifth (1.5)</option><option value="1.618">Golden ratio (1.618)</option></select>
+  </label>
+  <label class="field">Steps below the base
+    <input id="down" class="input" type="number" value="2" />
+  </label>
+  <label class="field">Steps above the base
+    <input id="up" class="input" type="number" value="6" />
+  </label>
+</div>
+<div>
+  <textarea id="input" hidden></textarea><button type="button" id="example" hidden></button><button type="button" id="clear" hidden></button>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Sizes</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  async function transform(text: string): Promise<string> {
+    const base = Math.max(1, num('base') || 16), r = Number(val('ratio')), down = Math.min(6, Math.max(0, Math.floor(num('down')))), up = Math.min(12, Math.max(0, Math.floor(num('up'))));
+    const names = ['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', '9xl'];
+    const rows: string[] = [], css: string[] = [':root {'];
+    for (let i = up; i >= -down; i--) {
+      const px = base * Math.pow(r, i), rem = px / 16, name = i === 0 ? 'base' : i > 0 ? (names[3 + i - 1] ?? `step-${i}`) : (names[2 + i] ?? `step${i}`);
+      rows.push(`${name.padEnd(8)} ${(+px.toFixed(2)).toString().padStart(7)} px   ${(+rem.toFixed(3)).toString().padStart(6)} rem`);
+      css.push(`  --text-${name}: ${+rem.toFixed(3)}rem; /* ${+px.toFixed(1)}px */`);
+    }
+    css.push('}');
+    return rows.join('\n') + '\n\n' + css.join('\n');
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['base', 'ratio', 'down', 'up'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = ``;
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('type-scale.css', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

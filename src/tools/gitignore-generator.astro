@@ -1,0 +1,62 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<fieldset class="field" style="border:0;padding:0"><legend>Pick what you use</legend>
+  <div class="field-grid" id="picks"></div>
+</fieldset>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head"><label for="extra">Extra lines (optional)</label></div>
+    <textarea id="extra" class="textarea mono" rows="4" spellcheck="false" placeholder="my-folder/"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><label for="out">.gitignore</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="dl"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="out" class="textarea mono" rows="14" readonly spellcheck="false"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { copyText, downloadText } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const SETS: Record<string, [string, string]> = {
+    node: ['Node.js', 'node_modules/\nnpm-debug.log*\nyarn-error.log*\n.npm/\n.eslintcache\ncoverage/\n*.tsbuildinfo'],
+    build: ['Build output', 'dist/\nbuild/\nout/\n.next/\n.nuxt/\n.astro/\n.cache/\n.parcel-cache/'],
+    python: ['Python', '__pycache__/\n*.py[cod]\n.venv/\nvenv/\n.pytest_cache/\n.mypy_cache/\n*.egg-info/\n.ipynb_checkpoints/'],
+    java: ['Java', '*.class\n*.jar\n*.war\ntarget/\n.gradle/\nbuild/'],
+    dotnet: ['.NET', 'bin/\nobj/\n*.user\n*.suo\n.vs/\npackages/'],
+    go: ['Go', '*.exe\n*.test\n*.out\nvendor/\ngo.work'],
+    rust: ['Rust', 'target/\n**/*.rs.bk\nCargo.lock'],
+    php: ['PHP', 'vendor/\n*.log\ncomposer.phar'],
+    ruby: ['Ruby', '*.gem\n.bundle/\nvendor/bundle/\nlog/\ntmp/'],
+    env: ['Secrets and env files', '.env\n.env.*\n!.env.example\n*.pem\n*.key'],
+    macos: ['macOS', '.DS_Store\n.AppleDouble\n.LSOverride\n._*'],
+    windows: ['Windows', 'Thumbs.db\nehthumbs.db\nDesktop.ini\n$RECYCLE.BIN/'],
+    linux: ['Linux', '*~\n.directory\n.Trash-*'],
+    vscode: ['VS Code', '.vscode/*\n!.vscode/settings.json\n!.vscode/extensions.json'],
+    jetbrains: ['JetBrains IDEs', '.idea/\n*.iml\n*.iws'],
+    logs: ['Logs and temp files', '*.log\n*.tmp\n*.swp\n*.bak'],
+  };
+  const picks = $('picks');
+  Object.entries(SETS).forEach(([id, [name]]) => {
+    const l = document.createElement('label'); l.className = 'field check';
+    const c = document.createElement('input'); c.type = 'checkbox'; c.id = 'p-' + id; c.checked = ['node', 'build', 'env', 'macos'].includes(id);
+    c.addEventListener('change', render); l.append(c, ' ' + name); picks.append(l);
+  });
+  function render() {
+    const parts = Object.entries(SETS).filter(([id]) => $<HTMLInputElement>('p-' + id).checked).map(([, [name, body]]) => `# ${name}\n${body}`);
+    const extra = $<HTMLTextAreaElement>('extra').value.trim();
+    if (extra) parts.push(`# Mine\n${extra}`);
+    $<HTMLTextAreaElement>('out').value = parts.join('\n\n') + (parts.length ? '\n' : '');
+  }
+  $('extra').addEventListener('input', render);
+  $('copy').addEventListener('click', () => copyText($<HTMLTextAreaElement>('out').value, $('status')));
+  $('dl').addEventListener('click', () => downloadText('.gitignore', $<HTMLTextAreaElement>('out').value));
+  render();
+</script>

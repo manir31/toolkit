@@ -1,0 +1,108 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">Fix light and colour, turn or flip it, then save. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div class="stage"><canvas id="cv" style="max-width:100%;max-height:60vh;height:auto" aria-label="Your edited picture"></canvas></div>
+  <div class="field-grid">
+    <label class="field">Brightness: <b id="bright-label">100</b>
+      <input id="bright" class="range" type="range" min="20" max="200" value="100" />
+    </label>
+    <label class="field">Contrast: <b id="contrast-label">100</b>
+      <input id="contrast" class="range" type="range" min="20" max="200" value="100" />
+    </label>
+    <label class="field">Colour strength: <b id="sat-label">100</b>
+      <input id="sat" class="range" type="range" min="0" max="250" value="100" />
+    </label>
+    <label class="field">Warmth (hue): <b id="hue-label">0</b>
+      <input id="hue" class="range" type="range" min="-180" max="180" value="0" />
+    </label>
+    <label class="field">Blur: <b id="blur-label">0</b>
+      <input id="blur" class="range" type="range" min="0" max="20" value="0" />
+    </label>
+    <label class="field">Black and white: <b id="gray-label">0</b>
+      <input id="gray" class="range" type="range" min="0" max="100" value="0" />
+    </label>
+    <label class="field">Sepia: <b id="sepia-label">0</b>
+      <input id="sepia" class="range" type="range" min="0" max="100" value="0" />
+    </label>
+    <label class="field">Save as
+      <select id="fmt" class="select"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select>
+    </label>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn btn-secondary btn-sm" id="left"><Icon name="rotate-ccw" size={16} />Turn left</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="right"><Icon name="rotate-cw" size={16} />Turn right</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="fh"><Icon name="flip-horizontal" size={16} />Flip across</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="fv"><Icon name="flip-vertical" size={16} />Flip up and down</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="reset"><Icon name="rotate-ccw" size={16} />Reset</button>
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob, extFor, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const IDS = ['bright', 'contrast', 'sat', 'hue', 'blur', 'gray', 'sepia'];
+  const DEFAULTS: Record<string, string> = { bright: '100', contrast: '100', sat: '100', hue: '0', blur: '0', gray: '0', sepia: '0' };
+  let img: Loaded | null = null;
+  let name = 'photo';
+  let rot = 0, fh = false, fv = false;
+
+  function render() {
+    if (!img) return;
+    const sw = rot % 2 ? img.height : img.width, sh = rot % 2 ? img.width : img.height;
+    const c = $<HTMLCanvasElement>('cv');
+    c.width = sw; c.height = sh;
+    const x = c.getContext('2d')!;
+    x.filter = `brightness(${v('bright')}%) contrast(${v('contrast')}%) saturate(${v('sat')}%) hue-rotate(${v('hue')}deg) blur(${v('blur')}px) grayscale(${v('gray')}%) sepia(${v('sepia')}%)`;
+    x.translate(sw / 2, sh / 2);
+    x.rotate((rot * Math.PI) / 2);
+    x.scale(fh ? -1 : 1, fv ? -1 : 1);
+    x.drawImage(img.source, -img.width / 2, -img.height / 2);
+  }
+  IDS.forEach((id) => $(id).addEventListener('input', () => { $(id + '-label').textContent = v(id); render(); }));
+  $('left').addEventListener('click', () => { rot = (rot + 3) % 4; render(); });
+  $('right').addEventListener('click', () => { rot = (rot + 1) % 4; render(); });
+  $('fh').addEventListener('click', () => { if (rot % 2) fv = !fv; else fh = !fh; render(); });
+  $('fv').addEventListener('click', () => { if (rot % 2) fh = !fh; else fv = !fv; render(); });
+  $('reset').addEventListener('click', () => {
+    rot = 0; fh = false; fv = false;
+    IDS.forEach((id) => { $<HTMLInputElement>(id).value = DEFAULTS[id]; $(id + '-label').textContent = DEFAULTS[id]; });
+    render();
+  });
+  setupDropzone($('zone'), async (files) => {
+    clearStatus($('status'));
+    try {
+      img?.close();
+      img = await loadImage(files[0]);
+      name = files[0].name.replace(/\.[^.]+$/, '') || 'photo';
+      $('work').hidden = false;
+      $('reset').click();
+    } catch (e) {
+      setStatus($('status'), 'error', (e as Error).message || 'Could not open that picture.');
+    }
+  }, (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+  $('save').addEventListener('click', async () => {
+    const type = v('fmt');
+    const src = $<HTMLCanvasElement>('cv');
+    let out = src;
+    if (type === 'image/jpeg') {
+      out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+      const x = out.getContext('2d')!; x.fillStyle = '#ffffff'; x.fillRect(0, 0, out.width, out.height); x.drawImage(src, 0, 0);
+    }
+    const blob = await canvasToBlob(out, type, 0.92);
+    if (!blob) { setStatus($('status'), 'error', 'This browser could not save that picture.'); return; }
+    downloadBlob(`${name}-edited.${extFor(blob.type)}`, blob);
+    setStatus($('status'), 'success', 'Your picture is saved.');
+  });
+</script>

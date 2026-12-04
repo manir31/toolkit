@@ -1,0 +1,128 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">See what is inside a PDF: version, pages, fonts, pictures, colours, files and size. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div id="report"></div>
+  <div class="controls">
+    <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy report</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { PDFDocument, PDFName, PDFDict, PDFRawStream, PDFArray, PDFStream, PDFString, PDFHexString } from 'pdf-lib';
+  import { isPdf, openPdfJs, closePdf } from '../scripts/pdf-utils';
+  import { setupDropzone, setStatus, clearStatus, formatBytes, copyText } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let text = '';
+
+  const mm = (pt: number) => Math.round((pt / 72) * 25.4);
+  const NAMES: [string, number, number][] = [['A3', 297, 420], ['A4', 210, 297], ['A5', 148, 210], ['Letter', 216, 279], ['Legal', 216, 356], ['Tabloid', 279, 432]];
+  const sizeName = (w: number, h: number) => { const [a, b] = [mm(w), mm(h)].sort((x, y) => x - y); const hit = NAMES.find(([, x, y]) => Math.abs(x - a) <= 3 && Math.abs(y - b) <= 3); return hit ? hit[0] : ''; };
+  const nameOf = (o: unknown) => (o instanceof PDFName ? o.decodeText() : '');
+
+  function section(title: string, rows: [string, string][]) {
+    const h = document.createElement('h2'); h.className = 'panel-head'; h.textContent = title;
+    const wrap = document.createElement('div'); wrap.className = 'table-wrap'; wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', title);
+    const t = document.createElement('table'); t.className = 'data-table';
+    const tb = document.createElement('tbody');
+    rows.forEach(([k, v]) => { const tr = document.createElement('tr'); const a = document.createElement('th'); a.scope = 'row'; a.textContent = k; const b = document.createElement('td'); b.textContent = v; tr.append(a, b); tb.append(tr); });
+    t.append(tb); wrap.append(t);
+    $('report').append(h, wrap);
+    text += `${title}\n${rows.map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n\n`;
+  }
+
+  setupDropzone($('zone'), async ([f]) => {
+    clearStatus(status); $('report').replaceChildren(); text = '';
+    try {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      const head = new TextDecoder('latin1').decode(buf.slice(0, 1024));
+      const ver = head.match(/%PDF-(\d\.\d)/)?.[1] ?? 'unknown';
+      let doc: PDFDocument;
+      try { doc = await PDFDocument.load(buf); } catch { doc = await PDFDocument.load(buf, { ignoreEncryption: true }); }
+      const encrypted = doc.isEncrypted;
+      const ctx = doc.context;
+      const pages = doc.getPages();
+
+      // Walk every object once to count fonts, pictures, colour spaces and where the bytes go.
+      const fonts = new Map<string, string>(), cs = new Map<string, number>();
+      const bytes: Record<string, number> = { Pictures: 0, Fonts: 0, 'Page content': 0, 'Other pictures and forms': 0, Other: 0 };
+      let images = 0, annots = 0, forms = 0;
+      const biggest: { what: string; n: number }[] = [];
+      for (const [, obj] of ctx.enumerateIndirectObjects()) {
+        const dict = obj instanceof PDFStream ? obj.dict : obj instanceof PDFDict ? obj : null;
+        if (!dict) continue;
+        const type = nameOf(dict.get(PDFName.of('Type'))), sub = nameOf(dict.get(PDFName.of('Subtype')));
+        if (type === 'Font' && dict.has(PDFName.of('BaseFont'))) {
+          const base = nameOf(dict.get(PDFName.of('BaseFont'))).replace(/^[A-Z]{6}\+/, '');
+          if (base && sub !== 'CIDFontType0' && sub !== 'CIDFontType2') fonts.set(base, sub || 'Font');
+        }
+        if (type === 'Annot' || (sub && /^(Link|Widget|Text|Highlight|FreeText|Stamp)$/.test(sub) && !(obj instanceof PDFStream))) { annots++; if (sub === 'Widget') forms++; }
+        if (obj instanceof PDFStream) {
+          const len = obj instanceof PDFRawStream ? obj.contents.length : 0;
+          let kind = 'Other';
+          if (sub === 'Image') {
+            images++; kind = 'Pictures';
+            const c = dict.get(PDFName.of('ColorSpace'));
+            const label = c instanceof PDFName ? c.decodeText() : c instanceof PDFArray ? nameOf(c.get(0)) : '';
+            if (label) cs.set(label, (cs.get(label) ?? 0) + 1);
+          } else if (dict.has(PDFName.of('Length1')) || dict.has(PDFName.of('Length2')) || /^(Type1C|CIDFontType0C|OpenType)$/.test(sub)) kind = 'Fonts';
+          else if (sub === 'Form') kind = 'Other pictures and forms';
+          else if (type === '' && sub === '') kind = 'Page content';
+          bytes[kind] += len;
+          biggest.push({ what: `${kind}${sub ? ' (' + sub + ')' : ''}`, n: len });
+        }
+      }
+      const pg = pages.map((p, i) => { const { width, height } = p.getSize(); return [i + 1, width, height, p.getRotation().angle] as const; });
+      const uniq = new Map<string, number>();
+      pg.forEach(([, w, h]) => { const k = `${mm(w)} by ${mm(h)} mm ${sizeName(w, h) ? '(' + sizeName(w, h) + ')' : ''}`.trim(); uniq.set(k, (uniq.get(k) ?? 0) + 1); });
+
+      // Attachments and bookmarks come from the reading library, which already understands them.
+      let attach: string[] = [], marks = 0;
+      try {
+        const v = await openPdfJs(f);
+        const a = await v.getAttachments();
+        attach = a ? Object.values(a as Record<string, { filename: string; content: Uint8Array }>).map((x) => `${x.filename} (${formatBytes(x.content.length)})`) : [];
+        const o = await v.getOutline(); marks = o ? o.length : 0;
+        await closePdf(v);
+      } catch { /* a file that only the editing library can read still gets a report */ }
+
+      const info = (k: string) => { const v = ctx.lookup(ctx.trailerInfo.Info as never, PDFDict) as PDFDict | undefined; const x = v?.get(PDFName.of(k)); return x instanceof PDFString || x instanceof PDFHexString ? x.decodeText() : ''; };
+      section('Overview', [
+        ['File', `${f.name}, ${formatBytes(f.size)}`],
+        ['PDF version', ver],
+        ['Pages', String(pages.length)],
+        ['Protected with a password', encrypted ? 'Yes' : 'No'],
+        ['Title', info('Title') || 'None'], ['Author', info('Author') || 'None'], ['Made with', info('Producer') || info('Creator') || 'Unknown'],
+        ['Tagged for screen readers', doc.catalog.has(PDFName.of('MarkInfo')) ? 'Yes' : 'No'],
+      ]);
+      section('Page sizes', [...uniq.entries()].map(([k, v]) => [k, `${v} page${v === 1 ? '' : 's'}`] as [string, string]));
+      section('Structure', [
+        ['Objects in the file', String(ctx.enumerateIndirectObjects().length)],
+        ['Pictures', String(images)], ['Links and notes', String(annots)], ['Form fields', String(forms)], ['Bookmarks', String(marks)],
+        ['Attached files', attach.length ? attach.join(', ') : 'None'],
+      ]);
+      section('Fonts', fonts.size ? [...fonts.entries()].map(([k, v]) => [k, v] as [string, string]) : [['Fonts', 'None found']]);
+      section('Picture colour spaces', cs.size ? [...cs.entries()].map(([k, v]) => [k, `${v} picture${v === 1 ? '' : 's'}`] as [string, string]) : [['Pictures', 'None found']]);
+      const total = Object.values(bytes).reduce((a, b) => a + b, 0) || 1;
+      section('Where the size goes', Object.entries(bytes).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, `${formatBytes(v)} (${Math.round((v / total) * 100)}%)`] as [string, string]));
+      section('Biggest parts', biggest.sort((a, b) => b.n - a.n).slice(0, 5).map((b) => [b.what, formatBytes(b.n)] as [string, string]));
+      $('work').hidden = false;
+      setStatus(status, 'success', `Read ${f.name}.`);
+    } catch (e) {
+      $('work').hidden = true;
+      setStatus(status, 'error', (e as Error).message || `"${f.name}" could not be opened. It may be damaged.`);
+    }
+  }, isPdf);
+  $('copy').addEventListener('click', () => copyText(text, status));
+  $('clear').addEventListener('click', () => { $('work').hidden = true; $('report').replaceChildren(); clearStatus(status); });
+</script>

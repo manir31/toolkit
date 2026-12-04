@@ -1,0 +1,57 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+</div>
+<div id="work" hidden>
+  <div class="stat-grid" id="stats"></div>
+  <div class="table-wrap size-table" tabindex="0" role="region" aria-label="Details table"><table class="data-table" id="tbl"><thead><tr><th>Page</th><th>Words</th><th>Characters</th></tr></thead><tbody></tbody></table></div>
+  <div class="controls"><button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button></div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { isPdf, openPdfJs, closePdf } from '../scripts/pdf-utils';
+  import { setupDropzone, setStatus, clearStatus, nextFrame } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  setupDropzone($('zone'), async ([f]) => {
+    clearStatus(status);
+    try {
+      const doc = await openPdfJs(f);
+      const rows: [number, number, number][] = [];
+      let words = 0, chars = 0;
+      for (let p = 1; p <= doc.numPages; p++) {
+        setStatus(status, 'info', `Reading page ${p} of ${doc.numPages}...`);
+        await nextFrame();
+        const tc = await (await doc.getPage(p)).getTextContent();
+        const text = tc.items.map((i) => ('str' in i ? i.str : '')).join(' ').replace(/\s+/g, ' ').trim();
+        const w = text ? text.split(' ').length : 0;
+        rows.push([p, w, text.length]); words += w; chars += text.length;
+      }
+      const n = doc.numPages;
+      await closePdf(doc);
+      const mins = Math.max(1, Math.round(words / 230));
+      $('stats').innerHTML = '';
+      [['Pages', n], ['Words', words], ['Characters', chars], ['Reading time', `${mins} min`]].forEach(([k, v]) => {
+        const d = document.createElement('div'); d.className = 'stat';
+        const b = document.createElement('b'); b.textContent = String(v);
+        const s = document.createElement('span'); s.textContent = String(k);
+        d.append(b, s); $('stats').append(d);
+      });
+      const tb = $('tbl').querySelector('tbody')!; tb.replaceChildren();
+      rows.forEach((r) => { const tr = document.createElement('tr'); r.forEach((v) => { const td = document.createElement('td'); td.textContent = String(v); tr.append(td); }); tb.append(tr); });
+      $('work').hidden = false;
+      setStatus(status, 'success', words ? `${words} words on ${n} pages.` : 'No text found. A scanned PDF holds pictures of text, not real text.');
+    } catch (e) {
+      $('work').hidden = true;
+      setStatus(status, 'error', (e as Error).message || 'Could not read this PDF.');
+    }
+  }, isPdf);
+  $('clear').addEventListener('click', () => { $('work').hidden = true; clearStatus(status); });
+</script>

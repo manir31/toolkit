@@ -1,0 +1,81 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <Icon name="file-up" size={32} />
+  <b>Drop a PDF here or tap to choose</b>
+  <span class="muted">Read it right here, or show it full screen like slides. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div class="controls">
+    <button type="button" class="btn btn-secondary btn-sm" id="prev"><Icon name="chevron-left" size={16} />Back</button>
+    <label class="field" style="flex-direction:row;align-items:center;gap:.4rem">Page
+      <input id="num" class="input" type="number" min="1" value="1" style="width:5rem" inputmode="numeric" aria-label="Page number" />
+      <span id="of" class="muted"></span>
+    </label>
+    <button type="button" class="btn btn-secondary btn-sm" id="next">Next<Icon name="chevron-right" size={16} /></button>
+    <button type="button" class="btn btn-secondary btn-sm" id="zout"><Icon name="zoom-out" size={16} />Smaller</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="zin"><Icon name="zoom-in" size={16} />Bigger</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="pres"><Icon name="presentation" size={16} />Full screen</button>
+  </div>
+  <div class="stage" id="stage" tabindex="0" style="overflow:auto;max-height:75vh;background:#fff" aria-label="PDF page, use the arrow keys to change page">
+    <canvas id="cv" style="display:block;margin:auto;max-width:100%;height:auto" aria-label="The PDF page"></canvas>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { isPdf, openPdfJs, renderPage, closePdf } from '../scripts/pdf-utils';
+  import { setupDropzone, setStatus, clearStatus } from '../scripts/tool-utils';
+  import type { PDFDocumentProxy } from 'pdfjs-dist';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const cv = $<HTMLCanvasElement>('cv');
+  let doc: PDFDocumentProxy | null = null;
+  let n = 1, zoom = 1.4, busy = false, again = false;
+
+  async function show() {
+    if (!doc) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      const full = !!document.fullscreenElement;
+      let scale = zoom;
+      if (full) { const p = await doc.getPage(n); const v = p.getViewport({ scale: 1 }); scale = Math.min(window.innerWidth / v.width, window.innerHeight / v.height) * Math.min(2, window.devicePixelRatio || 1); }
+      const c = await renderPage(doc, n, scale * Math.min(2, window.devicePixelRatio || 1) / (full ? Math.min(2, window.devicePixelRatio || 1) : 1));
+      cv.width = c.width; cv.height = c.height;
+      cv.getContext('2d')!.drawImage(c, 0, 0);
+      cv.style.maxHeight = full ? '100vh' : '';
+      $<HTMLInputElement>('num').value = String(n);
+      $('of').textContent = `of ${doc.numPages}`;
+    } finally { busy = false; if (again) { again = false; show(); } }
+  }
+  const go = (d: number) => { if (!doc) return; n = Math.min(doc.numPages, Math.max(1, n + d)); show(); };
+  setupDropzone($('zone'), async ([f]) => {
+    clearStatus($('status'));
+    try {
+      if (doc) await closePdf(doc);
+      doc = await openPdfJs(f); n = 1;
+      $<HTMLInputElement>('num').max = String(doc.numPages);
+      $('work').hidden = false; show();
+    } catch (e) { $('work').hidden = true; setStatus($('status'), 'error', (e as Error).message); }
+  }, isPdf);
+  $('prev').addEventListener('click', () => go(-1));
+  $('next').addEventListener('click', () => go(1));
+  $('zin').addEventListener('click', () => { zoom = Math.min(4, zoom * 1.25); show(); });
+  $('zout').addEventListener('click', () => { zoom = Math.max(0.4, zoom * 0.8); show(); });
+  $('num').addEventListener('change', () => { if (!doc) return; n = Math.min(doc.numPages, Math.max(1, Number($<HTMLInputElement>('num').value) || 1)); show(); });
+  $('pres').addEventListener('click', () => { $('stage').requestFullscreen?.().catch(() => setStatus($('status'), 'error', 'Your browser would not go full screen.')); });
+  document.addEventListener('fullscreenchange', () => {
+    const s = $('stage');
+    s.style.maxHeight = document.fullscreenElement ? 'none' : '75vh';
+    s.style.display = document.fullscreenElement ? 'flex' : '';
+    s.style.alignItems = 'center';
+    show();
+  });
+  $('stage').addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); }
+    if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+  });
+</script>

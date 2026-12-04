@@ -1,0 +1,41 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head"><label for="md">Markdown</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="dlmd"><Icon name="download" size={16} />.md</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="dlhtml"><Icon name="download" size={16} />.html</button>
+      </div>
+    </div>
+    <textarea id="md" class="textarea mono" rows="18" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><span class="panel-title">Preview</span></div>
+    <div id="preview" class="prose" style="min-height:20rem;overflow:auto"></div>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { downloadText } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const area = $<HTMLTextAreaElement>('md');
+  let timer = 0, html = '';
+  async function render() {
+    const { marked } = await import('marked');
+    html = await marked.parse(area.value);
+    // The preview is made from your own text, so scripts and event handlers are stripped before it is shown.
+    const dom = new DOMParser().parseFromString(html, 'text/html');
+    dom.querySelectorAll('script,iframe,object,embed,style,link,meta').forEach((n) => n.remove());
+    dom.querySelectorAll('*').forEach((el) => Array.from(el.attributes).forEach((a) => { if (/^on/i.test(a.name) || /^\s*(javascript|data):/i.test(a.value)) el.removeAttribute(a.name); }));
+    $('preview').replaceChildren(...Array.from(dom.body.childNodes));
+  }
+  area.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(render, 150); });
+  $('dlmd').addEventListener('click', () => downloadText('document.md', area.value, 'text/markdown'));
+  $('dlhtml').addEventListener('click', () => downloadText('document.html', `<!doctype html><html><head><meta charset="utf-8"><title>Document</title><style>body{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.6}pre,code{background:#f3f3f7;border-radius:4px}pre{padding:1rem;overflow:auto}code{padding:.1rem .3rem}img{max-width:100%}</style></head><body>${html}</body></html>`, 'text/html'));
+  area.value = '# Hello\n\nWrite **Markdown** on the left and see it on the right.\n\n- a list\n- with items\n\n> A quote\n\n```js\nconsole.log("code");\n```\n';
+  render();
+</script>

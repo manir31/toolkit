@@ -1,0 +1,35 @@
+---
+---
+
+<div class="table-wrap" tabindex="0" role="region" aria-label="Details table"><table class="data-table"><tbody id="rows"></tbody></table></div>
+<p class="muted">Everything here is read from your own browser. Nothing is sent anywhere.</p>
+
+<script>
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { effectiveType?: string; downlink?: number }; userAgentData?: { platform?: string; mobile?: boolean } };
+  const media = (q: string) => matchMedia(q).matches;
+  const rows: [string, string][] = [
+    ['Browser identity (user agent)', nav.userAgent],
+    ['Platform', nav.userAgentData?.platform || nav.platform || 'unknown'],
+    ['Language', `${nav.language} (also: ${(nav.languages ?? []).join(', ')})`],
+    ['Time zone', Intl.DateTimeFormat().resolvedOptions().timeZone],
+    ['Screen size', `${screen.width} by ${screen.height} pixels`],
+    ['Window size', `${innerWidth} by ${innerHeight} pixels`],
+    ['Pixel ratio', String(devicePixelRatio)],
+    ['Colour depth', `${screen.colorDepth} bit`],
+    ['Dark mode', media('(prefers-color-scheme: dark)') ? 'on' : 'off'],
+    ['Reduced motion', media('(prefers-reduced-motion: reduce)') ? 'on' : 'off'],
+    ['Touch points', String(nav.maxTouchPoints)],
+    ['CPU cores', String(nav.hardwareConcurrency ?? 'unknown')],
+    ['Memory (approx.)', nav.deviceMemory ? `${nav.deviceMemory} GB` : 'not shared by this browser'],
+    ['Online', nav.onLine ? 'yes' : 'no'],
+    ['Cookies allowed', nav.cookieEnabled ? 'yes' : 'no'],
+    ['Do Not Track', nav.doNotTrack === '1' ? 'on' : 'off or not set'],
+    ['Connection', nav.connection ? `${nav.connection.effectiveType ?? ''} ${nav.connection.downlink ? nav.connection.downlink + ' Mbps' : ''}`.trim() : 'not shared by this browser'],
+    ['WebGL', (() => { try { return document.createElement('canvas').getContext('webgl') ? 'available' : 'not available'; } catch { return 'not available'; } })()],
+    ['Service workers', 'serviceWorker' in navigator ? 'supported' : 'not supported'],
+    ['Clipboard writing', navigator.clipboard ? 'supported' : 'not supported'],
+    ['Secure page (HTTPS)', isSecureContext ? 'yes' : 'no'],
+  ];
+  const tb = document.getElementById('rows')!;
+  rows.forEach(([k, v]) => { const tr = document.createElement('tr'); const th = document.createElement('th'); th.scope = 'row'; th.textContent = k; const td = document.createElement('td'); td.textContent = v; tr.append(th, td); tb.append(tr); });
+</script>

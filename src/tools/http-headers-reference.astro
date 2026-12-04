@@ -1,0 +1,86 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Search headers</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Matches</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const DATA: string[][] = [["Accept", "Which content types the client can handle"], ["Accept-Encoding", "Which compressions the client supports, like gzip or br"], ["Accept-Language", "Preferred languages of the reader"], ["Authorization", "Credentials to prove who is asking"], ["Cache-Control", "Rules for caching, like max-age or no-store"], ["Connection", "Whether to keep the connection open"], ["Content-Disposition", "Show a file inline or as a download"], ["Content-Encoding", "Compression used for the body"], ["Content-Length", "Size of the body in bytes"], ["Content-Type", "Media type of the body, like application/json"], ["Cookie", "Cookies sent back to the server"], ["Date", "When the message was made"], ["ETag", "A version tag for a resource, used for caching"], ["Expires", "When a cached copy goes stale"], ["Host", "The domain the request is for"], ["If-Modified-Since", "Only send the resource if it changed since a date"], ["If-None-Match", "Only send the resource if its ETag changed"], ["Last-Modified", "When the resource last changed"], ["Location", "Where to go next, used with redirects"], ["Origin", "Where a cross site request comes from"], ["Referer", "The page that linked to this request"], ["Retry-After", "How long to wait before trying again"], ["Server", "Software that handled the request"], ["Set-Cookie", "Asks the browser to store a cookie"], ["Strict-Transport-Security", "Tells browsers to use only HTTPS"], ["User-Agent", "Which browser or program is asking"], ["Vary", "Which request headers change the response"], ["WWW-Authenticate", "How to log in when a 401 is returned"], ["X-Content-Type-Options", "Stops browsers guessing content types, usually nosniff"], ["X-Frame-Options", "Controls whether the page can be put in a frame"], ["Content-Security-Policy", "Limits where scripts and other files can load from"], ["Access-Control-Allow-Origin", "Which sites may read the response from another origin"], ["Access-Control-Allow-Methods", "Which methods a cross site request may use"], ["Access-Control-Allow-Headers", "Which headers a cross site request may send"], ["Referrer-Policy", "How much referrer information to send"], ["Permissions-Policy", "Turns browser features on or off for the page"], ["Range", "Ask for only part of a file"], ["Content-Range", "Which part of a file is in the response"], ["Link", "Related resources, like preload hints"], ["X-Forwarded-For", "The original IP address when behind a proxy"]];
+  async function transform(text: string): Promise<string> {
+    const q = text.trim().toLowerCase();
+    const hit = DATA.filter((r) => !q || r.join(' ').toLowerCase().includes(q));
+    return hit.length ? hit.map((r) => r.join('  |  ')).join('\n') : 'Nothing matches.';
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  [].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = `cache`;
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('headers.txt', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

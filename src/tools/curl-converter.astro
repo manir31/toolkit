@@ -1,0 +1,127 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Convert to
+    <select id="to" class="select"><option value="fetch">JavaScript fetch</option><option value="axios">JavaScript axios</option><option value="python">Python requests</option><option value="httpie">HTTPie</option></select>
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">curl command</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Code</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const num = (id: string) => Number(val(id));
+  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  function tokens(s: string): string[] {
+    const out: string[] = []; let cur = '', q = '', has = false;
+    s = s.replace(/\\\r?\n/g, ' ');
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) { if (c === q) q = ''; else if (c === '\\' && q === '"' && i + 1 < s.length) cur += s[++i]; else cur += c; }
+      else if (c === "'" || c === '"') { q = c; has = true; }
+      else if (/\s/.test(c)) { if (has || cur) { out.push(cur); cur = ''; has = false; } }
+      else if (c === '\\' && i + 1 < s.length) cur += s[++i];
+      else cur += c;
+    }
+    if (has || cur) out.push(cur);
+    return out;
+  }
+  async function transform(text: string): Promise<string> {
+    const t = tokens(text.trim());
+    if (!t.length) return '';
+    if (t[0] !== 'curl') throw new Error('The command should start with curl.');
+    let method = '', url = '', body = '', user = '';
+    const headers: string[][] = [];
+    for (let i = 1; i < t.length; i++) {
+      const a = t[i], nx = () => t[++i] ?? '';
+      if (a === '-X' || a === '--request') method = nx().toUpperCase();
+      else if (a === '-H' || a === '--header') { const h = nx(), k = h.indexOf(':'); if (k > 0) headers.push([h.slice(0, k).trim(), h.slice(k + 1).trim()]); }
+      else if (/^(-d|--data|--data-raw|--data-binary|--data-ascii|--data-urlencode)$/.test(a)) body = body ? body + '&' + nx() : nx();
+      else if (a === '-u' || a === '--user') user = nx();
+      else if (a === '--url') url = nx();
+      else if (/^-/.test(a)) { /* options that take no value are skipped */ }
+      else if (!url) url = a;
+    }
+    if (!url) throw new Error('No URL found in the command.');
+    if (!method) method = body ? 'POST' : 'GET';
+    if (user) headers.push(['Authorization', 'Basic ' + btoa(user)]);
+    const js = (s: string) => JSON.stringify(s);
+    const hj = headers.length ? `{\n${headers.map(([k, v]) => `    ${js(k)}: ${js(v)}`).join(',\n')}\n  }` : '';
+    const to = val('to');
+    if (to === 'fetch') return `const response = await fetch(${js(url)}, {\n  method: ${js(method)}${hj ? `,\n  headers: ${hj}` : ''}${body ? `,\n  body: ${js(body)}` : ''}\n});\nconsole.log(await response.text());`;
+    if (to === 'axios') return `import axios from 'axios';\n\nconst { data } = await axios({\n  method: ${js(method.toLowerCase())},\n  url: ${js(url)}${hj ? `,\n  headers: ${hj}` : ''}${body ? `,\n  data: ${js(body)}` : ''}\n});\nconsole.log(data);`;
+    if (to === 'python') return `import requests\n\nresponse = requests.request(\n    ${js(method)},\n    ${js(url)},${headers.length ? `\n    headers={${headers.map(([k, v]) => `${js(k)}: ${js(v)}`).join(', ')}},` : ''}${body ? `\n    data=${js(body)},` : ''}\n)\nprint(response.text)`;
+    const sq = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+    return `${body ? `echo ${sq(body)} | ` : ''}http ${method} ${sq(url)}${headers.map(([k, v]) => ' ' + sq(k + ':' + v)).join('')}`;
+  }
+
+  let run = 0;
+  async function update() {
+    const token = ++run;
+    try {
+      const out = await transform(input.value);
+      if (token !== run) return;
+      output.value = out;
+      clearStatus(status);
+    } catch (e) {
+      if (token !== run) return;
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  ['to'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = (el as HTMLInputElement).value;
+      update();
+    });
+    el.addEventListener('change', update);
+  });
+  $('example')!.addEventListener('click', () => {
+    input.value = `curl -X POST 'https://api.example.com/users' -H 'Content-Type: application/json' -d '{"name":"Ada"}'`;
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('request.txt', output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

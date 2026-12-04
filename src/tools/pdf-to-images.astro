@@ -14,6 +14,7 @@ import Icon from '../components/Icon.astro';
   <select id="format" class="select">
     <option value="image/png">PNG (sharpest)</option>
     <option value="image/jpeg">JPG (smaller)</option>
+    <option value="image/webp">WebP (smallest)</option>
   </select>
   <label class="muted" for="dpi">Quality</label>
   <select id="dpi" class="select">
@@ -86,7 +87,7 @@ import Icon from '../components/Icon.astro';
       const rangeText = ($<HTMLInputElement>('ranges')).value.trim();
       const pages = rangeText ? parseRanges(rangeText, doc.numPages) : Array.from({ length: doc.numPages }, (_, i) => i + 1);
       const type = ($<HTMLSelectElement>('format')).value;
-      const ext = type === 'image/png' ? 'png' : 'jpg';
+      const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
       const scale = Number(($<HTMLSelectElement>('dpi')).value) * 1;
       const base = baseName(file.name);
       const digits = String(doc.numPages).length;
@@ -128,4 +129,5 @@ import Icon from '../components/Icon.astro';
     for (const o of outputs) files[o.name] = new Uint8Array(await o.blob.arrayBuffer());
     downloadBlob(`${baseName(file?.name ?? 'pages')}-pictures.zip`, new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: 'application/zip' }));
   });
+  if (/pdf-to-webp/.test(location.pathname)) ($<HTMLSelectElement>('format')).value = 'image/webp';
 </script>

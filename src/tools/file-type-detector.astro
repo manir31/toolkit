@@ -1,0 +1,34 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" multiple aria-label="Choose files" />
+  <Icon name="scan-search" size={32} />
+  <b>Drop files here or tap to choose</b>
+  <span class="muted">Find out what a file really is, whatever its name says. Nothing is uploaded.</span>
+</div>
+<div id="work" hidden>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Details table"><table class="data-table"><thead><tr><th scope="col">File</th><th scope="col">Real type</th><th scope="col">Name says</th><th scope="col">Match</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setupDropzone, setStatus } from '../scripts/tool-utils';
+  import { headBytes, detectType, looksLikeText, ext } from '../scripts/file-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const same = (real: string, e: string) => real === e || (real === 'jpg' && e === 'jpeg') || (real === 'zip' && /^(docx|xlsx|pptx|jar|apk|epub|odt|ods)$/.test(e)) || (real === 'mp4' && /^(m4v|mov|m4a)$/.test(e)) || (real === 'html' && e === 'htm') || (real === 'tif' && e === 'tiff') || (real === 'doc' && /^(xls|ppt)$/.test(e));
+  setupDropzone($('zone'), async (files) => {
+    const tb = $('rows'); tb.replaceChildren();
+    for (const f of files) {
+      const head = await headBytes(f, 600), found = detectType(head), e = ext(f.name);
+      const real = found ? found.name : looksLikeText(head) ? 'Plain text' : 'Not recognised';
+      const match = found?.ext ? (e ? (same(found.ext, e) ? 'yes' : 'NO') : 'no extension') : looksLikeText(head) && !found ? 'text' : 'cannot tell';
+      const tr = document.createElement('tr');
+      [f.name, real, e ? '.' + e : 'none', match].forEach((v) => { const td = document.createElement('td'); td.style.wordBreak = 'break-all'; td.textContent = v; tr.append(td); });
+      tb.append(tr);
+    }
+    $('work').hidden = false;
+    setStatus($('status'), 'success', `Checked ${files.length} file${files.length === 1 ? '' : 's'}.`);
+  });
+</script>
