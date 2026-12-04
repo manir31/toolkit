@@ -1,18 +1,38 @@
-<label for="input" class="muted" style="font-size:0.9rem">Input</label>
-<textarea id="input" class="field" placeholder="Type or paste text, or a Base64 string" style="min-height:8rem"></textarea>
-<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin:1rem 0">
-  <button id="encode" class="btn">Encode to Base64</button>
-  <button id="decode" class="btn btn-ghost">Decode from Base64</button>
-  <button id="copy" class="btn btn-ghost">Copy result</button>
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Input</label>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+    <textarea id="input" class="textarea" placeholder="Type or paste text, or a Base64 string" spellcheck="false"></textarea>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Result</label>
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+    </div>
+    <textarea id="output" class="textarea" readonly placeholder="The result appears here" spellcheck="false"></textarea>
+  </div>
 </div>
-<label for="output" class="muted" style="font-size:0.9rem">Result</label>
-<textarea id="output" class="field" readonly style="min-height:8rem"></textarea>
-<p id="message" class="muted" style="margin-top:0.5rem;min-height:1.25rem" aria-live="polite"></p>
+
+<div class="controls">
+  <button type="button" class="btn" id="encode">Encode to Base64</button>
+  <button type="button" class="btn btn-secondary" id="decode">Decode from Base64</button>
+  <button type="button" class="btn btn-ghost" id="swap"><Icon name="arrow-left-right" size={16} />Swap</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
+  import { clearStatus, copyText, setStatus } from '../scripts/tool-utils';
+
   const input = document.getElementById('input') as HTMLTextAreaElement;
   const output = document.getElementById('output') as HTMLTextAreaElement;
-  const message = document.getElementById('message')!;
+  const status = document.getElementById('status')!;
 
   // Works with any language and emoji, not just plain English text.
   function encode(text: string): string {
@@ -30,26 +50,33 @@
   }
 
   document.getElementById('encode')!.addEventListener('click', () => {
-    message.textContent = '';
+    if (!input.value) return setStatus(status, 'error', 'Type or paste some text first.');
     output.value = encode(input.value);
+    setStatus(status, 'success', 'Encoded to Base64.');
   });
 
   document.getElementById('decode')!.addEventListener('click', () => {
+    if (!input.value.trim()) return setStatus(status, 'error', 'Paste a Base64 string first.');
     try {
-      message.textContent = '';
       output.value = decode(input.value);
+      setStatus(status, 'success', 'Decoded from Base64.');
     } catch {
       output.value = '';
-      message.textContent = 'This is not valid Base64 text.';
+      setStatus(status, 'error', 'This is not valid Base64 text.');
     }
   });
 
-  document.getElementById('copy')!.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(output.value);
-      message.textContent = 'Copied';
-    } catch {
-      message.textContent = 'Could not copy. Select the result and copy it yourself.';
-    }
+  document.getElementById('swap')!.addEventListener('click', () => {
+    input.value = output.value;
+    output.value = '';
+    clearStatus(status);
+    input.focus();
+  });
+  document.getElementById('copy')!.addEventListener('click', () => copyText(output.value, status));
+  document.getElementById('clear')!.addEventListener('click', () => {
+    input.value = '';
+    output.value = '';
+    clearStatus(status);
+    input.focus();
   });
 </script>

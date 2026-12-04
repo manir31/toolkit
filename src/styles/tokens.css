@@ -1,0 +1,154 @@
+/*
+  Design tokens: Lavender Cloud, soft neumorphism with warm minimalism.
+  Every colour, shadow, space and radius used on the site comes from here.
+  A dark theme can later be added by redefining these variables under [data-theme="dark"].
+
+  Notes on three small changes from the written spec, made for contrast (WCAG AA):
+  1. --color-text-secondary is #63627A (spec #77768A was about 4.0:1 on cards, this is about 5:1 even on the sidebar).
+  2. --color-primary-action (#7366B2) is the fill of primary buttons so white text reaches about 4.9:1.
+     The spec brand colour --color-primary (#8E82C9) is still used for focus rings, icons and accents.
+  3. Category accent colours are used for icons and bars only, never for small text.
+*/
+:root {
+  /* Backgrounds */
+  --color-bg: #f2f1f8;
+  --color-bg-secondary: #eae9f2;
+  --color-surface: #f5f4fa;
+  --color-surface-hover: #efeef6;
+  --color-surface-active: #e9e7f1;
+  --color-surface-elevated: #faf9fd;
+
+  /* Brand */
+  --color-primary: #8e82c9;
+  --color-primary-hover: #7d70b9;
+  --color-primary-active: #6d60a9;
+  --color-primary-light: #e5e1f5;
+  --color-primary-muted: #d8d1ee;
+  --color-primary-contrast: #ffffff;
+  --color-primary-action: #7366b2;
+  --color-primary-action-hover: #6659a3;
+  --color-primary-action-active: #5a4f93;
+
+  /* Accents */
+  --color-mint: #b8dccf;
+  --color-mint-light: #ddefe7;
+  --color-peach: #f2d8c5;
+  --color-peach-light: #faede3;
+  --color-blue: #bfd6e9;
+  --color-blue-light: #e4eff7;
+  --color-pink: #ebcfd9;
+  --color-yellow: #f1e3b5;
+
+  /* Text */
+  --color-text-primary: #29283a;
+  --color-text-secondary: #63627a;
+  --color-text-muted: #9998a8;
+  --color-text-disabled: #b7b5c3;
+  --color-text-inverse: #ffffff;
+
+  /* Borders */
+  --color-border: #e2e0ec;
+  --color-border-subtle: #eae8f0;
+  --color-border-strong: #d3d0e0;
+  --color-focus: #8e82c9;
+
+  /* Semantic */
+  --color-success: #478a70;
+  --color-success-bg: #e0f0e7;
+  --color-warning: #a97832;
+  --color-warning-bg: #f7eedb;
+  --color-danger: #c56a72;
+  --color-danger-bg: #f7e4e7;
+  --color-danger-text: #a8454f;
+  --color-info: #648aae;
+  --color-info-bg: #e5eef6;
+
+  /* Category colours (background, accent). Files, Social and Media are additions to the spec list. */
+  --cat-developer-bg: #ddd9f5;
+  --cat-developer-accent: #8e82c9;
+  --cat-pdf-bg: #f5d9de;
+  --cat-pdf-accent: #c67f91;
+  --cat-images-bg: #e9ddf7;
+  --cat-images-accent: #9b7bc4;
+  --cat-data-bg: #ddebdd;
+  --cat-data-accent: #709c7e;
+  --cat-text-bg: #f4e8c8;
+  --cat-text-accent: #b0924f;
+  --cat-design-bg: #f2dce9;
+  --cat-design-accent: #ba82a1;
+  --cat-utilities-bg: #f5e2d0;
+  --cat-utilities-accent: #bb8b60;
+  --cat-business-bg: #dce7f2;
+  --cat-business-accent: #7898b9;
+  --cat-security-bg: #d8e8e4;
+  --cat-security-accent: #669b8d;
+  --cat-productivity-bg: #e5e4f4;
+  --cat-productivity-accent: #8984bb;
+  --cat-files-bg: #e2e8ee;
+  --cat-files-accent: #7c8fa6;
+  --cat-social-bg: #e1f0f3;
+  --cat-social-accent: #6ba0ae;
+  --cat-media-bg: #f5e0da;
+  --cat-media-accent: #be8472;
+
+  /* Fonts */
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale (size / line height) */
+  --text-display-xl: 56px;
+  --text-display-lg: 48px;
+  --text-h1: 40px;
+  --text-h2: 32px;
+  --text-h3: 24px;
+  --text-h4: 20px;
+  --text-h5: 18px;
+  --text-body-lg: 16px;
+  --text-body: 14px;
+  --text-body-sm: 13px;
+  --text-caption: 12px;
+
+  /* Spacing, 8 point system with a 4px base */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* Radius */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 32px;
+  --radius-full: 9999px;
+
+  /* Soft shadows */
+  --shadow-raised: 7px 7px 16px rgba(190, 188, 204, 0.42), -7px -7px 16px rgba(255, 255, 255, 0.88);
+  --shadow-raised-sm: 3px 3px 8px rgba(190, 188, 204, 0.35), -3px -3px 8px rgba(255, 255, 255, 0.85);
+  --shadow-inset: inset 4px 4px 8px rgba(190, 188, 204, 0.35), inset -4px -4px 8px rgba(255, 255, 255, 0.85);
+  --shadow-hover: 9px 9px 20px rgba(190, 188, 204, 0.42), -9px -9px 20px rgba(255, 255, 255, 0.92);
+  --shadow-floating: 0 12px 32px rgba(65, 59, 95, 0.1), 0 3px 10px rgba(65, 59, 95, 0.05);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 300ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --sidebar-width: 250px;
+  --header-height: 68px;
+  --content-max: 1200px;
+}

@@ -1,0 +1,10 @@
+---
+// Hidden copies of every live tool card. The browser clones these to build the
+// Recently used, Favourites and Recommended lists, so the card markup exists in one place only.
+import ToolCard from './ToolCard.astro';
+import { readyTools } from '../data/tools';
+---
+
+<template id="card-templates">
+  {readyTools.map((tool) => <li data-slug={tool.slug}><ToolCard tool={tool} /></li>)}
+</template>

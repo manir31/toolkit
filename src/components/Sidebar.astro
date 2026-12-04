@@ -1,0 +1,57 @@
+---
+import Icon from './Icon.astro';
+import { categories, toolsIn, readyIn } from '../data/tools';
+
+interface Props {
+  currentPath: string;
+  currentCategory?: string;
+  currentTool?: string;
+}
+const { currentPath, currentCategory, currentTool } = Astro.props;
+const here = (path: string) => (currentPath === path ? 'page' : undefined);
+---
+
+<aside class="sidebar" id="sidebar" aria-label="Site navigation">
+  <a class="brand" href="/">
+    <span class="brand-mark"><Icon name="layout-grid" size={20} /></span>
+    Toolkit
+  </a>
+
+  <nav class="nav" aria-label="Main">
+    <a class="nav-link" href="/" aria-current={here('/')}><Icon name="house" size={18} />Home</a>
+    <a class="nav-link" href="/tools/" aria-current={here('/tools/')}><Icon name="layout-grid" size={18} />Explore tools</a>
+    <a class="nav-link" href="/recent/" aria-current={here('/recent/')}><Icon name="clock" size={18} />Recent tools</a>
+    <a class="nav-link" href="/favourites/" aria-current={here('/favourites/')}><Icon name="star" size={18} />Favourites</a>
+  </nav>
+
+  <nav class="nav" aria-label="Categories">
+    <span class="nav-title">Categories</span>
+    {
+      categories.map((c) => {
+        const ready = readyIn(c.slug);
+        const soon = toolsIn(c.slug).length - ready.length;
+        return (
+          <details class="nav-group" open={currentCategory === c.slug}>
+            <summary>
+              <span class="cat-icon sm" data-category={c.slug}><Icon name={c.icon} size={16} /></span>
+              {c.name}
+              <span class="nav-count" aria-label={`${ready.length} live tools`}>{ready.length}</span>
+              <Icon name="chevron-down" size={16} />
+            </summary>
+            <div class="nav-sub">
+              <a href={`/${c.slug}/`} aria-current={here(`/${c.slug}/`)}>All {c.name} tools</a>
+              {ready.map((t) => (
+                <a href={`/tools/${t.slug}/`} aria-current={currentTool === t.slug ? 'page' : undefined}>{t.name}</a>
+              ))}
+              {soon > 0 && <span class="soon">{soon} coming soon</span>}
+            </div>
+          </details>
+        );
+      })
+    }
+  </nav>
+
+  <nav class="nav" aria-label="About" style="margin-top:auto">
+    <a class="nav-link" href="/privacy/" aria-current={here('/privacy/')}><Icon name="shield-check" size={18} />Privacy</a>
+  </nav>
+</aside>

@@ -1,0 +1,38 @@
+---
+import Icon from './Icon.astro';
+import FavButton from './FavButton.astro';
+import { categoryOf, type Tool } from '../data/tools';
+
+interface Props {
+  tool: Tool;
+  /** Hide the category badge, for pages that are already inside one category. */
+  hideCategory?: boolean;
+}
+const { tool, hideCategory = false } = Astro.props;
+const cat = categoryOf(tool.category);
+const live = tool.status === 'ready';
+---
+
+<article
+  class:list={['tool-card', { 'is-soon': !live }]}
+  data-category={tool.category}
+  data-tool-card={tool.slug}
+  data-name={tool.name.toLowerCase()}
+  data-status={tool.status}
+>
+  <div class="tool-card-top">
+    <span class="cat-icon"><Icon name={tool.icon} size={24} /></span>
+    {live && <FavButton slug={tool.slug} name={tool.name} small />}
+  </div>
+  <div>
+    <h3>
+      {live ? <a href={`/tools/${tool.slug}/`}>{tool.name}</a> : tool.name}
+    </h3>
+    <p class="desc">{tool.description}</p>
+  </div>
+  <div class="meta">
+    {!hideCategory && <span class="badge badge-category">{cat.name}</span>}
+    {live && tool.popular && <span class="badge badge-popular">Popular</span>}
+    {!live && <span class="badge badge-soon">Coming soon</span>}
+  </div>
+</article>
