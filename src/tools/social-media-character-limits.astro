@@ -1,0 +1,22 @@
+---
+---
+
+<label class="field">Type or paste your text<textarea id="t" class="textarea" rows="5"></textarea></label>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Where</th><th>Limit</th><th>Your text</th><th>Left</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">Limits change from time to time. Counts treat every letter, space and emoji as one character, so links and emoji may count differently on some sites.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const limits: [string, number][] = [['X (post)', 280], ['Instagram caption', 2200], ['Instagram bio', 150], ['Facebook post', 63206], ['LinkedIn post', 3000], ['LinkedIn headline', 220], ['TikTok caption', 2200], ['TikTok bio', 80], ['YouTube title', 100], ['YouTube description', 5000], ['Pinterest pin description', 500], ['Threads post', 500], ['Bluesky post', 300], ['Google meta description', 160], ['Google page title', 60], ['SMS (one message)', 160]];
+  const len = (s: string) => [...s].length;
+  function render() {
+    const n = len($<HTMLTextAreaElement>('t').value);
+    $('rows').replaceChildren(...limits.map(([k, l]) => {
+      const tr = document.createElement('tr'), left = l - n;
+      for (const v of [k, l.toLocaleString(), n.toLocaleString(), left >= 0 ? left.toLocaleString() : `${Math.abs(left).toLocaleString()} too many`]) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+      if (left < 0) tr.style.fontWeight = '800';
+      return tr;
+    }));
+  }
+  $('t').addEventListener('input', render); render();
+</script>

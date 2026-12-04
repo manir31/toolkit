@@ -1,0 +1,44 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field" style="grid-column:1/-1">Describe your post or paste its text<textarea id="topic" class="textarea" rows="4" placeholder="Morning run along the beach, feeling strong and grateful"></textarea></label>
+  <label class="field">How many<select id="count" class="select"><option value="10">10</option><option value="20" selected>20</option><option value="30">30</option></select></label>
+  <label class="field">Style<select id="mix" class="select"><option value="mix" selected>Mix of broad and specific</option><option value="specific">Specific only</option><option value="broad">Broad only</option></select></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="sparkles" size={16} />Make hashtags</button>
+  <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy all</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<label class="field">Result<textarea id="output" class="textarea" rows="6" readonly></textarea></label>
+
+<script>
+  import { setStatus, clearStatus, copyText } from '../scripts/tool-utils';
+  import { pick, shuffle, randInt } from '../scripts/fun-utils';
+  void [pick, shuffle, randInt, clearStatus];
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id).value.trim();
+  const status = $('status'), out = $<HTMLTextAreaElement>('output');
+  const fail = (m: string): never => { throw new Error(m); };
+  function generate(): string {
+    const text = val('topic').toLowerCase();
+    if (!text) fail('Describe your post first.');
+    const stop = new Set('a an the and or but of to in on at for with from by is are was were be been it its this that these those i you he she we they my your our their as so very just really feeling'.split(' '));
+    const words = (text.match(/[a-z0-9]{3,}/g) || []).filter((w) => !stop.has(w));
+    const uniq = [...new Set(words)];
+    if (!uniq.length) fail('Add a few more words so tags can be made.');
+    const tags = new Set<string>();
+    const mix = val('mix');
+    if (mix !== 'broad') { uniq.forEach((w) => tags.add('#' + w)); for (let i = 0; i + 1 < uniq.length; i++) tags.add('#' + uniq[i] + uniq[i + 1]); }
+    if (mix !== 'specific') ['love', 'instagood', 'photooftheday', 'inspiration', 'daily', 'motivation', 'lifestyle', 'community', 'goals', 'mood', 'trending', 'new'].forEach((t) => tags.add('#' + t));
+    uniq.forEach((w) => { tags.add('#' + w + 'life'); tags.add('#love' + w); tags.add('#' + w + 'daily'); });
+    return [...tags].slice(0, Number(val('count'))).join(' ');
+  }
+  $('go').addEventListener('click', () => {
+    try { out.value = generate(); clearStatus(status); } catch (err) { setStatus(status, 'error', (err as Error).message); }
+  });
+  $('copy').addEventListener('click', () => { if (!out.value) return setStatus(status, 'error', 'Make something first.'); copyText(out.value, status); });
+
+</script>

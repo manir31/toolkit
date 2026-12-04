@@ -1,0 +1,43 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Name<input id="name" class="input" type="text" value="Alex Morgan" autocomplete="off" /></label>
+  <label class="field">Job title<input id="role" class="input" type="text" value="Founder" autocomplete="off" /></label>
+  <label class="field">Company<input id="co" class="input" type="text" value="Morgan Studio" autocomplete="off" /></label>
+  <label class="field">Email<input id="email" class="input" type="text" value="alex@morganstudio.com" autocomplete="off" /></label>
+  <label class="field">Phone<input id="phone" class="input" type="text" value="+1 555 0100" autocomplete="off" /></label>
+  <label class="field">Website<input id="web" class="input" type="text" value="morganstudio.com" autocomplete="off" /></label>
+  <label class="field">Style
+    <select id="style" class="select"><option value="light">Clean white</option><option value="dark">Dark</option><option value="bold">Bold colour</option></select>
+  </label>
+  <label class="field">Accent colour<input id="accent" type="color" value="#7c3aed" class="color-input small" /></label>
+</div>
+<canvas id="card" width="1050" height="600" style="max-width:100%;height:auto;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);margin-top:var(--space-4)" role="img" aria-label="Business card preview"></canvas>
+<div class="controls"><button type="button" class="btn" id="download"><Icon name="download" size={16} />Download PNG (3.5 x 2 in, 300 dpi)</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement>(id).value.trim();
+  const c = $<HTMLCanvasElement>('card'), ctx = c.getContext('2d')!;
+  function draw() {
+    const W = c.width, H = c.height, style = val('style'), ac = val('accent');
+    const bg = style === 'dark' ? '#111111' : style === 'bold' ? ac : '#ffffff', fg = style === 'light' ? '#111111' : '#ffffff', sub = style === 'light' ? '#555555' : style === 'dark' ? '#bbbbbb' : '#f2ecff';
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    if (style !== 'bold') { ctx.fillStyle = ac; ctx.fillRect(0, 0, 26, H); }
+    const x = style === 'bold' ? 70 : 90, font = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = fg; ctx.font = `800 64px ${font}`; ctx.fillText(val('name'), x, 190, W - x - 60);
+    ctx.fillStyle = style === 'bold' ? fg : ac; ctx.font = `600 34px ${font}`; ctx.fillText(val('role'), x, 245, W - x - 60);
+    ctx.fillStyle = sub; ctx.font = `500 30px ${font}`; ctx.fillText(val('co'), x, 295, W - x - 60);
+    ctx.fillStyle = style === 'bold' ? 'rgba(255,255,255,.5)' : ac; ctx.fillRect(x, 340, 120, 6);
+    ctx.fillStyle = fg; ctx.font = `500 30px ${font}`;
+    [val('email'), val('phone'), val('web')].filter(Boolean).forEach((t, i) => ctx.fillText(t, x, 410 + i * 50, W - x - 60));
+  }
+  ['name', 'role', 'co', 'email', 'phone', 'web', 'style', 'accent'].forEach((id) => { $(id).addEventListener('input', draw); $(id).addEventListener('change', draw); });
+  $('download').addEventListener('click', () => c.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'business-card.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); setStatus($('status'), 'success', 'Saved business-card.png.'); }, 'image/png'));
+  draw();
+</script>

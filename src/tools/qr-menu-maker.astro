@@ -1,0 +1,38 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Restaurant or shop name<input id="name" class="input" type="text" value="Sunrise Cafe" autocomplete="off" /></label>
+  <label class="field">Link to your menu<input id="url" class="input" type="url" placeholder="https://example.com/menu" autocomplete="off" /></label>
+  <label class="field">Line under the title<input id="line" class="input" type="text" value="Scan to see our menu" autocomplete="off" /></label>
+  <label class="field">Colour<input id="color" type="color" value="#111111" class="color-input small" /></label>
+</div>
+<div class="controls"><button type="button" class="btn" id="make"><Icon name="qr-code" size={16} />Make sign</button><button type="button" class="btn btn-secondary" id="download" disabled>Download PNG</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<canvas id="sign" width="900" height="1200" style="max-width:360px;width:100%;height:auto;border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink)" role="img" aria-label="Menu sign with QR code" hidden></canvas>
+<p class="muted">The QR code points straight to your link. Test it with your phone before you print.</p>
+
+<script>
+  import QRCode from 'qrcode';
+  import { setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement>(id).value.trim();
+  const c = $<HTMLCanvasElement>('sign'), ctx = c.getContext('2d')!;
+  $('make').addEventListener('click', async () => {
+    try {
+      const u = val('url');
+      if (!/^https?:\/\/\S+\.\S+/.test(u)) return setStatus($('status'), 'error', 'Type the full link to your menu, starting with https://');
+      const color = val('color'), qr = document.createElement('canvas');
+      await QRCode.toCanvas(qr, u, { width: 640, margin: 1, errorCorrectionLevel: 'M', color: { dark: color, light: '#ffffff' } });
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 900, 1200);
+      ctx.strokeStyle = color; ctx.lineWidth = 12; ctx.strokeRect(30, 30, 840, 1140);
+      const font = 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.font = `800 84px ${font}`; ctx.fillText(val('name'), 450, 200, 760);
+      ctx.drawImage(qr, 130, 280, 640, 640);
+      ctx.font = `600 52px ${font}`; ctx.fillText(val('line'), 450, 1030, 760);
+      c.hidden = false; ($('download') as HTMLButtonElement).disabled = false; setStatus($('status'), 'success', 'Your sign is ready.');
+    } catch { setStatus($('status'), 'error', 'Could not make the QR code. Check the link.'); }
+  });
+  $('download').addEventListener('click', () => c.toBlob((b) => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'menu-qr-sign.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }, 'image/png'));
+</script>

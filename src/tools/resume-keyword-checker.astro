@@ -1,0 +1,38 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field" style="grid-column:1/-1">Job description<textarea id="job" class="textarea" rows="8" placeholder="Paste the job post here"></textarea></label>
+  <label class="field" style="grid-column:1/-1">Your resume text<textarea id="cv" class="textarea" rows="8" placeholder="Paste your resume text here"></textarea></label>
+</div>
+<div class="controls"><button type="button" class="btn" id="go"><Icon name="search" size={16} />Check keywords</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div id="result" hidden>
+  <p class="stat" id="score"></p>
+  <h2 class="small-heading">Found in your resume</h2><p id="have"></p>
+  <h2 class="small-heading">Missing from your resume</h2><p id="miss"></p>
+</div>
+<p class="muted">Only add a keyword if it is true for you. Everything stays on this page.</p>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const stop = new Set(('a able about above across after all also an and any are as at be because been before being both but by can could do does done each either else etc for from get give had has have he her his how i if in into is it its just like may me more most must my no not of on one only or other our out over own per same she should so some such than that the their them then there these they this those through to too under up us use used using very was we were what when where which while who will with within without would you your ' +
+    'experience work working team ability strong looking role job position company years year join skills responsible responsibilities including required preferred plus new good great well').split(' '));
+  const tokens = (s: string) => (s.toLowerCase().replace(/[^a-z0-9+#.\s]/g, ' ').match(/[a-z0-9][a-z0-9+#.]*/g) || []).map((w) => w.replace(/\.+$/, '')).filter((w) => w.length > 1);
+  $('go').addEventListener('click', () => {
+    const job = $<HTMLTextAreaElement>('job').value, cv = $<HTMLTextAreaElement>('cv').value;
+    if (job.trim().split(/\s+/).length < 15 || cv.trim().split(/\s+/).length < 15) return setStatus($('status'), 'error', 'Paste a longer job description and resume (at least 15 words each).');
+    clearStatus($('status'));
+    const jw = tokens(job).filter((w) => !stop.has(w) && !/^\d+$/.test(w)), freq = new Map<string, number>();
+    jw.forEach((w) => freq.set(w, (freq.get(w) || 0) + 1));
+    const cvSet = new Set(tokens(cv));
+    const top = [...freq].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 30).map(([w]) => w);
+    const have = top.filter((w) => cvSet.has(w)), miss = top.filter((w) => !cvSet.has(w));
+    $('score').textContent = `${have.length} of the top ${top.length} job keywords appear in your resume (${Math.round((have.length / top.length) * 100)} percent).`;
+    $('have').textContent = have.join(', ') || 'None';
+    $('miss').textContent = miss.join(', ') || 'None. Nice match.';
+    $('result').hidden = false;
+  });
+</script>

@@ -9,16 +9,16 @@ import Icon from '../components/Icon.astro';
     <label class="field">Address and contact<textarea id="from-info" class="textarea" style="min-height: 80px" autocomplete="off"></textarea></label>
   </div>
   <div class="panel">
-    <div class="panel-head"><h2>Bill to</h2></div>
+    <div class="panel-head"><h2 id="bill-title">Bill to</h2></div>
     <label class="field">Client name<input id="to-name" class="input" type="text" /></label>
     <label class="field">Client address<textarea id="to-info" class="textarea" style="min-height: 80px"></textarea></label>
   </div>
 </div>
 
 <div class="field-grid three" style="margin-top: var(--space-4)">
-  <label class="field">Invoice number<input id="number" class="input" type="text" value="INV-001" /></label>
-  <label class="field">Issue date<input id="issued" class="input" type="date" /></label>
-  <label class="field">Due date<input id="due" class="input" type="date" /></label>
+  <label class="field"><span id="number-label">Invoice number</span><input id="number" class="input" type="text" value="INV-001" /></label>
+  <label class="field"><span id="issued-label">Issue date</span><input id="issued" class="input" type="date" /></label>
+  <label class="field"><span id="due-label">Due date</span><input id="due" class="input" type="date" /></label>
 </div>
 <div class="field-grid three">
   <label class="field">Currency
@@ -71,6 +71,18 @@ import Icon from '../components/Icon.astro';
   const itemsEl = $('items');
   type Item = { desc: string; qty: number; price: number };
   let items: Item[] = [{ desc: '', qty: 1, price: 0 }];
+
+  // This page also serves the receipt, quote, purchase order and freelance invoice pages. The address tells which one it is.
+  const KINDS: Record<string, { title: string; number: string; code: string; issued: string; due: string | null; bill: string; file: string }> = {
+    'invoice-generator': { title: 'INVOICE', number: 'Invoice number', code: 'INV-001', issued: 'Issue date', due: 'Due date', bill: 'Bill to', file: 'invoice' },
+    'freelance-invoice-generator': { title: 'INVOICE', number: 'Invoice number', code: 'FL-001', issued: 'Issue date', due: 'Due date', bill: 'Bill to', file: 'invoice' },
+    'receipt-generator': { title: 'RECEIPT', number: 'Receipt number', code: 'RC-001', issued: 'Date paid', due: null, bill: 'Received from', file: 'receipt' },
+    'quote-generator': { title: 'QUOTE', number: 'Quote number', code: 'QT-001', issued: 'Date', due: 'Valid until', bill: 'Prepared for', file: 'quote' },
+    'purchase-order-generator': { title: 'PURCHASE ORDER', number: 'Order number', code: 'PO-001', issued: 'Order date', due: 'Delivery date', bill: 'Vendor', file: 'purchase-order' },
+  };
+  const kind = KINDS[location.pathname.split('/').filter(Boolean).pop() ?? ''] ?? KINDS['invoice-generator'];
+  $('bill-title').textContent = kind.bill; $('number-label').textContent = kind.number; $<HTMLInputElement>('number').value = kind.code; $('issued-label').textContent = kind.issued;
+  if (kind.due) $('due-label').textContent = kind.due; else $<HTMLElement>('due').closest('label')!.hidden = true;
 
   const today = new Date();
   const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -212,10 +224,10 @@ import Icon from '../components/Icon.astro';
       page.drawText(t, { x: xr - f.widthOfTextAtSize(t, size), y: yy, size, font: f, color });
     };
 
-    text('INVOICE', M, y - 22, 26, bold);
+    text(kind.title, M, y - 22, 26, bold);
     right(val('number'), W - M, y - 8, 12, bold);
-    right(`Issued: ${val('issued')}`, W - M, y - 24, 10, font, grey);
-    right(`Due: ${val('due')}`, W - M, y - 38, 10, font, grey);
+    right(`${kind.issued}: ${val('issued')}`, W - M, y - 24, 10, font, grey);
+    if (kind.due) right(`${kind.due}: ${val('due')}`, W - M, y - 38, 10, font, grey);
     y -= 70;
 
     const block = (title: string, name: string, info: string, x: number, width: number) => {
@@ -233,7 +245,7 @@ import Icon from '../components/Icon.astro';
       return yy;
     };
     const left = block('FROM', val('from-name'), val('from-info'), M, 230);
-    const bill = block('BILL TO', val('to-name'), val('to-info'), W / 2 + 10, 230);
+    const bill = block(kind.bill.toUpperCase(), val('to-name'), val('to-info'), W / 2 + 10, 230);
     y = Math.min(left, bill) - 22;
 
     const cols = { qty: 340, price: 420, amount: W - M };
@@ -301,7 +313,7 @@ import Icon from '../components/Icon.astro';
   $('download').addEventListener('click', async () => {
     try {
       const bytes = await buildPdf();
-      const name = (val('number').trim() || 'invoice').replace(/[^\w.-]+/g, '-');
+      const name = (val('number').trim() || kind.file).replace(/[^\w.-]+/g, '-');
       downloadBlob(`${name}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
       setStatus(status, 'success', `Saved ${name}.pdf.`);
     } catch {

@@ -169,4 +169,9 @@ export const aliasDefs: [string, string, string, string][] = [
   ['csv-studio', 'CSV Studio', 'Open a CSV and check its rows, columns and data types.', 'csv-analyzer'],
   ['pdf-editor', 'PDF Editor', 'Move, turn, delete and reorder the pages of a PDF.', 'pdf-page-organizer'],
   ['pdf-studio', 'PDF Studio', 'Organise the pages of a PDF in one place.', 'pdf-page-organizer'],
+  // Business
+  ['freelance-invoice-generator', 'Freelance Invoice Generator', 'Make an invoice for freelance work and download it as a PDF.', 'invoice-generator'],
+  ['receipt-generator', 'Receipt Generator', 'Create a payment receipt and download it as a PDF.', 'invoice-generator'],
+  ['quote-generator', 'Quote Generator', 'Make a price quote for a client and download it as a PDF.', 'invoice-generator'],
+  ['purchase-order-generator', 'Purchase Order Generator', 'Create a purchase order and download it as a PDF.', 'invoice-generator'],
 ];

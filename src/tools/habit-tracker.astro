@@ -1,0 +1,51 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls">
+  <input id="new" class="input" type="text" placeholder="Add a habit, like Drink water" style="max-width:320px" autocomplete="off" aria-label="New habit" />
+  <button type="button" class="btn" id="add"><Icon name="plus" size={16} />Add habit</button>
+  <button type="button" class="btn btn-secondary" id="prev" aria-label="Previous week">Earlier week</button>
+  <button type="button" class="btn btn-secondary" id="next" aria-label="Next week">Later week</button>
+</div>
+<p class="muted" id="range" role="status" aria-live="polite"></p>
+<div class="table-wrap" style="padding:var(--space-3)"><div id="grid" class="habit-grid"></div></div>
+<p class="muted" id="empty">Add your first habit to start tracking.</p>
+<p class="muted">Saved in this browser only.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'toolkit:habits';
+  type Data = { habits: { n: string; days: string[] }[] };
+  let data: Data = { habits: [] };
+  try { data = JSON.parse(localStorage.getItem(KEY) || '') || data; } catch { /* empty */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage blocked */ } };
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let offset = 0; // weeks back (negative) or forward
+  function monday(): Date { const d = new Date(); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow + offset * 7); d.setHours(12, 0, 0, 0); return d; }
+  function streak(days: string[]): number { const s = new Set(days); let n = 0; const d = new Date(); d.setHours(12, 0, 0, 0); if (!s.has(iso(d))) d.setDate(d.getDate() - 1); while (s.has(iso(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
+  function render() {
+    const start = monday(), days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+    $('range').textContent = `Week of ${days[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} to ${days[6].toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const cells: HTMLElement[] = [];
+    const mk = (t: string, cls = '') => { const d = document.createElement('div'); d.className = cls; d.textContent = t; return d; };
+    cells.push(mk('Habit', 'day')); days.forEach((d) => cells.push(mk(d.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2) + ' ' + d.getDate(), 'day'))); cells.push(mk('Streak', 'day'));
+    data.habits.forEach((h, hi) => {
+      const name = document.createElement('div'); name.style.cssText = 'display:flex;gap:6px;align-items:center;overflow-wrap:anywhere'; name.append(h.n);
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn btn-ghost'; rm.textContent = 'x'; rm.setAttribute('aria-label', `Delete habit ${h.n}`); rm.addEventListener('click', () => { data.habits.splice(hi, 1); save(); render(); }); name.append(rm);
+      cells.push(name);
+      days.forEach((d) => {
+        const key = iso(d), on = h.days.includes(key), b = document.createElement('button'); b.type = 'button'; b.className = 'habit-box'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '✓' : '';
+        b.setAttribute('aria-label', `${h.n}, ${d.toDateString()}`);
+        b.addEventListener('click', () => { h.days = on ? h.days.filter((x) => x !== key) : [...h.days, key]; save(); render(); }); cells.push(b);
+      });
+      cells.push(mk(`${streak(h.days)}`, 'day'));
+    });
+    $('grid').replaceChildren(...cells); $('empty').hidden = data.habits.length > 0;
+  }
+  function add() { const v = $<HTMLInputElement>('new').value.trim(); if (!v) return; data.habits.push({ n: v, days: [] }); $<HTMLInputElement>('new').value = ''; save(); render(); }
+  $('add').addEventListener('click', add);
+  $('new').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') add(); });
+  $('prev').addEventListener('click', () => { offset--; render(); }); $('next').addEventListener('click', () => { offset++; render(); });
+  render();
+</script>

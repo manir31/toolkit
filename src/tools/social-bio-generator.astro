@@ -1,0 +1,43 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Where is it for<select id="site" class="select"><option value="instagram" selected>Instagram (150 characters)</option><option value="x">X (160 characters)</option><option value="tiktok">TikTok (80 characters)</option><option value="linkedin">LinkedIn headline (220)</option></select></label>
+  <label class="field">What you are or do<input id="who" class="input" type="text" placeholder="indie hacker building free tools" value="" autocomplete="off" /></label>
+  <label class="field">Something fun or a goal (optional)<input id="extra" class="input" type="text" placeholder="coffee powered" value="" autocomplete="off" /></label>
+  <label class="field">Vibe<select id="vibe" class="select"><option value="clean" selected>Clean and simple</option><option value="fun">Fun</option><option value="pro">Professional</option></select></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="sparkles" size={16} />Make bios</button>
+  <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy all</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<label class="field">Result<textarea id="output" class="textarea" rows="10" readonly></textarea></label>
+
+<script>
+  import { setStatus, clearStatus, copyText } from '../scripts/tool-utils';
+  import { pick, shuffle, randInt } from '../scripts/fun-utils';
+  void [pick, shuffle, randInt, clearStatus];
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id).value.trim();
+  const status = $('status'), out = $<HTMLTextAreaElement>('output');
+  const fail = (m: string): never => { throw new Error(m); };
+  function generate(): string {
+    const who = val('who'); if (!who) fail('Tell us what you are or do.');
+    const extra = val('extra'), limit = ({ instagram: 150, x: 160, tiktok: 80, linkedin: 220 } as Record<string, number>)[val('site')];
+    const e = extra ? extra : '';
+    const sets: Record<string, string[]> = {
+      clean: ['{w}', '{w} | {e}', '{w}. {e}.', '{w} {e}'],
+      fun: ['{w}, {e} and always up to something', 'Professional {w}. Part time {e}.', '{w} by day, {e} by night', 'Just a {w} who loves {e}'],
+      pro: ['{w}. Helping people get results.', '{w} focused on quality, clarity and results', '{w} | {e} | Open to ideas', 'Helping teams grow as a {w}'],
+    };
+    const lines = sets[val('vibe')].map((t) => t.replace('{w}', who).replace(/\{e\}/g, e).replace(/\s*\|\s*\|\s*/g, ' | ').replace(/\|\s*$/, '').replace(/\.\s*\./g, '.').replace(/\s+\.$/, '.').replace(/\s{2,}/g, ' ').trim()).filter((s, i, a) => s && a.indexOf(s) === i);
+    return lines.map((l) => `${l}\n(${l.length} of ${limit} characters${l.length > limit ? ', too long' : ''})`).join('\n\n');
+  }
+  $('go').addEventListener('click', () => {
+    try { out.value = generate(); clearStatus(status); } catch (err) { setStatus(status, 'error', (err as Error).message); }
+  });
+  $('copy').addEventListener('click', () => { if (!out.value) return setStatus(status, 'error', 'Make something first.'); copyText(out.value, status); });
+
+</script>

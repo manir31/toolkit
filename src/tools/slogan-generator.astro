@@ -1,0 +1,42 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Business name<input id="biz" class="input" type="text" placeholder="Sunrise Bakery" value="" autocomplete="off" /></label>
+  <label class="field">What you do (a few words)<input id="what" class="input" type="text" placeholder="fresh bread every morning" value="" autocomplete="off" /></label>
+  <label class="field">Tone<select id="tone" class="select"><option value="friendly" selected>Friendly</option><option value="bold">Bold</option><option value="trusted">Trusted</option><option value="fun">Fun</option></select></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="sparkles" size={16} />Make slogans</button>
+  <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy all</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<label class="field">Result<textarea id="output" class="textarea" rows="12" readonly></textarea></label>
+
+<script>
+  import { setStatus, clearStatus, copyText } from '../scripts/tool-utils';
+  import { pick, shuffle, randInt } from '../scripts/fun-utils';
+  void [pick, shuffle, randInt, clearStatus];
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id).value.trim();
+  const status = $('status'), out = $<HTMLTextAreaElement>('output');
+  const fail = (m: string): never => { throw new Error(m); };
+  function generate(): string {
+    const biz = val('biz'), what = val('what');
+    if (!biz || !what) fail('Type your business name and what you do.');
+    const sets: Record<string, string[]> = {
+      friendly: ['{b}: {w}, made with care.', 'Welcome to {b}. {W}, every day.', '{W}, the {b} way.', 'Good things start at {b}.', '{b}. Because you deserve {w}.', 'Come as you are. Leave happy with {b}.'],
+      bold: ['{b}. {W}. No excuses.', 'Raise the bar with {b}.', '{b}: {w}, without compromise.', 'Go further with {b}.', 'Built for people who want {w}.', '{b}. Lead, do not follow.'],
+      trusted: ['{b}: {w} you can rely on.', 'Trusted for {w}. Chosen for {b}.', '{W}, done right. {b}.', 'The {b} promise: {w}, every time.', 'Quality you can count on. {b}.', '{b}. Experience you can trust.'],
+      fun: ['{b}: because {w} makes life better!', 'Life is short. Enjoy {w} with {b}.', '{b}. Now this is {w}!', 'Say hello to {w}. Say hello to {b}.', '{W} and a big smile. That is {b}.', 'Keep calm and {b} on.'],
+    };
+    const W = what.charAt(0).toUpperCase() + what.slice(1);
+    return sets[val('tone')].concat(sets[pick(Object.keys(sets))]).map((t) => t.replace(/\{b\}/g, biz).replace(/\{w\}/g, what).replace(/\{W\}/g, W)).filter((v, i, a) => a.indexOf(v) === i).join('\n');
+  }
+  $('go').addEventListener('click', () => {
+    try { out.value = generate(); clearStatus(status); } catch (err) { setStatus(status, 'error', (err as Error).message); }
+  });
+  $('copy').addEventListener('click', () => { if (!out.value) return setStatus(status, 'error', 'Make something first.'); copyText(out.value, status); });
+
+</script>
