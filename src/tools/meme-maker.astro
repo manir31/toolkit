@@ -1,0 +1,119 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">Add top and bottom text, then download. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="field-grid">
+    <label class="field">Top text
+      <input id="top" class="input" type="text" value="WHEN THE CODE WORKS" maxlength="120" autocomplete="off" />
+    </label>
+    <label class="field">Bottom text
+      <input id="bottom" class="input" type="text" value="ON THE FIRST TRY" maxlength="120" autocomplete="off" />
+    </label>
+    <label class="field">Text size: <b id="size-label">10</b>% of the height
+      <input id="size" class="range" type="range" min="4" max="20" value="10" />
+    </label>
+    <label class="field">Text colour
+      <input id="color" type="color" value="#ffffff" class="color-input small" />
+    </label>
+  </div>
+  <div class="stage"><canvas id="canvas" aria-label="Your meme"></canvas></div>
+  <div class="controls">
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download meme</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, baseName, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let img: Loaded | null = null;
+  let name = 'meme';
+
+  function drawText(ctx: CanvasRenderingContext2D, text: string, y: number, fontPx: number, maxW: number, x: number, up: boolean) {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    const lines: string[] = [];
+    let line = '';
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxW && line) {
+        lines.push(line);
+        line = w;
+      } else line = test;
+    }
+    lines.push(line);
+    const lh = fontPx * 1.1;
+    lines.forEach((l, i) => {
+      const yy = up ? y - (lines.length - 1 - i) * lh : y + i * lh;
+      ctx.strokeText(l, x, yy);
+      ctx.fillText(l, x, yy);
+    });
+  }
+
+  function draw() {
+    if (!img) return;
+    const canvas = $<HTMLCanvasElement>('canvas');
+    const scale = Math.min(1, 2000 / Math.max(img.width, img.height));
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(img.source, 0, 0, canvas.width, canvas.height);
+    const fontPx = (canvas.height * Number($<HTMLInputElement>('size').value)) / 100;
+    ctx.font = `900 ${fontPx}px Impact, "Arial Black", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = fontPx / 6;
+    ctx.strokeStyle = '#000000';
+    ctx.fillStyle = $<HTMLInputElement>('color').value;
+    const pad = fontPx * 0.4;
+    ctx.textBaseline = 'top';
+    drawText(ctx, $<HTMLInputElement>('top').value.toUpperCase(), pad, fontPx, canvas.width - pad * 2, canvas.width / 2, false);
+    ctx.textBaseline = 'bottom';
+    drawText(ctx, $<HTMLInputElement>('bottom').value.toUpperCase(), canvas.height - pad, fontPx, canvas.width - pad * 2, canvas.width / 2, true);
+  }
+
+  ['top', 'bottom', 'size', 'color'].forEach((id) =>
+    $(id).addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = $<HTMLInputElement>(id).value;
+      draw();
+    }),
+  );
+
+  setupDropzone($('zone'), async (files) => {
+    try {
+      img?.close();
+      img = await loadImage(files[0]);
+      name = baseName(files[0].name);
+      $('work').hidden = false;
+      clearStatus(status);
+      draw();
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message);
+    }
+  });
+  $('clear').addEventListener('click', () => {
+    img?.close();
+    img = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+  $('save').addEventListener('click', async () => {
+    const blob = await canvasToBlob($<HTMLCanvasElement>('canvas'), 'image/png');
+    if (!blob) return setStatus(status, 'error', 'This browser could not save the picture.');
+    downloadBlob(`${name}-meme.png`, blob);
+    setStatus(status, 'success', 'Meme saved.');
+  });
+</script>

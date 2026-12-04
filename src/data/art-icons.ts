@@ -84,4 +84,8 @@ export const artIcons: Record<string, string> = {
   'image-border': `<rect x="3.5" y="3.5" width="25" height="25" rx="3.5" ${o('y')}/><rect x="9" y="9" width="14" height="14" rx="1.5" ${o('w')}/><path d="M10.5 20.5l3-4 2.5 3 2-2 2.5 3" ${o()}/>`,
   'circle-crop': `<rect x="3.5" y="3.5" width="25" height="25" rx="3.5" ${o('w')} stroke-dasharray="3 3"/><circle cx="16" cy="16" r="9.5" ${o('k')}/><circle cx="16" cy="13" r="3" ${o('w')}/><path d="M9.8 23c1.4-3 3.6-4 6.2-4s4.8 1 6.2 4" ${o()}/>`,
   'remove-color-background': `<rect x="3.5" y="4.5" width="25" height="23" rx="3.5" ${o('w')}/><path d="M3.5 16h25M16 4.5v23" ${o()} stroke-width="1.4" opacity=".45"/><circle cx="16" cy="16" r="6.4" ${o('p')}/><path d="M12 22.5l-4 4M20.5 9.5l4-4" ${o()}/>`,
+  'image-splitter': `<rect x="3.5" y="5.5" width="25" height="21" rx="3.5" ${o('c')}/><path d="M12 5.5v21M20.5 5.5v21" ${o()} stroke-dasharray="3 2.5"/><path d="M4.5 22l5-5 3 3M22 21l3-3" ${o()}/>`,
+  'meme-maker': `<rect x="3.5" y="4.5" width="25" height="23" rx="3.5" ${o('y')}/><path d="M8 10h16M10 22.5h12" ${o()} stroke-width="3.2"/><circle cx="16" cy="16" r="2.6" ${o('w')}/>`,
+  'gif-maker': `<rect x="3.5" y="9.5" width="17" height="15" rx="3" ${o('k')}/><rect x="11.5" y="6.5" width="17" height="15" rx="3" ${o('c')}/><path d="M17 11.5l6 3.5-6 3.5Z" ${o('w')}/>`,
+  'collage-maker': `<rect x="3.5" y="3.5" width="11.5" height="14" rx="2.5" ${o('p')}/><rect x="17" y="3.5" width="11.5" height="8" rx="2.5" ${o('y')}/><rect x="17" y="13.5" width="11.5" height="15" rx="2.5" ${o('k')}/><rect x="3.5" y="19.5" width="11.5" height="9" rx="2.5" ${o('g')}/>`,
 };

@@ -1,0 +1,114 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <Icon name="image-up" size={32} />
+  <b>Drop pictures here or tap to choose</b>
+  <span class="muted">Put several pictures together in one grid. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="field-grid">
+    <label class="field">Columns: <b id="cols-label">2</b>
+      <input id="cols" class="range" type="range" min="1" max="6" value="2" />
+    </label>
+    <label class="field">Space between: <b id="gap-label">12</b> pixels
+      <input id="gap" class="range" type="range" min="0" max="60" value="12" />
+    </label>
+    <label class="field">Each picture
+      <select id="shape" class="select">
+        <option value="1">Square</option>
+        <option value="1.3333">Landscape 4:3</option>
+        <option value="0.75">Portrait 3:4</option>
+        <option value="1.7778">Wide 16:9</option>
+      </select>
+    </label>
+    <label class="field">Background
+      <input id="bg" type="color" value="#ffffff" class="color-input small" />
+    </label>
+    <label class="field">Save as
+      <select id="fmt" class="select"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option></select>
+    </label>
+  </div>
+  <p class="muted" id="count"></p>
+  <div class="stage"><canvas id="canvas" aria-label="Your collage"></canvas></div>
+  <div class="controls">
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download collage</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob, extFor, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let imgs: Loaded[] = [];
+
+  function draw() {
+    const canvas = $<HTMLCanvasElement>('canvas');
+    if (!imgs.length) return;
+    const cols = Math.min(Number($<HTMLInputElement>('cols').value), imgs.length);
+    const rows = Math.ceil(imgs.length / cols);
+    const gap = Number($<HTMLInputElement>('gap').value);
+    const ratio = Number($<HTMLSelectElement>('shape').value);
+    const cellW = 600;
+    const cellH = Math.round(cellW / ratio);
+    canvas.width = cols * cellW + (cols + 1) * gap;
+    canvas.height = rows * cellH + (rows + 1) * gap;
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = $<HTMLInputElement>('bg').value;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    imgs.forEach((im, i) => {
+      const x = gap + (i % cols) * (cellW + gap);
+      const y = gap + Math.floor(i / cols) * (cellH + gap);
+      const s = Math.max(cellW / im.width, cellH / im.height);
+      const sw = cellW / s;
+      const sh = cellH / s;
+      ctx.drawImage(im.source, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, y, cellW, cellH);
+    });
+    $('count').textContent = `${imgs.length} pictures in ${cols} columns and ${rows} rows, ${canvas.width} by ${canvas.height} pixels.`;
+  }
+
+  ['cols', 'gap', 'shape', 'bg', 'fmt'].forEach((id) =>
+    $(id).addEventListener('input', () => {
+      const out = document.getElementById(id + '-label');
+      if (out) out.textContent = $<HTMLInputElement>(id).value;
+      draw();
+    }),
+  );
+
+  setupDropzone($('zone'), async (files) => {
+    let failed = 0;
+    for (const f of files) {
+      try {
+        imgs.push(await loadImage(f));
+      } catch {
+        failed++;
+      }
+    }
+    $('work').hidden = imgs.length === 0;
+    if (failed) setStatus(status, 'info', `${failed} ${failed === 1 ? 'file' : 'files'} could not be read.`);
+    else clearStatus(status);
+    draw();
+  }, (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+
+  $('clear').addEventListener('click', () => {
+    imgs.forEach((i) => i.close());
+    imgs = [];
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+  $('save').addEventListener('click', async () => {
+    const type = $<HTMLSelectElement>('fmt').value;
+    const blob = await canvasToBlob($<HTMLCanvasElement>('canvas'), type, 0.92);
+    if (!blob) return setStatus(status, 'error', 'This browser could not save the collage. Try fewer or smaller pictures.');
+    downloadBlob(`collage.${extFor(blob.type)}`, blob);
+    setStatus(status, 'success', 'Collage saved.');
+  });
+</script>

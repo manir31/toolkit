@@ -671,6 +671,62 @@ const baseTools: Tool[] = [
       'Download the transparent PNG.',
     ],
   },
+  {
+    slug: 'image-splitter',
+    name: 'Image Splitter',
+    category: 'images',
+    description: 'Cut a picture into a grid of pieces.',
+    icon: 'scissors',
+    status: 'ready',
+    howTo: [
+      'Drop a picture onto the box.',
+      'Choose how many columns and rows.',
+      'Check the white lines on the preview.',
+      'Download all the pieces in one ZIP.',
+    ],
+  },
+  {
+    slug: 'meme-maker',
+    name: 'Meme Maker',
+    category: 'images',
+    description: 'Add top and bottom text to any picture.',
+    icon: 'message-square-text',
+    status: 'ready',
+    howTo: [
+      'Drop a picture onto the box.',
+      'Type the top and bottom text.',
+      'Change the size and colour if you like.',
+      'Download your meme.',
+    ],
+  },
+  {
+    slug: 'gif-maker',
+    name: 'GIF Maker',
+    category: 'images',
+    description: 'Turn several pictures into an animated GIF.',
+    icon: 'film',
+    status: 'ready',
+    howTo: [
+      'Drop two or more pictures onto the box.',
+      'Put them in order with Move up.',
+      'Choose the width and the time per picture.',
+      'Press Make GIF, then download it.',
+    ],
+  },
+  {
+    slug: 'collage-maker',
+    name: 'Collage Maker',
+    category: 'images',
+    description: 'Put several pictures together in one grid.',
+    icon: 'layout-grid',
+    status: 'ready',
+    howTo: [
+      'Drop your pictures onto the box.',
+      'Choose the columns, the space and the shape of each picture.',
+      'Pick a background colour.',
+      'Download the collage.',
+    ],
+  },
 ];
 
 // "X to Y" picture pages. People search for these by name, and each one runs the same converter in the browser.
