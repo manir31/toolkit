@@ -825,3 +825,6 @@ body[data-nav-open="true"] .scrim { background: rgba(10, 10, 10, 0.5); }
 [data-theme="dark"] .qr-box { --color-text-secondary: #35343f; --color-text-muted: #35343f; color: #0a0a0a; }
 [data-theme="dark"] .switch input:checked + .switch-track { border-color: #0a0a0a; }
 [data-theme="dark"] .switch input:checked + .switch-track::after { background: #0a0a0a; }
+.textarea.mono { font-family: var(--font-mono); font-size: 13px; line-height: 1.5; }
+.field.check { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.field.check input { width: 20px; height: 20px; accent-color: var(--color-primary-action); }
