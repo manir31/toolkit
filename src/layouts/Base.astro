@@ -19,8 +19,10 @@ interface Props {
   dynamicCards?: boolean;
   /** Use the title exactly as given, without the site name added. */
   exactTitle?: boolean;
+  /** Picture for link previews, as a path such as /blog/name.png. */
+  image?: string;
 }
-const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false, exactTitle = false } = Astro.props;
+const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false, exactTitle = false, image } = Astro.props;
 const siteName = 'Pebblebox';
 const fullTitle = exactTitle || title === siteName ? title : `${title} | ${siteName}`;
 const hasFilter = !!currentCategory || Astro.url.pathname === '/tools/';
@@ -73,6 +75,9 @@ const searchIndex = tools.map((t) => ({
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
+    {image && <meta property="og:image" content={new URL(image, Astro.site ?? Astro.url).href} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+    {image && <meta name="twitter:image" content={new URL(image, Astro.site ?? Astro.url).href} />}
   </head>
   <body data-nav-open="false">
     <a class="skip-link" href="#content">Skip to content</a>

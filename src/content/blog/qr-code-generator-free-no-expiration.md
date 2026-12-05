@@ -3,6 +3,7 @@ title: "A free QR code generator that never expires"
 description: "Make a QR code that works forever, with no sign up, no tracking link and no end date."
 date: 2026-12-05
 tool: qr-code-generator
+image: "/blog/qr-code-generator-free-no-expiration.svg"
 tags: ["qr code", "free qr code"]
 ---
 

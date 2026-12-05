@@ -3,6 +3,7 @@ title: "How to make a WiFi QR code"
 description: "Let guests join your WiFi by scanning a code, with no password to read out."
 date: 2026-12-05
 tool: wifi-qr-code-generator
+image: "/blog/how-to-make-a-wifi-qr-code.svg"
 tags: ["wifi qr code", "qr code"]
 ---
 

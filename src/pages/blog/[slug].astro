@@ -20,11 +20,12 @@ const ld = {
   description: post.data.description,
   datePublished: post.data.date.toISOString(),
   dateModified: (post.data.updated ?? post.data.date).toISOString(),
+  ...(post.data.image ? { image: new URL(post.data.image.replace(/\.svg$/, '.png'), Astro.site ?? Astro.url).href } : {}),
   author: { '@type': 'Organization', name: 'Pebblebox' },
 };
 ---
 
-<Base hideHeaderSearch title={post.data.title} description={post.data.description}>
+<Base hideHeaderSearch title={post.data.title} description={post.data.description} image={post.data.image?.replace(/\.svg$/, '.png')}>
   <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Blog', href: '/blog/' }, { label: post.data.title }]} />
   <article class="post">
     <header>
@@ -32,6 +33,7 @@ const ld = {
       <h1>{post.data.title}</h1>
       <p class="lede">{post.data.description}</p>
     </header>
+    {post.data.image && <img class="post-hero" src={post.data.image} alt="" width="1200" height="630" decoding="async" />}
     <div class="prose-page post-body"><Content /></div>
     {
       tool && (

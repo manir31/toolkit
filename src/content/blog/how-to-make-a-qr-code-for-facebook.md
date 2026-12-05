@@ -3,6 +3,7 @@ title: "How to make a QR code for your Facebook page"
 description: "Make a QR code that opens your Facebook page or profile, so people can follow you from a flyer or a shop window."
 date: 2026-12-05
 tool: url-qr-code-generator
+image: "/blog/how-to-make-a-qr-code-for-facebook.svg"
 tags: ["facebook qr code", "qr code"]
 ---
 

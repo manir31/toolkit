@@ -3,6 +3,7 @@ title: "How to check word count on Google Docs"
 description: "Two quick ways to see your word count in Google Docs, plus a private way to count any text."
 date: 2026-12-05
 tool: word-counter
+image: "/blog/how-to-check-word-count-on-google-docs.svg"
 tags: ["word count", "google docs"]
 ---
 

@@ -3,6 +3,7 @@ title: "How to combine JPG pictures into one PDF"
 description: "Turn several JPG photos into a single PDF, in the order you want, without installing anything."
 date: 2026-12-05
 tool: jpg-to-pdf
+image: "/blog/how-to-combine-jpg-to-pdf.svg"
 tags: ["jpg to pdf", "combine images", "pdf"]
 ---
 

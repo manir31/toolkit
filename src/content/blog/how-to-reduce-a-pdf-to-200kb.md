@@ -3,6 +3,7 @@ title: "How to reduce a PDF to 200 KB, 100 KB or 1 MB"
 description: "Shrink a PDF for an upload form or an email, and learn which setting makes the biggest difference."
 date: 2026-12-05
 tool: compress-pdf
+image: "/blog/how-to-reduce-a-pdf-to-200kb.svg"
 tags: ["compress pdf", "reduce pdf size"]
 ---
 

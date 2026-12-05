@@ -3,6 +3,7 @@ title: "How to split a PDF into multiple files"
 description: "Pull out the pages you need, or cut a long PDF into smaller files, without any software."
 date: 2026-12-05
 tool: split-pdf
+image: "/blog/how-to-split-a-pdf-file-into-multiple-files.svg"
 tags: ["split pdf", "pdf pages"]
 ---
 
