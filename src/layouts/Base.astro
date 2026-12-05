@@ -17,10 +17,12 @@ interface Props {
   hideHeaderSearch?: boolean;
   /** Include the hidden card copies used for Recent, Favourites and Recommended lists. */
   dynamicCards?: boolean;
+  /** Use the title exactly as given, without the site name added. */
+  exactTitle?: boolean;
 }
-const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false } = Astro.props;
+const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false, exactTitle = false } = Astro.props;
 const siteName = 'Pebblebox';
-const fullTitle = title === siteName ? title : `${title} | ${siteName}`;
+const fullTitle = exactTitle || title === siteName ? title : `${title} | ${siteName}`;
 const hasFilter = !!currentCategory || Astro.url.pathname === '/tools/';
 const contextLabel = Astro.url.pathname === '/' ? 'Dashboard' : currentCategory ? categoryOf(currentCategory).name : Astro.url.pathname.startsWith('/blog') ? 'Blog' : 'All tools';
 const pathname = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
