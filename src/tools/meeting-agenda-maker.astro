@@ -1,0 +1,47 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">Meeting title<input id="title" class="input" type="text" placeholder="Weekly team meeting" value="" autocomplete="off" /></label>
+  <label class="field">Date<input id="date" class="input" type="date" /></label>
+  <label class="field">Time<input id="time" class="input" type="text" placeholder="10:00 to 10:30" value="" autocomplete="off" /></label>
+  <label class="field">Who is coming<input id="who" class="input" type="text" placeholder="Anna, Ben, Chloe" value="" autocomplete="off" /></label>
+  <label class="field" style="grid-column:1/-1">Topics, one per line with minutes after a comma<textarea id="topics" class="textarea" rows="5" placeholder="Check in, 5
+Project updates, 15
+Blockers, 7
+Next steps, 3"></textarea></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="go"><Icon name="calendar-check" size={16} />Make agenda</button>
+  <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy all</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<label class="field">Result<textarea id="output" class="textarea" rows="16" readonly></textarea></label>
+
+<script>
+  import { setStatus, clearStatus, copyText } from '../scripts/tool-utils';
+  import { pick, shuffle, randInt } from '../scripts/fun-utils';
+  void [pick, shuffle, randInt, clearStatus];
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(id).value.trim();
+  const status = $('status'), out = $<HTMLTextAreaElement>('output');
+  const fail = (m: string): never => { throw new Error(m); };
+  function generate(): string {
+    const rows = val('topics').split('\n').map((s) => s.trim()).filter(Boolean);
+    if (!val('title') || !rows.length) fail('Add a title and at least one topic.');
+    let at = 0; const lines: string[] = [];
+    const m = /^(\d{1,2}):(\d{2})/.exec(val('time')); const start = m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    const clock = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+    rows.forEach((r, i) => {
+      const p = /^(.*?)[,;]\s*(\d+)\s*(?:min\w*)?$/.exec(r); const name = p ? p[1].trim() : r, mins = p ? Number(p[2]) : 5;
+      lines.push(`${i + 1}. ${name} (${mins} min${start !== null ? ', starts ' + clock(start + at) : ''})`); at += mins;
+    });
+    return [`MEETING AGENDA`, val('title'), `Date: ${val('date') || 'to be set'}`, `Time: ${val('time') || 'to be set'}`, `Attendees: ${val('who') || 'to be set'}`, '', ...lines, '', `Total time: ${at} minutes`, '', 'Notes and actions:', '', ''].join('\n');
+  }
+  $('go').addEventListener('click', () => {
+    try { out.value = generate(); clearStatus(status); } catch (err) { setStatus(status, 'error', (err as Error).message); }
+  });
+  $('copy').addEventListener('click', () => { if (!out.value) return setStatus(status, 'error', 'Make something first.'); copyText(out.value, status); });
+
+</script>

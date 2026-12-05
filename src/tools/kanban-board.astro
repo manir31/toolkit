@@ -1,0 +1,41 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls">
+  <input id="new" class="input" type="text" placeholder="Add a card to To do" style="max-width:320px" autocomplete="off" aria-label="New card" />
+  <button type="button" class="btn" id="add"><Icon name="plus" size={16} />Add card</button>
+</div>
+<div class="kanban" id="board"></div>
+<p class="muted">Use the arrows to move a card. Saved in this browser only.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const cols = ['To do', 'Doing', 'Done'];
+  type Card = { t: string; c: number };
+  const KEY = 'toolkit:kanban';
+  let cards: Card[] = [];
+  try { cards = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { cards = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cards)); } catch { /* storage blocked */ } };
+  function btn(label: string, aria: string, fn: () => void) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.textContent = label; b.setAttribute('aria-label', aria); b.addEventListener('click', fn); return b; }
+  function render() {
+    $('board').replaceChildren(...cols.map((name, ci) => {
+      const col = document.createElement('section'); col.className = 'kanban-col'; col.setAttribute('aria-label', name);
+      const h = document.createElement('h3'); h.textContent = `${name} (${cards.filter((k) => k.c === ci).length})`; col.append(h);
+      cards.forEach((k, i) => {
+        if (k.c !== ci) return;
+        const d = document.createElement('div'); d.className = 'kanban-card'; d.append(document.createTextNode(k.t));
+        const row = document.createElement('div'); row.className = 'row';
+        if (ci > 0) row.append(btn('<', `Move ${k.t} to ${cols[ci - 1]}`, () => { k.c--; save(); render(); }));
+        if (ci < 2) row.append(btn('>', `Move ${k.t} to ${cols[ci + 1]}`, () => { k.c++; save(); render(); }));
+        row.append(btn('Delete', `Delete ${k.t}`, () => { cards.splice(i, 1); save(); render(); }));
+        d.append(row); col.append(d);
+      });
+      return col;
+    }));
+  }
+  function add() { const v = $<HTMLInputElement>('new').value.trim(); if (!v) return; cards.push({ t: v, c: 0 }); $<HTMLInputElement>('new').value = ''; save(); render(); }
+  $('add').addEventListener('click', add);
+  $('new').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') add(); });
+  render();
+</script>

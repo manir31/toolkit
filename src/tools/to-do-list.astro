@@ -1,0 +1,39 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls">
+  <input id="new" class="input" type="text" placeholder="Add a task" style="max-width:360px" autocomplete="off" aria-label="New task" />
+  <button type="button" class="btn" id="add"><Icon name="plus" size={16} />Add</button>
+  <button type="button" class="btn btn-ghost" id="clean">Clear finished</button>
+</div>
+<ul class="app-list" id="list"></ul>
+<p class="muted" id="count"></p>
+<p class="muted">Saved in this browser only. Clearing site data will remove it.</p>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  type Task = { t: string; d: boolean };
+  const KEY = 'toolkit:todo';
+  let tasks: Task[] = [];
+  try { tasks = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { tasks = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch { /* storage blocked */ } };
+  function render() {
+    $('list').replaceChildren(...tasks.map((k, i) => {
+      const li = document.createElement('li'); li.className = 'app-item'; li.dataset.done = k.d ? '1' : '0';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = k.d; c.setAttribute('aria-label', `Done: ${k.t}`);
+      c.addEventListener('change', () => { k.d = c.checked; save(); render(); });
+      const s = document.createElement('span'); s.className = 'grow'; s.textContent = k.t;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-ghost'; x.textContent = 'Delete'; x.setAttribute('aria-label', `Delete ${k.t}`);
+      x.addEventListener('click', () => { tasks.splice(i, 1); save(); render(); });
+      li.append(c, s, x); return li;
+    }));
+    const open = tasks.filter((k) => !k.d).length;
+    $('count').textContent = tasks.length ? `${open} to do, ${tasks.length - open} done.` : 'Nothing here yet. Add your first task.';
+  }
+  function add() { const v = $<HTMLInputElement>('new').value.trim(); if (!v) return; tasks.push({ t: v, d: false }); $<HTMLInputElement>('new').value = ''; save(); render(); }
+  $('add').addEventListener('click', add);
+  $('new').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') add(); });
+  $('clean').addEventListener('click', () => { tasks = tasks.filter((k) => !k.d); save(); render(); });
+  render();
+</script>

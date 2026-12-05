@@ -1,0 +1,41 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="controls">
+  <input id="new" class="input" type="text" placeholder="Add an item" style="max-width:300px" autocomplete="off" aria-label="New item" />
+  <input id="qty" class="input" type="number" min="1" value="1" style="width:80px" aria-label="Quantity" />
+  <button type="button" class="btn" id="add"><Icon name="plus" size={16} />Add</button>
+  <button type="button" class="btn btn-secondary" id="copy">Copy list</button>
+  <button type="button" class="btn btn-ghost" id="clean">Remove ticked</button>
+</div>
+<ul class="app-list" id="list"></ul>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<p class="muted">Saved in this browser only.</p>
+
+<script>
+  import { copyText, setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  type Item = { t: string; q: number; d: boolean };
+  const KEY = 'toolkit:shopping';
+  let items: Item[] = [];
+  try { items = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { items = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { /* storage blocked */ } };
+  function render() {
+    $('list').replaceChildren(...items.map((k, i) => {
+      const li = document.createElement('li'); li.className = 'app-item'; li.dataset.done = k.d ? '1' : '0';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = k.d; c.setAttribute('aria-label', `Got it: ${k.t}`);
+      c.addEventListener('change', () => { k.d = c.checked; save(); render(); });
+      const s = document.createElement('span'); s.className = 'grow'; s.textContent = `${k.t}${k.q > 1 ? ' x ' + k.q : ''}`;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-ghost'; x.textContent = 'Delete'; x.setAttribute('aria-label', `Delete ${k.t}`);
+      x.addEventListener('click', () => { items.splice(i, 1); save(); render(); });
+      li.append(c, s, x); return li;
+    }));
+  }
+  function add() { const v = $<HTMLInputElement>('new').value.trim(); if (!v) return; items.push({ t: v, q: Math.max(1, Math.floor(Number($<HTMLInputElement>('qty').value) || 1)), d: false }); $<HTMLInputElement>('new').value = ''; $<HTMLInputElement>('qty').value = '1'; save(); render(); $('new').focus(); }
+  $('add').addEventListener('click', add);
+  $('new').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') add(); });
+  $('clean').addEventListener('click', () => { items = items.filter((k) => !k.d); save(); render(); });
+  $('copy').addEventListener('click', () => { if (!items.length) return setStatus($('status'), 'error', 'The list is empty.'); copyText(items.map((k) => `${k.d ? '[x]' : '[ ]'} ${k.t}${k.q > 1 ? ' x ' + k.q : ''}`).join('\n'), $('status')); });
+  render();
+</script>

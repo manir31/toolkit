@@ -1,0 +1,34 @@
+---
+---
+
+<label class="field">Subject line<input id="s" class="input" type="text" placeholder="Your weekly update is ready" autocomplete="off" /></label>
+<div class="field-grid" id="sums"></div>
+<ul id="tips" class="plain-list"></ul>
+
+<script>
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const spam = ['free', 'winner', 'urgent', 'act now', 'limited time', 'click here', 'buy now', 'guarantee', 'cash', '100%', 'risk free', 'no obligation', 'congratulations', 'order now', 'earn money', 'make money', 'double your', 'once in a lifetime', 'dear friend', 'no cost'];
+  const power = ['you', 'your', 'new', 'how', 'why', 'secret', 'proven', 'easy', 'quick', 'last chance', 'inside', 'invite', 'introducing', 'today', 'tips', 'guide'];
+  function analyse() {
+    const t = $<HTMLInputElement>('s').value, tips: [boolean, string][] = [];
+    const words = t.trim().split(/\s+/).filter(Boolean), low = t.toLowerCase();
+    $('sums').replaceChildren(...[['Characters', String(t.length)], ['Words', String(words.length)]].map(([k, v]) => { const p = document.createElement('p'); p.className = 'stat'; const b = document.createElement('b'); b.textContent = k + ': '; p.append(b, v); return p; }));
+    if (!t.trim()) { $('tips').replaceChildren(); return; }
+    let score = 100;
+    const hit = (ok: boolean, good: string, bad: string, pen: number) => { tips.push([ok, ok ? good : bad]); if (!ok) score -= pen; };
+    hit(t.length >= 20 && t.length <= 60, `Length is good (${t.length} characters). Most inboxes show about 40 on a phone and 60 on a computer.`, t.length < 20 ? 'Quite short. Add a few words that say what is inside.' : `Long (${t.length} characters). The end may be cut off, so put the key words first.`, 15);
+    hit(words.length >= 3 && words.length <= 9, 'Word count is good.', words.length < 3 ? 'Very few words. Say more about the benefit.' : 'Many words. Try to cut it to nine or fewer.', 8);
+    const letters = t.replace(/[^A-Za-z]/g, ''), caps = letters.replace(/[^A-Z]/g, '');
+    hit(!(letters.length > 6 && caps.length / letters.length > 0.5), 'No SHOUTING in capital letters.', 'Too many capital letters. It looks like spam.', 15);
+    hit(!/[!?]{2,}/.test(t) && (t.match(/!/g) || []).length < 2, 'Punctuation is calm.', 'Too many exclamation or question marks.', 10);
+    const found = spam.filter((w) => low.includes(w));
+    hit(!found.length, 'No common spam trigger words found.', `Spam trigger words: ${found.join(', ')}.`, Math.min(30, found.length * 12));
+    hit(power.some((w) => new RegExp(`\\b${w}\\b`).test(low)) || /\d/.test(t), 'Has a word or number that draws attention.', 'Try adding "you", a number or a clear benefit.', 8);
+    hit(!/^re:|^fwd?:/i.test(t.trim()), 'No fake reply prefix.', 'Starting with Re: or Fwd: can look deceptive.', 15);
+    score = Math.max(0, Math.min(100, score));
+    const head = document.createElement('li'); head.innerHTML = ''; const b = document.createElement('b'); b.textContent = `Score: ${score} out of 100`; head.append(b);
+    $('tips').replaceChildren(head, ...tips.map(([ok, m]) => { const li = document.createElement('li'); li.textContent = (ok ? 'Good: ' : 'Fix: ') + m; return li; }));
+  }
+  $('s').addEventListener('input', analyse);
+  analyse();
+</script>

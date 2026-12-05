@@ -1,0 +1,56 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid">
+  <label class="field">What for<input id="what" class="input" type="text" autocomplete="off" /></label>
+  <label class="field">Amount<input id="amt" class="input" type="number" min="0" step="any" inputmode="decimal" /></label>
+  <label class="field">Category
+    <select id="cat" class="select"><option>Food</option><option>Transport</option><option>Home</option><option>Bills</option><option>Fun</option><option>Health</option><option>Shopping</option><option>Other</option></select>
+  </label>
+  <label class="field">Date<input id="date" class="input" type="date" /></label>
+</div>
+<div class="controls">
+  <button type="button" class="btn" id="add"><Icon name="plus" size={16} />Add expense</button>
+  <button type="button" class="btn btn-secondary" id="csv">Download CSV</button>
+  <button type="button" class="btn btn-ghost" id="clear">Clear all</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="field-grid" id="sums"></div>
+<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>What</th><th>Category</th><th>Amount</th><th><span class="sr-only">Delete</span></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted">Saved in this browser only. Use any currency, the tool adds plain numbers.</p>
+
+<script>
+  import { downloadText, setStatus } from '../scripts/tool-utils';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  type E = { d: string; w: string; c: string; a: number };
+  const KEY = 'toolkit:expenses';
+  let list: E[] = [];
+  try { list = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { list = []; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* storage blocked */ } };
+  $<HTMLInputElement>('date').value = new Date().toISOString().slice(0, 10);
+  const fmt = (n: number) => n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function render() {
+    const sorted = list.map((e, i) => ({ e, i })).sort((a, b) => b.e.d.localeCompare(a.e.d));
+    $('rows').replaceChildren(...sorted.map(({ e, i }) => {
+      const tr = document.createElement('tr');
+      for (const t of [e.d, e.w, e.c, fmt(e.a)]) { const td = document.createElement('td'); td.textContent = t; tr.append(td); }
+      const td = document.createElement('td'); const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost'; b.textContent = 'Delete'; b.setAttribute('aria-label', `Delete ${e.w}`);
+      b.addEventListener('click', () => { list.splice(i, 1); save(); render(); }); td.append(b); tr.append(td); return tr;
+    }));
+    const total = list.reduce((s, e) => s + e.a, 0), by = new Map<string, number>();
+    list.forEach((e) => by.set(e.c, (by.get(e.c) || 0) + e.a));
+    const month = new Date().toISOString().slice(0, 7), thisMonth = list.filter((e) => e.d.startsWith(month)).reduce((s, e) => s + e.a, 0);
+    const mk = (k: string, v: string) => { const p = document.createElement('p'); p.className = 'stat'; const b = document.createElement('b'); b.textContent = k + ': '; p.append(b, v); return p; };
+    $('sums').replaceChildren(mk('Total', fmt(total)), mk('This month', fmt(thisMonth)), ...[...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => mk(k, fmt(v))));
+  }
+  $('add').addEventListener('click', () => {
+    const w = $<HTMLInputElement>('what').value.trim(), a = Number($<HTMLInputElement>('amt').value);
+    if (!w || !(a > 0)) return setStatus($('status'), 'error', 'Type what it was for and an amount above zero.');
+    list.push({ d: $<HTMLInputElement>('date').value || new Date().toISOString().slice(0, 10), w, c: $<HTMLSelectElement>('cat').value, a });
+    $<HTMLInputElement>('what').value = ''; $<HTMLInputElement>('amt').value = ''; setStatus($('status'), 'success', 'Added.'); save(); render();
+  });
+  $('csv').addEventListener('click', () => { if (!list.length) return setStatus($('status'), 'error', 'Add an expense first.'); const q = (s: string) => `"${s.replace(/"/g, '""')}"`; downloadText('expenses.csv', ['Date,What,Category,Amount', ...list.map((e) => `${e.d},${q(e.w)},${e.c},${e.a}`)].join('\n'), 'text/csv'); });
+  $('clear').addEventListener('click', () => { if (list.length && !confirm('Delete every expense? This cannot be undone.')) return; list = []; save(); render(); });
+  render();
+</script>
