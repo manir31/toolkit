@@ -22,7 +22,7 @@ interface Props {
   /** Picture for link previews, as a path such as /blog/name.png. */
   image?: string;
 }
-const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false, exactTitle = false, image = '/og-default.png' } = Astro.props;
+const { title, description, currentCategory, currentTool, hideHeaderSearch = false, dynamicCards = false, exactTitle = false, image = '/og-pebblebox.png' } = Astro.props;
 const siteName = 'Pebblebox';
 const fullTitle = exactTitle || title === siteName ? title : `${title} | ${siteName}`;
 const hasFilter = !!currentCategory || Astro.url.pathname === '/tools/';
