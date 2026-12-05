@@ -71,6 +71,13 @@ const searchIndex = tools.map((t) => ({
     <script is:inline>
       try { if (localStorage.getItem('toolkit:sidebar') === 'collapsed') document.documentElement.dataset.sidebar = 'collapsed'; } catch (e) {}
     </script>
+    <script is:inline>
+      (function(c,l,a,r,i,t,y){
+        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+      })(window, document, "clarity", "script", "zo9mg564b5");
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
     <meta property="og:title" content={fullTitle} />
@@ -117,7 +124,7 @@ const searchIndex = tools.map((t) => ({
               <div class="local-tip" id="local-tip" role="tooltip">
                 <div class="tip-head"><span class="tip-ico"><Icon name="shield-check" size={20} /></span><b>Processing locally</b></div>
                 <p>This operation runs inside your browser. Your files are not uploaded.</p>
-                <p class="muted">No account and no cookies. Favourites and recent tools stay in this browser until you clear them.</p>
+                <p class="muted">No account needed. Favourites and recent tools stay in this browser until you clear them.</p>
                 <a class="tip-link" href="/privacy/">How it works →</a>
               </div>
             </div>
@@ -127,7 +134,7 @@ const searchIndex = tools.map((t) => ({
           </div>
         </header>
 
-        <main class="page" id="content" data-tool-slug={currentTool}>
+        <main class="page" id="content" data-tool-slug={currentTool} data-clarity-mask={currentTool ? 'true' : undefined}>
           <slot />
         </main>
 
