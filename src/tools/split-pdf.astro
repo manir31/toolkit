@@ -11,65 +11,500 @@ import Icon from '../components/Icon.astro';
 
 <div id="options" hidden>
   <p class="muted" id="info"></p>
-  <div class="controls">
-    <label class="muted" for="mode">Split by</label>
-    <select id="mode" class="select">
-      <option value="pick">Pick pages (one new PDF)</option>
-      <option value="each">Every page as its own PDF (ZIP)</option>
-      <option value="every">Every N pages (ZIP)</option>
-    </select>
-  </div>
-  <div class="controls" id="pick-row">
-    <label class="field grow-field">Pages to keep
-      <input id="ranges" class="input" type="text" inputmode="text" placeholder="For example 1-3, 5, 8-" autocomplete="off" />
-    </label>
-  </div>
-  <div class="controls" id="every-row" hidden>
-    <label class="field">Pages in each file
-      <input id="n" class="input" type="number" min="1" value="1" inputmode="numeric" />
-    </label>
-  </div>
-  <div class="controls">
-    <button type="button" class="btn" id="go"><Icon name="scissors" size={16} />Split PDF</button>
-    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+
+  <div class="sp-layout">
+    <section class="sp-preview" aria-label="Preview">
+      <div id="sp-preview-body"></div>
+    </section>
+
+    <section class="sp-side" aria-label="Split settings">
+      <div class="sp-tabs" role="tablist" aria-label="How to split">
+        <button type="button" class="sp-tab" role="tab" id="tab-range" data-tab="range" aria-selected="true" aria-controls="pane-range">Range</button>
+        <button type="button" class="sp-tab" role="tab" id="tab-pages" data-tab="pages" aria-selected="false" aria-controls="pane-pages">Pages</button>
+        <button type="button" class="sp-tab" role="tab" id="tab-size" data-tab="size" aria-selected="false" aria-controls="pane-size">Size</button>
+      </div>
+
+      <div id="pane-range" role="tabpanel" aria-labelledby="tab-range" class="sp-pane">
+        <div class="sp-seg" role="group" aria-label="Range mode">
+          <button type="button" class="sp-segbtn" data-rmode="custom" aria-pressed="true">Custom</button>
+          <button type="button" class="sp-segbtn" data-rmode="fixed" aria-pressed="false">Fixed</button>
+          <button type="button" class="sp-segbtn" data-rmode="marks" aria-pressed="false">Bookmarks</button>
+        </div>
+
+        <div id="rm-custom">
+          <div id="range-rows" class="sp-rows"></div>
+          <button type="button" class="btn btn-secondary btn-sm" id="add-range"><Icon name="plus" size={16} />Add range</button>
+          <label class="field check"><input id="merge-ranges" type="checkbox" /> Merge all ranges in one PDF file</label>
+        </div>
+
+        <div id="rm-fixed" hidden>
+          <label class="field">Split every this many pages
+            <input id="fixed-n" class="input" type="number" min="1" value="1" inputmode="numeric" />
+          </label>
+        </div>
+
+        <div id="rm-marks" hidden>
+          <p class="muted" id="marks-info">Reading bookmarks...</p>
+        </div>
+      </div>
+
+      <div id="pane-pages" role="tabpanel" aria-labelledby="tab-pages" class="sp-pane" hidden>
+        <div class="sp-seg" role="group" aria-label="Pages mode">
+          <button type="button" class="sp-segbtn" data-pmode="all" aria-pressed="true">Extract all pages</button>
+          <button type="button" class="sp-segbtn" data-pmode="select" aria-pressed="false">Select pages</button>
+        </div>
+        <div id="pm-select" hidden>
+          <label class="field">Pages to keep
+            <input id="ranges" class="input" type="text" inputmode="text" placeholder="For example 1-3, 5, 8-" autocomplete="off" />
+          </label>
+          <p class="muted">Click pages in the preview to pick them, or type them here.</p>
+          <label class="field check"><input id="merge-pages" type="checkbox" checked /> Merge the picked pages in one PDF file</label>
+        </div>
+        <p class="muted" id="pm-all">Every page becomes its own PDF, saved together in one ZIP.</p>
+      </div>
+
+      <div id="pane-size" role="tabpanel" aria-labelledby="tab-size" class="sp-pane" hidden>
+        <div class="controls">
+          <label class="field">Largest size of each file
+            <input id="size-n" class="input" type="number" min="1" value="1" step="any" inputmode="decimal" />
+          </label>
+          <label class="field">Unit
+            <select id="size-unit" class="select">
+              <option value="1024">KB</option>
+              <option value="1048576" selected>MB</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted">Pages are packed into files that stay under this size. A single page that is bigger than the limit becomes a file of its own.</p>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="btn" id="go"><Icon name="scissors" size={16} />Split PDF</button>
+        <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+      </div>
+    </section>
   </div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
+<style is:global>
+  .sp-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: var(--space-5); align-items: start; margin-top: var(--space-3); }
+  @media (max-width: 860px) { .sp-layout { grid-template-columns: minmax(0, 1fr); } }
+  .sp-preview { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-lg); padding: var(--space-4); min-height: 200px; max-height: 70vh; overflow: auto; }
+  .sp-side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+  .sp-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--ink); border-radius: var(--radius-md); overflow: hidden; background: var(--paper); }
+  .sp-tab { padding: var(--space-3); font-weight: 700; background: transparent; color: var(--color-text-primary); border: 0; cursor: pointer; border-right: 2px solid var(--ink); }
+  .sp-tab:last-child { border-right: 0; }
+  .sp-tab[aria-selected='true'] { background: var(--color-primary-light); box-shadow: inset 0 -4px 0 var(--ink); }
+  .sp-pane { display: flex; flex-direction: column; gap: var(--space-3); }
+  .sp-pane[hidden] { display: none; }
+  .sp-seg { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .sp-segbtn { padding: var(--space-2) var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); color: var(--color-text-primary); font-weight: 600; cursor: pointer; }
+  .sp-segbtn[aria-pressed='true'] { background: var(--color-primary-light); box-shadow: 3px 3px 0 var(--shadow-ink); }
+  .sp-rows { display: grid; gap: var(--space-3); margin-bottom: var(--space-3); }
+  .sp-row { display: grid; gap: var(--space-2); }
+  .sp-row-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+  .sp-row-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .sp-boxes { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+  .sp-box { border: 2px dashed var(--ink); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3) var(--space-3); display: grid; gap: var(--space-2); justify-items: center; }
+  .sp-box-title { font-weight: 700; font-size: var(--text-body-sm); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sp-box-pages { display: flex; align-items: center; gap: var(--space-2); }
+  .sp-dots { font-weight: 800; letter-spacing: 2px; }
+  .sp-thumb { display: grid; gap: 4px; justify-items: center; font-size: var(--text-body-sm); color: var(--color-text-secondary); }
+  .sp-thumb img, .sp-thumb .sp-blank { width: 84px; height: 112px; object-fit: contain; background: #fff; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xs); display: block; }
+  .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-3); }
+  .sp-pick { border: 2px solid transparent; border-radius: var(--radius-md); padding: var(--space-2); background: transparent; color: var(--color-text-primary); cursor: pointer; }
+  .sp-pick[aria-pressed='true'] { border-color: var(--ink); background: var(--color-primary-light); box-shadow: 3px 3px 0 var(--shadow-ink); }
+  .sp-pick[disabled] { cursor: default; }
+  .sp-pane .field.check { flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: var(--space-2); }
+  .sp-more { margin-top: var(--space-3); color: var(--color-text-secondary); }
+</style>
+
 <script>
   import { PDFDocument } from 'pdf-lib';
   import { zipSync } from 'fflate';
-  import { parseRanges, isPdf } from '../scripts/pdf-utils';
+  import type { PDFDocumentProxy } from 'pdfjs-dist';
+  import { parseRanges, isPdf, openPdfJs, renderPage, closePdf } from '../scripts/pdf-utils';
   import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const options = $('options');
   const status = $('status');
-  const mode = $<HTMLSelectElement>('mode');
+  const previewBody = $('sp-preview-body');
+  const MAX_BOXES = 60;
+
+  type Range = { from: number; to: number; label?: string };
+  type Tab = 'range' | 'pages' | 'size';
+  type RMode = 'custom' | 'fixed' | 'marks';
+  type PMode = 'all' | 'select';
+  type Out = { name: string; pages: number[]; bytes?: Uint8Array };
+
   let file: File | null = null;
   let src: PDFDocument | null = null;
+  let viewer: PDFDocumentProxy | null = null;
+  let total = 0;
+  let tab: Tab = /pdf-extract/.test(location.pathname) ? 'pages' : 'range';
+  let rmode: RMode = 'custom';
+  let pmode: PMode = /pdf-extract/.test(location.pathname) ? 'select' : 'all';
+  let ranges: Range[] = [];
+  let marks: Range[] | null = null;
+  let picked = new Set<number>();
+  let gen = 0;
+  let note = '';
 
-  const syncMode = () => {
-    $('pick-row').hidden = mode.value !== 'pick';
-    $('every-row').hidden = mode.value !== 'every';
-  };
-  mode.addEventListener('change', syncMode);
+  // Small page pictures, drawn one at a time so a big PDF does not freeze the page.
+  const thumbCache = new Map<number, string>();
+  let queue: Promise<unknown> = Promise.resolve();
+  function thumb(n: number, token: number): Promise<string | null> {
+    const hit = thumbCache.get(n);
+    if (hit) return Promise.resolve(hit);
+    const job = queue.then(async () => {
+      if (token !== gen || !viewer) return null;
+      try {
+        const canvas = await renderPage(viewer, n, 0.3);
+        const url = canvas.toDataURL('image/jpeg', 0.7);
+        canvas.width = canvas.height = 0;
+        thumbCache.set(n, url);
+        return url;
+      } catch {
+        return null;
+      }
+    });
+    queue = job.catch(() => null);
+    return job;
+  }
+  function thumbEl(n: number, token: number): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'sp-thumb';
+    const holder = document.createElement('div');
+    holder.className = 'sp-blank';
+    wrap.append(holder);
+    const cap = document.createElement('span');
+    cap.textContent = String(n);
+    wrap.append(cap);
+    const hit = thumbCache.get(n);
+    const setImg = (url: string) => {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = url;
+      holder.replaceWith(img);
+    };
+    if (hit) setImg(hit);
+    else thumb(n, token).then((url) => url && token === gen && setImg(url));
+    return wrap;
+  }
+
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+  // ---------- preview ----------
+  function renderBoxes(list: Range[]) {
+    const token = gen;
+    previewBody.replaceChildren();
+    if (!list.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = 'Nothing to show yet.';
+      previewBody.append(p);
+      return;
+    }
+    const boxes = document.createElement('div');
+    boxes.className = 'sp-boxes';
+    list.slice(0, MAX_BOXES).forEach((r, i) => {
+      const box = document.createElement('div');
+      box.className = 'sp-box';
+      const title = document.createElement('div');
+      title.className = 'sp-box-title';
+      title.textContent = r.label ? `Range ${i + 1}: ${r.label}` : `Range ${i + 1}`;
+      title.title = title.textContent;
+      const pages = document.createElement('div');
+      pages.className = 'sp-box-pages';
+      pages.append(thumbEl(r.from, token));
+      if (r.to > r.from) {
+        if (r.to - r.from > 1) {
+          const dots = document.createElement('span');
+          dots.className = 'sp-dots';
+          dots.textContent = '...';
+          pages.append(dots);
+        }
+        pages.append(thumbEl(r.to, token));
+      }
+      box.append(title, pages);
+      boxes.append(box);
+    });
+    previewBody.append(boxes);
+    if (list.length > MAX_BOXES) {
+      const more = document.createElement('p');
+      more.className = 'sp-more';
+      more.textContent = `And ${list.length - MAX_BOXES} more ranges.`;
+      previewBody.append(more);
+    }
+  }
+
+  let gridObserver: IntersectionObserver | null = null;
+  function renderGrid() {
+    const token = gen;
+    gridObserver?.disconnect();
+    previewBody.replaceChildren();
+    const grid = document.createElement('div');
+    grid.className = 'sp-grid';
+    const selectable = pmode === 'select';
+    gridObserver = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const el = e.target as HTMLElement;
+        gridObserver!.unobserve(el);
+        const n = Number(el.dataset.page);
+        thumb(n, token).then((url) => {
+          if (!url || token !== gen) return;
+          const holder = el.querySelector('.sp-blank');
+          if (!holder) return;
+          const img = document.createElement('img');
+          img.alt = '';
+          img.src = url;
+          holder.replaceWith(img);
+        });
+      }
+    }, { root: previewBody.parentElement, rootMargin: '200px' });
+    for (let n = 1; n <= total; n++) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sp-pick';
+      b.dataset.page = String(n);
+      b.disabled = !selectable;
+      b.setAttribute('aria-label', `Page ${n}`);
+      b.setAttribute('aria-pressed', String(selectable ? picked.has(n) : true));
+      const t = document.createElement('div');
+      t.className = 'sp-thumb';
+      const blank = document.createElement('div');
+      blank.className = 'sp-blank';
+      const cap = document.createElement('span');
+      cap.textContent = String(n);
+      const hit = thumbCache.get(n);
+      if (hit) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = hit;
+        t.append(img, cap);
+      } else {
+        t.append(blank, cap);
+        gridObserver.observe(b);
+      }
+      b.append(t);
+      if (selectable) {
+        b.addEventListener('click', () => {
+          if (picked.has(n)) picked.delete(n);
+          else picked.add(n);
+          b.setAttribute('aria-pressed', String(picked.has(n)));
+          ($<HTMLInputElement>('ranges')).value = compact([...picked].sort((a, c) => a - c));
+        });
+      }
+      grid.append(b);
+    }
+    previewBody.append(grid);
+  }
+
+  function compact(list: number[]): string {
+    const parts: string[] = [];
+    for (let i = 0; i < list.length; ) {
+      let j = i;
+      while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++;
+      parts.push(j > i ? `${list[i]}-${list[j]}` : String(list[i]));
+      i = j + 1;
+    }
+    return parts.join(', ');
+  }
+
+  function fixedRanges(): Range[] {
+    const n = Math.max(1, Math.floor(Number(($<HTMLInputElement>('fixed-n')).value) || 1));
+    const out: Range[] = [];
+    for (let s = 1; s <= total; s += n) out.push({ from: s, to: Math.min(total, s + n - 1) });
+    return out;
+  }
+
+  function refresh() {
+    gen++;
+    if (tab === 'range') {
+      if (rmode === 'custom') renderBoxes(ranges);
+      else if (rmode === 'fixed') renderBoxes(fixedRanges());
+      else renderBoxes(marks ?? []);
+    } else if (tab === 'pages') {
+      renderGrid();
+    } else {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = `Your PDF has ${total} page${total === 1 ? '' : 's'} and is ${formatBytes(file?.size ?? 0)}. Pick a size and press Split PDF.`;
+      previewBody.replaceChildren(p);
+    }
+  }
+
+  // ---------- range rows ----------
+  function renderRows() {
+    const host = $('range-rows');
+    host.replaceChildren();
+    ranges.forEach((r, i) => {
+      const row = document.createElement('div');
+      row.className = 'sp-row';
+      const head = document.createElement('div');
+      head.className = 'sp-row-head';
+      const title = document.createElement('span');
+      title.textContent = `Range ${i + 1}`;
+      head.append(title);
+      if (ranges.length > 1) {
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn btn-ghost btn-sm';
+        rm.setAttribute('aria-label', `Remove range ${i + 1}`);
+        rm.textContent = 'Remove';
+        rm.addEventListener('click', () => {
+          ranges.splice(i, 1);
+          renderRows();
+          refresh();
+        });
+        head.append(rm);
+      }
+      const inputs = document.createElement('div');
+      inputs.className = 'sp-row-inputs';
+      const mk = (label: string, key: 'from' | 'to') => {
+        const l = document.createElement('label');
+        l.className = 'field';
+        l.append(document.createTextNode(label));
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.className = 'input';
+        inp.min = '1';
+        inp.max = String(total);
+        inp.inputMode = 'numeric';
+        inp.value = String(r[key]);
+        inp.addEventListener('input', () => {
+          const v = Math.floor(Number(inp.value));
+          if (!Number.isFinite(v) || v < 1) return;
+          r[key] = clamp(v, 1, total);
+          if (r.from > r.to) { if (key === 'from') r.to = r.from; else r.from = r.to; }
+          clearTimeout(debounce);
+          debounce = window.setTimeout(refresh, 250);
+        });
+        inp.addEventListener('change', () => {
+          inp.value = String(r[key]);
+          const other = l.parentElement!.querySelectorAll('input');
+          other[0].value = String(r.from);
+          other[1].value = String(r.to);
+        });
+        l.append(inp);
+        return l;
+      };
+      inputs.append(mk(`From page`, 'from'), mk(`To page`, 'to'));
+      row.append(head, inputs);
+      host.append(row);
+    });
+  }
+  let debounce = 0;
+
+  $('add-range').addEventListener('click', () => {
+    const last = ranges[ranges.length - 1];
+    const from = last ? Math.min(total, last.to + 1) : 1;
+    ranges.push({ from, to: total });
+    renderRows();
+    refresh();
+  });
+  $('fixed-n').addEventListener('input', () => {
+    clearTimeout(debounce);
+    debounce = window.setTimeout(refresh, 250);
+  });
+
+  // ---------- bookmarks ----------
+  async function readMarks() {
+    const info = $('marks-info');
+    marks = [];
+    try {
+      const outline = await viewer!.getOutline();
+      const starts: { page: number; title: string }[] = [];
+      for (const item of outline ?? []) {
+        let dest = item.dest as unknown;
+        if (typeof dest === 'string') dest = await viewer!.getDestination(dest);
+        if (!Array.isArray(dest)) continue;
+        const ref = dest[0];
+        const idx = typeof ref === 'number' ? ref : await viewer!.getPageIndex(ref);
+        starts.push({ page: idx + 1, title: String(item.title || '').trim() });
+      }
+      starts.sort((a, b) => a.page - b.page);
+      const uniq = starts.filter((s, i) => i === 0 || s.page !== starts[i - 1].page);
+      if (!uniq.length) {
+        info.textContent = 'This PDF has no bookmarks, so there is nothing to split by. Use Custom or Fixed instead.';
+        return;
+      }
+      if (uniq[0].page > 1) marks.push({ from: 1, to: uniq[0].page - 1, label: 'Before the first bookmark' });
+      uniq.forEach((s, i) => marks!.push({ from: s.page, to: (uniq[i + 1]?.page ?? total + 1) - 1, label: s.title || `Part ${i + 1}` }));
+      info.textContent = `Found ${uniq.length} top level bookmark${uniq.length === 1 ? '' : 's'}. Each one starts a new file.`;
+    } catch {
+      info.textContent = 'The bookmarks of this PDF could not be read. Use Custom or Fixed instead.';
+    }
+    if (rmode === 'marks' && tab === 'range') refresh();
+  }
+
+  // ---------- tabs and modes ----------
+  function syncTab() {
+    (['range', 'pages', 'size'] as Tab[]).forEach((t) => {
+      $(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
+      $(`pane-${t}`).hidden = t !== tab;
+    });
+    document.querySelectorAll<HTMLElement>('[data-rmode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rmode === rmode)));
+    document.querySelectorAll<HTMLElement>('[data-pmode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pmode === pmode)));
+    $('rm-custom').hidden = rmode !== 'custom';
+    $('rm-fixed').hidden = rmode !== 'fixed';
+    $('rm-marks').hidden = rmode !== 'marks';
+    $('pm-select').hidden = pmode !== 'select';
+    $('pm-all').hidden = pmode !== 'all';
+  }
+  document.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as Tab; syncTab(); refresh(); }));
+  document.querySelectorAll<HTMLElement>('[data-rmode]').forEach((b) => b.addEventListener('click', () => { rmode = b.dataset.rmode as RMode; syncTab(); refresh(); }));
+  document.querySelectorAll<HTMLElement>('[data-pmode]').forEach((b) => b.addEventListener('click', () => { pmode = b.dataset.pmode as PMode; syncTab(); refresh(); }));
+  $('ranges').addEventListener('input', () => {
+    try {
+      picked = new Set(parseRanges(($<HTMLInputElement>('ranges')).value, total));
+    } catch {
+      return;
+    }
+    previewBody.querySelectorAll<HTMLElement>('.sp-pick').forEach((el) => el.setAttribute('aria-pressed', String(picked.has(Number(el.dataset.page)))));
+  });
+
+  // ---------- opening a file ----------
+  async function reset() {
+    gen++;
+    gridObserver?.disconnect();
+    thumbCache.clear();
+    queue = Promise.resolve();
+    if (viewer) await closePdf(viewer).catch(() => {});
+    viewer = null;
+    src = file = null;
+    marks = null;
+  }
 
   setupDropzone(
     $('zone'),
     async ([f]) => {
       try {
         setStatus(status, 'info', 'Reading the PDF...');
-        src = await PDFDocument.load(await f.arrayBuffer());
+        await reset();
+        const doc = await PDFDocument.load(await f.arrayBuffer());
+        const v = await openPdfJs(f);
+        src = doc;
+        viewer = v;
         file = f;
-        const count = src.getPageCount();
-        $('info').textContent = `${f.name}: ${count} page${count === 1 ? '' : 's'}, ${formatBytes(f.size)}.`;
-        ($<HTMLInputElement>('n')).max = String(count);
+        total = doc.getPageCount();
+        ranges = [{ from: 1, to: total }];
+        picked = new Set();
+        ($<HTMLInputElement>('ranges')).value = '';
+        ($<HTMLInputElement>('fixed-n')).max = String(total);
+        $('info').textContent = `${f.name}: ${total} page${total === 1 ? '' : 's'}, ${formatBytes(f.size)}.`;
+        $('marks-info').textContent = 'Reading bookmarks...';
         options.hidden = false;
-        syncMode();
+        renderRows();
+        syncTab();
+        refresh();
         clearStatus(status);
+        readMarks();
       } catch {
-        src = file = null;
+        await reset();
         options.hidden = true;
         setStatus(status, 'error', `"${f.name}" could not be opened. It may be damaged or protected with a password.`);
       }
@@ -77,47 +512,92 @@ import Icon from '../components/Icon.astro';
     isPdf,
   );
 
-  $('clear').addEventListener('click', () => {
-    src = file = null;
+  $('clear').addEventListener('click', async () => {
+    await reset();
     options.hidden = true;
+    previewBody.replaceChildren();
     clearStatus(status);
   });
 
+  // ---------- making the files ----------
   async function extract(pages: number[]) {
     const out = await PDFDocument.create();
     const copied = await out.copyPages(src!, pages.map((p) => p - 1));
     copied.forEach((p) => out.addPage(p));
     return out.save();
   }
+  const seq = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+  async function plan(base: string): Promise<Out[]> {
+    if (tab === 'range') {
+      if (rmode === 'custom') {
+        for (const r of ranges) if (r.from > r.to || r.to > total) throw new Error('Check your ranges: each one needs a first page that is not after its last page.');
+        if (($<HTMLInputElement>('merge-ranges')).checked || ranges.length === 1) return [{ name: `${base}-pages.pdf`, pages: ranges.flatMap((r) => seq(r.from, r.to)) }];
+        return ranges.map((r, i) => ({ name: `${base}-range-${i + 1}.pdf`, pages: seq(r.from, r.to) }));
+      }
+      if (rmode === 'fixed') return fixedRanges().map((r, i, all) => ({ name: `${base}-${String(i + 1).padStart(String(all.length).length, '0')}.pdf`, pages: seq(r.from, r.to) }));
+      if (!marks || !marks.length) throw new Error('This PDF has no bookmarks to split by. Use Custom or Fixed instead.');
+      return marks.map((r, i) => ({ name: `${base}-${i + 1}${r.label ? '-' + slug(r.label) : ''}.pdf`.replace(/-\.pdf$/, '.pdf'), pages: seq(r.from, r.to) }));
+    }
+    if (tab === 'pages') {
+      if (pmode === 'all') return seq(1, total).map((p) => ({ name: `${base}-page-${String(p).padStart(String(total).length, '0')}.pdf`, pages: [p] }));
+      const pages = parseRanges(($<HTMLInputElement>('ranges')).value, total);
+      if (($<HTMLInputElement>('merge-pages')).checked) return [{ name: `${base}-pages.pdf`, pages }];
+      return pages.map((p) => ({ name: `${base}-page-${p}.pdf`, pages: [p] }));
+    }
+    // Size
+    const limit = Number(($<HTMLInputElement>('size-n')).value) * Number(($<HTMLSelectElement>('size-unit')).value);
+    if (!(limit > 0)) throw new Error('Type a size bigger than zero.');
+    const solo: number[] = [0];
+    for (let p = 1; p <= total; p++) {
+      if (p % 5 === 0) { setStatus(status, 'info', `Measuring page ${p} of ${total}...`); await tick(); }
+      solo.push((await extract([p])).length);
+    }
+    const parts: Out[] = [];
+    let oversize = 0;
+    let start = 1;
+    while (start <= total) {
+      let end = start;
+      let sum = solo[start];
+      while (end < total && sum + solo[end + 1] <= limit) { end++; sum += solo[end]; }
+      let bytes = await extract(seq(start, end));
+      while (bytes.length > limit && end > start) { end--; bytes = await extract(seq(start, end)); }
+      if (bytes.length > limit) oversize++;
+      parts.push({ name: '', pages: seq(start, end), bytes });
+      setStatus(status, 'info', `Packed ${end} of ${total} pages...`);
+      await tick();
+      start = end + 1;
+    }
+    const digits = String(parts.length).length;
+    parts.forEach((p, i) => (p.name = `${base}-part-${String(i + 1).padStart(digits, '0')}.pdf`));
+    note = oversize ? ` ${oversize} page${oversize === 1 ? ' is' : 's are'} bigger than the limit on their own, so each sits in its own file.` : '';
+    return parts;
+  }
 
   $('go').addEventListener('click', async () => {
     if (!src || !file) return;
-    const total = src.getPageCount();
     const base = baseName(file.name);
     const go = $<HTMLButtonElement>('go');
     go.disabled = true;
+    note = '';
     try {
-      if (mode.value === 'pick') {
-        const pages = parseRanges(($<HTMLInputElement>('ranges')).value, total);
-        const bytes = await extract(pages);
-        downloadBlob(`${base}-pages.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-        setStatus(status, 'success', `Saved ${pages.length} page${pages.length === 1 ? '' : 's'} as ${base}-pages.pdf.`);
+      const outs = await plan(base);
+      if (!outs.length) throw new Error('There is nothing to save yet.');
+      const files: Record<string, Uint8Array> = {};
+      for (let i = 0; i < outs.length; i++) {
+        setStatus(status, 'info', `Making file ${i + 1} of ${outs.length}...`);
+        files[outs[i].name] = outs[i].bytes ?? (await extract(outs[i].pages));
+        await tick();
+      }
+      if (outs.length === 1) {
+        downloadBlob(outs[0].name, new Blob([files[outs[0].name] as BlobPart], { type: 'application/pdf' }));
+        setStatus(status, 'success', `Saved ${outs[0].pages.length} page${outs[0].pages.length === 1 ? '' : 's'} as ${outs[0].name}.${note}`);
       } else {
-        const size = mode.value === 'each' ? 1 : Math.max(1, Math.floor(Number(($<HTMLInputElement>('n')).value) || 0));
-        if (size < 1) throw new Error('Pages in each file must be 1 or more.');
-        const files: Record<string, Uint8Array> = {};
-        const digits = String(Math.ceil(total / size)).length;
-        let part = 0;
-        for (let start = 1; start <= total; start += size) {
-          part++;
-          setStatus(status, 'info', `Making file ${part} of ${Math.ceil(total / size)}...`);
-          const pages = Array.from({ length: Math.min(size, total - start + 1) }, (_, i) => start + i);
-          files[`${base}-${String(part).padStart(digits, '0')}.pdf`] = await extract(pages);
-          await new Promise((r) => setTimeout(r, 0));
-        }
         const zip = zipSync(files, { level: 0 });
         downloadBlob(`${base}-split.zip`, new Blob([zip as BlobPart], { type: 'application/zip' }));
-        setStatus(status, 'success', `Made ${part} PDF file${part === 1 ? '' : 's'} in ${base}-split.zip.`);
+        setStatus(status, 'success', `Made ${outs.length} PDF files in ${base}-split.zip.${note}`);
       }
     } catch (err) {
       setStatus(status, 'error', (err as Error).message);
