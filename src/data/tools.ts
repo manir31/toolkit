@@ -378,8 +378,8 @@ const baseTools: Tool[] = [
     status: 'ready',
     howTo: [
       'Drop a PDF onto the box.',
-      'Choose to pick pages, split every page, or split every few pages.',
-      'For picking pages, type numbers like 1-3, 5.',
+      'Pick a tab: Range for ranges, fixed parts or bookmarks, Pages to pick pages, or Size for a file size limit.',
+      'Set it up and check the previews of the pages you will get.',
       'Press Split PDF to download the result.',
     ],
   },

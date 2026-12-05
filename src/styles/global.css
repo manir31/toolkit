@@ -1118,3 +1118,13 @@ body.cmdk-open { overflow: hidden; }
 .blog-thumb { display: block; width: calc(100% + var(--space-5) * 2); max-width: none; height: auto; aspect-ratio: 1200 / 630; margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) var(--space-2); border-bottom: 2px solid var(--ink); }
 .post-hero { display: block; width: 100%; max-width: 68ch; height: auto; aspect-ratio: 1200 / 630; margin-top: var(--space-5); border: 2px solid var(--ink); border-radius: var(--radius-lg); box-shadow: 4px 4px 0 var(--shadow-ink); }
 .page-title + .blog-list { margin-top: var(--space-6); }
+
+/* Tool page FAQ */
+.faq-list { display: grid; gap: var(--space-3); }
+.faq-item { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-md); box-shadow: 3px 3px 0 var(--shadow-ink); }
+.faq-item summary { cursor: pointer; padding: var(--space-3) var(--space-4); font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: '+'; font-size: 1.4rem; line-height: 1; flex: none; }
+.faq-item[open] summary::after { content: '\2212'; }
+.faq-item[open] summary { border-bottom: 2px solid var(--ink); }
+.faq-item p { padding: var(--space-3) var(--space-4) var(--space-4); margin: 0; color: var(--color-text-secondary); line-height: 1.6; max-width: 75ch; }
