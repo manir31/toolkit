@@ -31,7 +31,6 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
       <a class="nav-link" href="/" title="Home" aria-current={here('/')}><span class="nav-ico"><ArtIcon name="nav-home" size={18} /></span><span class="label">Home</span></a>
       <a class="nav-link" href="/tools/" title="Explore tools" aria-current={here('/tools/')}><span class="nav-ico"><ArtIcon name="nav-explore" size={18} /></span><span class="label">Explore tools</span></a>
       <a class="nav-link" href="/recent/" title="Recent tools" aria-current={here('/recent/')}><span class="nav-ico"><ArtIcon name="nav-recent" size={18} /></span><span class="label">Recent tools</span></a>
-      <a class="nav-link" href="/blog/" title="Blog" aria-current={currentPath.startsWith('/blog') ? 'page' : undefined}><span class="nav-ico"><ArtIcon name="nav-blog" size={18} /></span><span class="label">Blog</span></a>
       <a class="nav-link" href="/favourites/" title="Favourites" aria-current={here('/favourites/')}><span class="nav-ico"><ArtIcon name="nav-favourites" size={18} /></span><span class="label">Favourites</span></a>
     </nav>
 
@@ -66,6 +65,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
 
   <nav class="nav sb-foot" aria-label="About">
     {coffeeUrl && <a class="nav-link coffee-link" href={coffeeUrl} target="_blank" rel="noopener noreferrer" title="Buy me a coffee"><span class="nav-ico"><Icon name="coffee" size={16} /></span><span class="label">Buy me a coffee</span></a>}
+      <a class="nav-link blog-cta" href="/blog/" title="Blog" aria-current={currentPath.startsWith('/blog') ? 'page' : undefined}><span class="nav-ico"><ArtIcon name="nav-blog" size={18} /></span><span class="label">Blog</span></a>
     <a class="nav-link" href="/contact/" title="Contact" aria-current={here('/contact/')}><span class="nav-ico"><ArtIcon name="nav-contact" size={18} /></span><span class="label">Contact</span></a>
     <a class="nav-link" href="/privacy/" title="Privacy" aria-current={here('/privacy/')}><span class="nav-ico"><ArtIcon name="nav-privacy" size={18} /></span><span class="label">Privacy</span></a>
     <a class="nav-link" href="/settings/" title="Settings" aria-current={here('/settings/')}><span class="nav-ico"><ArtIcon name="nav-settings" size={18} /></span><span class="label">Settings</span></a>
