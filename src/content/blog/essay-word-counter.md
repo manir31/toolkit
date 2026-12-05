@@ -3,6 +3,7 @@ title: "Essay word counter: how to hit your word limit"
 description: "Count the words in your essay, see your reading time, and trim or extend it to fit the limit."
 date: 2026-12-05
 tool: word-counter
+image: "/blog/essay-word-counter.svg"
 tags: ["essay", "word count", "writing"]
 ---
 

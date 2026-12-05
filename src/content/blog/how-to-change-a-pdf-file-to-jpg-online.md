@@ -3,6 +3,7 @@ title: "How to change a PDF to JPG online"
 description: "Save every page of a PDF as a picture, choose the quality, and download them all in one go."
 date: 2026-12-05
 tool: pdf-to-images
+image: "/blog/how-to-change-a-pdf-file-to-jpg-online.svg"
 tags: ["pdf to jpg", "convert pdf", "images"]
 ---
 

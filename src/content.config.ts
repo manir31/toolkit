@@ -12,6 +12,8 @@ const blog = defineCollection({
     updated: z.coerce.date().optional(),
     /** Slug of the tool this post is about, so the post can link to it. */
     tool: z.string().optional(),
+    /** Thumbnail path, for example /blog/name.svg. A .png with the same name is used for link previews. */
+    image: z.string().optional(),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
   }),

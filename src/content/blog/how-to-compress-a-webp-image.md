@@ -3,6 +3,7 @@ title: "How to compress a WebP image"
 description: "Make WebP pictures smaller, or convert a large JPG or PNG to WebP, right in your browser."
 date: 2026-12-05
 tool: image-compressor
+image: "/blog/how-to-compress-a-webp-image.svg"
 tags: ["webp", "image compressor"]
 ---
 

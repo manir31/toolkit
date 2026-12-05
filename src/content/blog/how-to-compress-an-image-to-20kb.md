@@ -3,6 +3,7 @@ title: "How to compress an image to 20 KB"
 description: "Get a picture down to 20 KB or 50 KB for a form upload, in your browser, without sending it anywhere."
 date: 2026-12-05
 tool: image-compressor
+image: "/blog/how-to-compress-an-image-to-20kb.svg"
 tags: ["image compressor", "compress image", "20kb"]
 ---
 

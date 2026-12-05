@@ -3,6 +3,7 @@ title: "How to merge two PDF files into one"
 description: "Join PDFs in the order you want and download a single file. It runs in your browser."
 date: 2026-12-05
 tool: merge-pdf
+image: "/blog/how-to-merge-2-pdf-files-into-one.svg"
 tags: ["merge pdf", "combine pdf"]
 ---
 
