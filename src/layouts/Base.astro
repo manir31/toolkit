@@ -103,7 +103,7 @@ const searchIndex = tools.map((t) => ({
               <span class="ctx-label">{contextLabel}</span>
               <span class="ctx-sep" aria-hidden="true"></span>
               <span class="ctx-hint"><kbd data-mod>Ctrl</kbd><kbd>K</kbd> search</span>
-              {hasFilter && <span class="ctx-hint"><kbd>/</kbd> filter tools</span>}
+              <span class="ctx-hint"><kbd>/</kbd> {hasFilter ? 'filter tools' : 'quick search'}</span>
             </div>
           )}
           <div class="header-actions">
@@ -191,8 +191,8 @@ const searchIndex = tools.map((t) => ({
         if (input) { window.scrollTo({ top: 0, behavior: 'smooth' }); input.focus(); return true; }
         return false;
       };
-      document.getElementById('tab-search')!.addEventListener('click', () => { if (!focusSearch()) location.href = '/tools/'; });
-      document.getElementById('rail-search')?.addEventListener('click', () => { if (!focusSearch()) location.href = '/tools/'; });
+      document.getElementById('tab-search')!.addEventListener('click', () => window.dispatchEvent(new Event('open-palette')));
+      document.getElementById('rail-search')?.addEventListener('click', () => window.dispatchEvent(new Event('open-palette')));
       // Show the right modifier key for this computer.
       if (/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelectorAll('[data-mod]').forEach((k) => (k.textContent = '⌘'));
       // The hover card can be dismissed with Escape.
@@ -203,9 +203,11 @@ const searchIndex = tools.map((t) => ({
       // "/" jumps to the page's tool filter, like search.
       document.addEventListener('keydown', (e) => {
         const t = e.target as HTMLElement;
-        if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !t.isContentEditable && document.querySelector('[data-filter-search]')) {
+        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !t.isContentEditable) {
           e.preventDefault();
-          focusSearch();
+          // On a list page "/" jumps to that page's filter. Everywhere else it opens the floating search.
+          if (document.querySelector('[data-filter-search]')) focusSearch();
+          else window.dispatchEvent(new Event('open-palette'));
         }
       });
       sync();
