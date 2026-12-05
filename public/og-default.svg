@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><rect width="1200" height="630" fill="#faf7ff"/>
+<rect x="80" y="90" width="300" height="300" rx="40" fill="#0a0a0a" transform="translate(10 10)"/><rect x="80" y="90" width="300" height="300" rx="40" fill="#fff" stroke="#0a0a0a" stroke-width="6"/>
+<g stroke="#0a0a0a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(80 90) scale(9.375)"><ellipse cx="16" cy="23.5" rx="12" ry="5.5" fill="#a78bfa"/><ellipse cx="16" cy="15.5" rx="9" ry="4.8" fill="#ffe14d"/><ellipse cx="16" cy="8.5" rx="6" ry="3.8" fill="#ff8fb8"/></g>
+<text x="440" y="215" font-size="104" font-weight="800" font-family="Inter,Helvetica,Arial,sans-serif" fill="#0a0a0a">Pebblebox</text>
+<text x="440" y="285" font-size="40" font-weight="700" font-family="Inter,Helvetica,Arial,sans-serif" fill="#0a0a0a">800+ free utility tools</text>
+<text x="440" y="335" font-size="40" font-weight="700" font-family="Inter,Helvetica,Arial,sans-serif" fill="#0a0a0a">all in one place</text>
+<rect x="85" y="465" width="1050" height="80" rx="40" fill="#0a0a0a" transform="translate(8 8)"/><rect x="80" y="460" width="1050" height="80" rx="40" fill="#ffe14d" stroke="#0a0a0a" stroke-width="5"/>
+<text x="605" y="513" text-anchor="middle" font-size="34" font-weight="800" font-family="Inter,Helvetica,Arial,sans-serif" fill="#0a0a0a">Runs in your browser. No sign up. No uploads.</text></svg>
