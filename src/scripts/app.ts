@@ -1,4 +1,5 @@
 // Site wide behaviour: mobile menu, search, favourites, recently used and list filtering.
+import { setupPalette } from './palette';
 import { getFavourites, getRecent, pushRecent, toggleFavourite } from './store';
 
 type IndexTool = {
@@ -212,20 +213,6 @@ function setupSearch() {
       if (!box.contains(e.target as Node)) close();
     });
   });
-
-  // Ctrl K or Cmd K focuses the first visible search box.
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-      const target = [...document.querySelectorAll<HTMLInputElement>('[data-global-search] input')].find(
-        (i) => i.offsetParent !== null,
-      );
-      if (target) {
-        e.preventDefault();
-        target.focus();
-        target.select();
-      }
-    }
-  });
 }
 
 /* ---------- List filtering and sorting (category and all tools pages) ---------- */
@@ -277,4 +264,5 @@ setupMenu();
 setupFavourites();
 renderLists();
 setupSearch();
+setupPalette();
 setupFilters();
