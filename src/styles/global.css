@@ -1179,3 +1179,4 @@ body.cmdk-open { overflow: hidden; }
   .workspace .check, .workspace .field.check { min-height: 44px; }
   .workspace select.select, .workspace .input { min-height: 44px; }
 }
+.workspace input.range { min-height: 32px; margin-block: 6px; }
