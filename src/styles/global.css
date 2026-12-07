@@ -1134,7 +1134,7 @@ body.cmdk-open { overflow: hidden; }
 .hero .dot { width: 10px; height: 10px; border-radius: 50%; background: #35a56a; border: 2px solid var(--ink); display: inline-block; flex: none; }
 .hero h1 { font-size: clamp(44px, 7.4vw, 88px); line-height: 0.98; letter-spacing: -0.035em; max-width: none; margin-bottom: var(--space-5); }
 .hero .hero-sub { display: block; margin-top: var(--space-4); font-size: 0.48em; line-height: 1.15; letter-spacing: -0.02em; }
-.hero .hero-sub mark { background: #ffe14d; color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius-sm); padding: 0 0.22em; box-shadow: 3px 3px 0 var(--shadow-ink); }
+.hero .hero-sub mark { background: #ffe14d; color: #0a0a0a; border: 2px solid var(--ink); border-radius: var(--radius-sm); padding: 0 0.22em; box-shadow: 3px 3px 0 var(--shadow-ink); }
 .hero p.lead { font-size: clamp(17px, 2.2vw, 22px); color: var(--ink); max-width: 46ch; margin: 0; line-height: 1.45; }
 .hero p.lead-sm { font-size: var(--text-body-lg); color: #3a3944; max-width: 62ch; margin: var(--space-3) 0 0; line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-6) 0; }
