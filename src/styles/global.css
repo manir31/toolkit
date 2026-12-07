@@ -1171,3 +1171,11 @@ body.cmdk-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .ud, .ud-pick { transition: none; } .ud-pick:hover, .ud-pick:active { transform: none; } }
 [data-theme="dark"] .hero p.lead-sm, [data-theme="dark"] .hero p.lead { color: #e9e6f5; }
 .ud h2 { font-weight: 800; }
+
+/* ---------- Touch targets: 44px on phones and tablets (WCAG 2.2 and Apple and Google guidance) ---------- */
+@media (pointer: coarse) {
+  .btn-sm, .workspace .btn, .icon-btn { min-height: 44px; }
+  .icon-btn { min-width: 44px; }
+  .workspace .check, .workspace .field.check { min-height: 44px; }
+  .workspace select.select, .workspace .input { min-height: 44px; }
+}

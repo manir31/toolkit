@@ -21,7 +21,7 @@ import Icon from '../components/Icon.astro';
   function render() {
     $('board').replaceChildren(...cols.map((name, ci) => {
       const col = document.createElement('section'); col.className = 'kanban-col'; col.setAttribute('aria-label', name);
-      const h = document.createElement('h3'); h.textContent = `${name} (${cards.filter((k) => k.c === ci).length})`; col.append(h);
+      const h = document.createElement('h2'); h.textContent = `${name} (${cards.filter((k) => k.c === ci).length})`; col.append(h);
       cards.forEach((k, i) => {
         if (k.c !== ci) return;
         const d = document.createElement('div'); d.className = 'kanban-card'; d.append(document.createTextNode(k.t));
