@@ -1,12 +1,29 @@
 ---
 import Base from '../layouts/Base.astro';
 import ArtIcon from '../components/ArtIcon.astro';
-import SearchBox from '../components/SearchBox.astro';
 import ToolCard from '../components/ToolCard.astro';
 import { categories, readyTools, readyIn, toolsIn } from '../data/tools';
+import { artIcons } from '../data/art-icons';
+import { dropKinds } from '../data/drop-kinds';
+import { categoryArt } from '../data/category-art';
 
 const popular = readyTools.filter((t) => t.popular).slice(0, 4);
 const quick = readyTools.slice(0, 6);
+
+// Data for the Universal drop box: tool names, categories and drawings, so the script needs no lookups.
+const dropData = Object.fromEntries(
+  Object.entries(dropKinds).map(([key, kind]) => [
+    key,
+    {
+      label: kind.label,
+      picks: kind.picks.map(([slug, verb]) => {
+        const t = readyTools.find((x) => x.slug === slug);
+        if (!t) throw new Error(`Universal drop points to a missing tool: ${slug}`);
+        return { slug, verb, name: t.name, category: t.category, icon: artIcons[slug] ?? artIcons[t.variantOf ?? ''] ?? '' };
+      }),
+    },
+  ]),
+);
 ---
 
 <Base
@@ -18,10 +35,80 @@ const quick = readyTools.slice(0, 6);
 >
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-deco" aria-hidden="true"><span></span><span></span></div>
-    <h1 id="hero-title" class="sr-only">Pebblebox: free tools that run in your browser</h1>
-    <SearchBox id="hero-search" placeholder="What do you need? Try format json" />
-    <p class="lead">Everything runs in your browser, so there is nothing to upload and no account to create.</p>
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Free · Private · No sign up</p>
+      <h1 id="hero-title">
+        <span class="h1-line">Every tool you need,</span>
+        <span class="h1-line h1-accent">in your <span class="h1-under">browser<svg viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12 C 60 2, 120 16, 180 7 S 270 4, 297 10" /></svg></span></span>
+      </h1>
+      <p class="lead">
+        {readyTools.length} tools for images, PDFs, data, code and files. Everything runs on your device, so nothing you open is ever uploaded.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-dark" href="/tools/">Browse all tools <span aria-hidden="true">→</span></a>
+        <a class="btn btn-secondary" href="/contact/">Contact</a>
+      </div>
+      <p class="try-label" id="try-label">Popular right now</p>
+      <ul class="try" aria-labelledby="try-label">
+        {
+          ['image-compressor', 'merge-pdf', 'json-formatter', 'qr-code-generator', 'video-to-gif'].map((slug) => {
+            const t = readyTools.find((x) => x.slug === slug);
+            return t && <li><a href={`/tools/${slug}/`} data-category={t.category}><ArtIcon name={slug} size={20} />{t.name}</a></li>;
+          })
+        }
+      </ul>
+    </div>
+
+    <div class="ud" id="ud" data-state="idle">
+      <div class="ud-bar">
+        <span class="ud-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="ud-tag" data-ud-tag>Universal drop</span>
+        <span class="ud-local"><span class="dot" aria-hidden="true"></span>On device</span>
+      </div>
+
+      <div class="ud-idle" data-ud-idle>
+        <div class="ud-frame">
+          <span class="ud-chip c1" aria-hidden="true">PNG</span>
+          <span class="ud-chip c2" aria-hidden="true">PDF</span>
+          <span class="ud-chip c3" aria-hidden="true">MP4</span>
+          <span class="ud-chip c4" aria-hidden="true">JSON</span>
+          <span class="ud-chip c5" aria-hidden="true">CSV</span>
+          <span class="ud-chip c6" aria-hidden="true">MP3</span>
+          <span class="ud-plus" aria-hidden="true">+</span>
+          <h2>Drop anything</h2>
+          <p>We will figure out what it is.</p>
+          <div class="ud-actions">
+            <label class="btn btn-dark ud-choose">
+              Choose file
+              <input type="file" class="sr-only" multiple aria-label="Choose files" />
+            </label>
+            <button type="button" class="btn btn-secondary" data-ud-paste>
+              Paste <span class="ud-keys" aria-hidden="true"><kbd data-ud-mod>Ctrl</kbd><kbd>V</kbd></span>
+            </button>
+          </div>
+        </div>
+        <p class="ud-foot"><span class="dot" aria-hidden="true"></span>Nothing leaves this device. Files are read by this tab only.</p>
+      </div>
+
+      <div class="ud-result" data-ud-result hidden>
+        <div class="ud-file">
+          <div class="ud-preview" data-ud-preview aria-hidden="true"></div>
+          <div class="ud-meta">
+            <h2 data-ud-title></h2>
+            <p data-ud-sub></p>
+          </div>
+          <button type="button" class="ud-close" data-ud-clear aria-label="Remove this file and start over">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+        <p class="ud-label" id="ud-open-with">Open with</p>
+        <ul class="ud-picks" data-ud-picks aria-labelledby="ud-open-with"></ul>
+        <p class="ud-foot"><span class="dot" aria-hidden="true"></span>Read by this tab only, never uploaded</p>
+      </div>
+      <p class="sr-only" role="status" aria-live="polite" data-ud-live></p>
+    </div>
   </section>
+  <script type="application/json" id="drop-data" set:html={JSON.stringify(dropData)} />
 
   <section class="section" aria-labelledby="quick-title">
     <div class="section-head">
@@ -67,6 +154,7 @@ const quick = readyTools.slice(0, 6);
           return (
             <a href={`/${c.slug}/`} data-category={c.slug} class:list={{ wide: live > 0 }}>
               <span class="cat-icon lg"><ArtIcon name={`cat-${c.slug}`} size={40} /></span>
+              {categoryArt[c.slug] && <svg class="cat-art" viewBox="0 0 240 150" aria-hidden="true" focusable="false" set:html={categoryArt[c.slug]} />}
               <div>
                 <h3>{c.name}</h3>
                 <p>{c.blurb}</p>
@@ -107,4 +195,7 @@ const quick = readyTools.slice(0, 6);
     <ul class="tool-grid" hidden></ul>
     <div class="empty" data-empty><p>You have tried every live tool. New ones are coming.</p></div>
   </section>
+  <script>
+    import '../scripts/universal-drop';
+  </script>
 </Base>

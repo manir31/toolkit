@@ -42,6 +42,7 @@ import { tools } from '../../data/tools';
       <span class="muted" data-filter-count aria-live="polite"></span>
     </div>
 
+    <h2 class="sr-only">All tools</h2>
     <ul class="tool-grid" data-filter-list>
       {tools.map((t) => <li><ToolCard tool={t} /></li>)}
     </ul>

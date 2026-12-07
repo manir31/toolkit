@@ -3,7 +3,7 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="controls"><button type="button" class="btn" id="next"><Icon name="dices" size={16} />New question</button></div>
-<div class="result-box" id="out"><b id="text">Press the button to start.</b></div>
+<div class="result-box" id="out" aria-live="polite"><b id="text">Press the button to start.</b></div>
 
 <script>
   import { pick } from '../scripts/fun-utils';

@@ -1,5 +1,6 @@
 // Site wide behaviour: mobile menu, search, favourites, recently used and list filtering.
 import { setupPalette } from './palette';
+import { applyHandoff } from './handoff';
 import { getFavourites, getRecent, pushRecent, toggleFavourite } from './store';
 
 type IndexTool = {
@@ -266,3 +267,16 @@ renderLists();
 setupSearch();
 setupPalette();
 setupFilters();
+applyHandoff();
+
+/* Scrollable tables must be reachable by keyboard. Tools draw tables late, so watch for them. */
+function markScrollableTables(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>('.table-wrap:not([tabindex])').forEach((el) => {
+    el.tabIndex = 0;
+    el.setAttribute('role', 'region');
+    if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', 'Table, scrollable');
+  });
+}
+markScrollableTables(document);
+const wsEl = document.querySelector('.workspace');
+if (wsEl) new MutationObserver(() => markScrollableTables(wsEl)).observe(wsEl, { childList: true, subtree: true });

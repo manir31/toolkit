@@ -7,7 +7,7 @@ import Icon from '../components/Icon.astro';
   <button type="button" class="btn btn-secondary" id="dare">Dare</button>
   <button type="button" class="btn btn-ghost" id="random"><Icon name="dices" size={16} />Surprise me</button>
 </div>
-<div class="result-box" id="out" hidden><b id="text"></b></div>
+<div class="result-box" id="out" aria-live="polite" hidden><b id="text"></b></div>
 <p class="muted">Every question is family friendly. Players can always skip.</p>
 
 <script>

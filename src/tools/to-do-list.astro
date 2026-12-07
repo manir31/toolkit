@@ -7,7 +7,7 @@ import Icon from '../components/Icon.astro';
   <button type="button" class="btn" id="add"><Icon name="plus" size={16} />Add</button>
   <button type="button" class="btn btn-ghost" id="clean">Clear finished</button>
 </div>
-<ul class="app-list" id="list"></ul>
+<ul class="app-list" id="list" aria-live="polite"></ul>
 <p class="muted" id="count"></p>
 <p class="muted">Saved in this browser only. Clearing site data will remove it.</p>
 

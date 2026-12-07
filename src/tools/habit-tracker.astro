@@ -5,8 +5,8 @@ import Icon from '../components/Icon.astro';
 <div class="controls">
   <input id="new" class="input" type="text" placeholder="Add a habit, like Drink water" style="max-width:320px" autocomplete="off" aria-label="New habit" />
   <button type="button" class="btn" id="add"><Icon name="plus" size={16} />Add habit</button>
-  <button type="button" class="btn btn-secondary" id="prev" aria-label="Previous week">Earlier week</button>
-  <button type="button" class="btn btn-secondary" id="next" aria-label="Next week">Later week</button>
+  <button type="button" class="btn btn-secondary" id="prev">Earlier week</button>
+  <button type="button" class="btn btn-secondary" id="next">Later week</button>
 </div>
 <p class="muted" id="range" role="status" aria-live="polite"></p>
 <div class="table-wrap" style="padding:var(--space-3)"><div id="grid" class="habit-grid"></div></div>
