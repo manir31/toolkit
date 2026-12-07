@@ -5,6 +5,7 @@ import ToolCard from '../components/ToolCard.astro';
 import { categories, readyTools, readyIn, toolsIn } from '../data/tools';
 import { artIcons } from '../data/art-icons';
 import { dropKinds } from '../data/drop-kinds';
+import { categoryArt } from '../data/category-art';
 
 const popular = readyTools.filter((t) => t.popular).slice(0, 4);
 const quick = readyTools.slice(0, 6);
@@ -153,6 +154,7 @@ const dropData = Object.fromEntries(
           return (
             <a href={`/${c.slug}/`} data-category={c.slug} class:list={{ wide: live > 0 }}>
               <span class="cat-icon lg"><ArtIcon name={`cat-${c.slug}`} size={40} /></span>
+              {categoryArt[c.slug] && <svg class="cat-art" viewBox="0 0 240 150" aria-hidden="true" focusable="false" set:html={categoryArt[c.slug]} />}
               <div>
                 <h3>{c.name}</h3>
                 <p>{c.blurb}</p>
