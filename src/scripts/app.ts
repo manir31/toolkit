@@ -1,5 +1,6 @@
 // Site wide behaviour: mobile menu, search, favourites, recently used and list filtering.
 import { setupPalette } from './palette';
+import { applyHandoff } from './handoff';
 import { getFavourites, getRecent, pushRecent, toggleFavourite } from './store';
 
 type IndexTool = {
@@ -266,3 +267,4 @@ renderLists();
 setupSearch();
 setupPalette();
 setupFilters();
+applyHandoff();
