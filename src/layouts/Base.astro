@@ -7,7 +7,7 @@ import SearchBox from '../components/SearchBox.astro';
 import CardTemplates from '../components/CardTemplates.astro';
 import SupportPopup from '../components/SupportPopup.astro';
 import { tools, categoryOf } from '../data/tools';
-import { coffeeUrl } from '../data/site';
+import { coffeeUrl, gaMeasurementId, analyticsHosts } from '../data/site';
 
 interface Props {
   title: string;
@@ -79,6 +79,37 @@ const searchIndex = tools.map((t) => ({
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
       })(window, document, "clarity", "script", "zo9mg564b5");
     </script>
+    {gaMeasurementId && (
+      <script
+        is:inline
+        define:vars={{ gaId: gaMeasurementId, gaHosts: analyticsHosts }}
+      >
+        // Google Analytics: page views and the name of the tool opened. Runs only on the live site.
+        // Never sends file names, file contents, pasted text or the address query and hash.
+        (function () {
+          if (gaHosts.indexOf(location.hostname) === -1) return;
+          window.dataLayer = window.dataLayer || [];
+          function gtag() { window.dataLayer.push(arguments); }
+          window.gtag = gtag;
+          gtag('js', new Date());
+          gtag('config', gaId, {
+            page_location: location.origin + location.pathname,
+            page_referrer: document.referrer ? new URL(document.referrer).origin + '/' : '',
+            allow_google_signals: false,
+            allow_ad_personalization_signals: false
+          });
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(gaId);
+          document.head.appendChild(s);
+          document.addEventListener('DOMContentLoaded', function () {
+            var m = document.getElementById('content');
+            var slug = m && m.getAttribute('data-tool-slug');
+            if (slug) gtag('event', 'tool_open', { tool_slug: slug });
+          });
+        })();
+      </script>
+    )}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
     <meta property="og:title" content={fullTitle} />
