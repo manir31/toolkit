@@ -5,6 +5,7 @@ import ArtIcon from '../components/ArtIcon.astro';
 import Sidebar from '../components/Sidebar.astro';
 import SearchBox from '../components/SearchBox.astro';
 import CardTemplates from '../components/CardTemplates.astro';
+import SupportPopup from '../components/SupportPopup.astro';
 import { tools, categoryOf } from '../data/tools';
 import { coffeeUrl } from '../data/site';
 
@@ -158,6 +159,8 @@ const searchIndex = tools.map((t) => ({
       <a href="/recent/" aria-current={pathname === '/recent/' ? 'page' : undefined}><Icon name="clock" size={22} />Recent</a>
       <a href="/settings/" aria-current={pathname === '/settings/' ? 'page' : undefined}><Icon name="settings" size={22} />Settings</a>
     </nav>
+
+    <SupportPopup />
 
     <script type="application/json" id="tool-index" set:html={JSON.stringify(searchIndex)} />
     {dynamicCards && <CardTemplates />}
