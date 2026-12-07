@@ -1,0 +1,26 @@
+---
+// Small support card, bottom right. Shown once per visit about a minute after arriving. Logic is in src/scripts/support-popup.ts.
+import Icon from './Icon.astro';
+import ArtIcon from './ArtIcon.astro';
+import { coffeeUrl } from '../data/site';
+---
+
+{coffeeUrl && (
+  <aside class="support-pop" id="support-pop" role="region" aria-labelledby="support-title" hidden data-url={coffeeUrl}>
+    <button type="button" class="support-x" data-support-close aria-label="Close and hide for now"><Icon name="x" size={16} /></button>
+    <div class="support-art" aria-hidden="true"><ArtIcon name="nav-support" size={44} /></div>
+    <div class="support-body">
+      <p class="support-kicker">Free for everyone</p>
+      <h2 id="support-title">Liking Pebblebox?</h2>
+      <p class="support-copy">One indie hacker builds every tool here. No ads, no sign ups, and your files never leave your browser. A coffee keeps new tools coming.</p>
+      <div class="support-actions">
+        <a class="support-yes" href={coffeeUrl} target="_blank" rel="noopener noreferrer" data-support-yes><Icon name="coffee" size={16} />Buy me a coffee</a>
+        <button type="button" class="support-later" data-support-close>Maybe later</button>
+      </div>
+    </div>
+  </aside>
+)}
+
+<script>
+  import '../scripts/support-popup';
+</script>
