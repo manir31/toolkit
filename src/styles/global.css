@@ -1275,3 +1275,26 @@ body.cmdk-open { overflow: hidden; }
 .ud-label { margin-top: var(--space-5) !important; }
 @media (max-width: 479px) { .ud-chip.c3, .ud-chip.c4, .ud-chip.c5 { display: none; } .ud-frame { padding-top: 96px; } }
 @media (prefers-reduced-motion: reduce) { .ud-chip { animation: none; } }
+
+/* ---------- Hero tweaks: smaller headline, hover motion on the drop widget ---------- */
+.hero h1 { font-size: clamp(34px, 4.4vw, 58px); letter-spacing: -0.04em; line-height: 1.02; }
+@media (min-width: 1100px) { .hero h1 { font-size: clamp(40px, 4.2vw, 56px); } }
+@media (max-width: 767px) { .hero h1 { font-size: clamp(34px, 10vw, 46px); } }
+.ud { transition: transform 0.25s cubic-bezier(.2,.8,.2,1), box-shadow 0.25s cubic-bezier(.2,.8,.2,1), background-color 0.15s; }
+.ud-frame, .ud-frame .ud-plus, .ud-chip, .ud-dots i { transition: transform 0.35s cubic-bezier(.2,.8,.2,1), translate 0.35s cubic-bezier(.2,.8,.2,1), background-position 0.6s ease, background-color 0.15s; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ud:hover { transform: translate(-4px, -4px); box-shadow: 14px 14px 0 var(--shadow-ink); }
+  .ud[data-state="idle"]:hover .ud-frame { background-position: 18px 18px; background-color: #ece3ff; }
+  .ud[data-state="idle"]:hover .ud-plus { transform: rotate(4deg) scale(1.1); }
+  .ud[data-state="idle"]:hover .ud-chip { animation-play-state: paused; }
+  .ud[data-state="idle"]:hover .ud-chip.c1 { translate: -6px -4px; transform: rotate(-14deg); }
+  .ud[data-state="idle"]:hover .ud-chip.c2 { translate: 6px -4px; transform: rotate(12deg); }
+  .ud[data-state="idle"]:hover .ud-chip.c3 { translate: -6px 4px; transform: rotate(10deg); }
+  .ud[data-state="idle"]:hover .ud-chip.c4 { translate: 6px 4px; transform: rotate(-10deg); }
+  .ud[data-state="idle"]:hover .ud-chip.c5 { translate: 0 -8px; transform: rotate(-2deg); }
+  .ud:hover .ud-dots i:nth-child(1) { transform: scale(1.25); }
+  .ud:hover .ud-dots i:nth-child(2) { transform: scale(1.25); transition-delay: 0.05s; }
+  .ud:hover .ud-dots i:nth-child(3) { transform: scale(1.25); transition-delay: 0.1s; }
+  .ud-pick { transition: transform 0.15s, box-shadow 0.15s, background 0.15s; }
+}
+.hero .h1-accent { font-size: 0.72em; }
