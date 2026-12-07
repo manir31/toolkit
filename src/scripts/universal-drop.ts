@@ -2,104 +2,147 @@
 import { putHandoff } from './handoff';
 import { formatBytes } from './tool-utils';
 
-type Pick = { slug: string; label: string };
-type Kind = { name: string; picks: Pick[] };
+type Pick = { slug: string; verb: string; name: string; category: string; icon: string };
+type Kind = { label: string; picks: Pick[] };
 
-const KINDS: Record<string, Kind> = {
-  heic: { name: 'HEIC photo', picks: [{ slug: 'heic-to-jpg', label: 'Convert to JPG' }, { slug: 'image-compressor', label: 'Compress' }, { slug: 'image-resizer', label: 'Resize' }] },
-  gif: { name: 'GIF', picks: [{ slug: 'gif-compressor', label: 'Compress GIF' }, { slug: 'gif-to-png', label: 'GIF to PNG' }, { slug: 'image-resizer', label: 'Resize' }] },
-  image: { name: 'picture', picks: [{ slug: 'image-compressor', label: 'Compress' }, { slug: 'image-resizer', label: 'Resize' }, { slug: 'image-converter', label: 'Convert format' }, { slug: 'image-cropper', label: 'Crop' }, { slug: 'image-to-pdf', label: 'Make a PDF' }] },
-  pdf: { name: 'PDF', picks: [{ slug: 'compress-pdf', label: 'Compress' }, { slug: 'merge-pdf', label: 'Merge' }, { slug: 'split-pdf', label: 'Split' }, { slug: 'pdf-to-jpg', label: 'PDF to JPG' }, { slug: 'pdf-to-text', label: 'Get the text' }] },
-  audio: { name: 'sound file', picks: [{ slug: 'audio-trimmer', label: 'Trim' }, { slug: 'audio-joiner', label: 'Join' }, { slug: 'audio-to-wav-converter', label: 'Convert to WAV' }] },
-  video: { name: 'video', picks: [{ slug: 'video-compressor', label: 'Compress' }, { slug: 'video-to-gif', label: 'Make a GIF' }, { slug: 'video-trimmer', label: 'Trim' }, { slug: 'video-to-mp3', label: 'Get the audio' }] },
-  csv: { name: 'table', picks: [{ slug: 'csv-to-json', label: 'CSV to JSON' }, { slug: 'word-counter', label: 'Count words' }] },
-  json: { name: 'JSON file', picks: [{ slug: 'json-formatter', label: 'Format JSON' }, { slug: 'json-to-csv', label: 'JSON to CSV' }, { slug: 'json-to-yaml', label: 'JSON to YAML' }] },
-  text: { name: 'text file', picks: [{ slug: 'word-counter', label: 'Count words' }, { slug: 'case-converter', label: 'Change case' }, { slug: 'sort-lines', label: 'Sort lines' }, { slug: 'remove-duplicate-lines', label: 'Remove duplicate lines' }, { slug: 'text-to-pdf', label: 'Make a PDF' }] },
-};
+const zone = document.getElementById('ud');
+const data: Record<string, Kind> = JSON.parse(document.getElementById('drop-data')?.textContent || '{}');
 
-function kindOfFile(f: File): Kind | null {
+function kindOfFile(f: File): string {
   const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
-  if (ext === 'heic' || ext === 'heif') return KINDS.heic;
-  if (f.type === 'image/gif' || ext === 'gif') return KINDS.gif;
-  if (f.type.startsWith('image/')) return KINDS.image;
-  if (f.type === 'application/pdf' || ext === 'pdf') return KINDS.pdf;
-  if (f.type.startsWith('audio/')) return KINDS.audio;
-  if (f.type.startsWith('video/')) return KINDS.video;
-  if (ext === 'csv' || ext === 'tsv') return KINDS.csv;
-  if (ext === 'json') return KINDS.json;
-  if (f.type.startsWith('text/') || ['txt', 'md', 'log'].includes(ext)) return KINDS.text;
-  return null;
+  if (ext === 'heic' || ext === 'heif') return 'heic';
+  if (f.type === 'image/gif' || ext === 'gif') return 'gif';
+  if (f.type.startsWith('image/')) return 'image';
+  if (f.type === 'application/pdf' || ext === 'pdf') return 'pdf';
+  if (f.type.startsWith('audio/')) return 'audio';
+  if (f.type.startsWith('video/')) return 'video';
+  if (ext === 'csv' || ext === 'tsv') return 'csv';
+  if (ext === 'json') return 'json';
+  if (ext === 'zip' || f.type === 'application/zip') return 'zip';
+  if (f.type.startsWith('text/') || ['txt', 'md', 'log'].includes(ext)) return 'text';
+  return 'other';
 }
 
-function kindOfText(t: string): Kind {
+function kindOfText(t: string): string {
   const s = t.trim();
-  if ((s.startsWith('{') || s.startsWith('[')) && (() => { try { JSON.parse(s); return true; } catch { return false; } })()) {
-    return { name: 'JSON', picks: KINDS.json.picks };
+  if (s.startsWith('{') || s.startsWith('[')) {
+    try { JSON.parse(s); return 'json'; } catch { /* plain text */ }
   }
-  return { name: 'text', picks: KINDS.text.picks.slice(0, 4).concat([{ slug: 'base64', label: 'Base64' }]) };
+  return 'text';
 }
 
-const zone = document.getElementById('ud')!;
 if (zone) {
   const input = zone.querySelector<HTMLInputElement>('input[type="file"]')!;
   const idle = zone.querySelector<HTMLElement>('[data-ud-idle]')!;
   const result = zone.querySelector<HTMLElement>('[data-ud-result]')!;
   const title = result.querySelector<HTMLElement>('[data-ud-title]')!;
   const sub = result.querySelector<HTMLElement>('[data-ud-sub]')!;
+  const preview = result.querySelector<HTMLElement>('[data-ud-preview]')!;
   const list = result.querySelector<HTMLUListElement>('[data-ud-picks]')!;
+  const tag = zone.querySelector<HTMLElement>('[data-ud-tag]')!;
   const live = zone.querySelector<HTMLElement>('[data-ud-live]')!;
   let pending: { files?: File[]; text?: string } = {};
+  let previewUrl = '';
+
+  const mod = zone.querySelector<HTMLElement>('[data-ud-mod]');
+  if (mod && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent)) mod.textContent = '⌘';
+
+  const clearPreview = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
+    preview.replaceChildren();
+  };
 
   const reset = () => {
     pending = {};
+    clearPreview();
     result.hidden = true;
     idle.hidden = false;
-    delete zone.dataset.state;
+    zone.dataset.state = 'idle';
+    tag.textContent = 'Universal drop';
     live.textContent = '';
+    zone.querySelector<HTMLElement>('.ud-choose')?.focus({ preventScroll: true });
   };
 
-  async function show(kind: Kind | null, heading: string, detail: string) {
+  const svg = (inner: string, size: number) => `<svg class="art" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${inner}</svg>`;
+
+  function drawPreview(kindKey: string, kind: Kind, file?: File) {
+    clearPreview();
+    if (file && (kindKey === 'image' || kindKey === 'gif')) {
+      previewUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.alt = '';
+      img.src = previewUrl;
+      preview.append(img);
+    } else if (file && kindKey === 'video') {
+      previewUrl = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      v.src = previewUrl + '#t=0.1';
+      v.muted = true;
+      v.preload = 'metadata';
+      v.playsInline = true;
+      preview.append(v);
+    } else {
+      preview.dataset.category = kind.picks[0].category;
+      preview.insertAdjacentHTML('beforeend', svg(kind.picks[0].icon, 56));
+    }
+  }
+
+  function show(kindKey: string, heading: string, detail: string, file?: File) {
+    const kind = data[kindKey] ?? data.other;
+    delete preview.dataset.category;
     idle.hidden = true;
     result.hidden = false;
-    zone.dataset.state = kind ? 'ready' : 'unknown';
+    zone.dataset.state = 'ready';
+    tag.textContent = `${kind.label} detected`;
     title.textContent = heading;
-    sub.textContent = kind ? detail : 'We have no tool for this type yet. Browse all tools to see what fits.';
+    sub.textContent = detail;
+    drawPreview(kindKey, kind, file);
     list.replaceChildren();
-    const picks = kind ? kind.picks : [{ slug: '', label: 'Browse all tools' }];
-    for (const p of picks) {
+    kind.picks.forEach((p, i) => {
       const li = document.createElement('li');
       const a = document.createElement('a');
-      a.className = 'ud-pick';
-      a.textContent = p.label;
-      a.href = p.slug ? `/tools/${p.slug}/?drop=1` : '/tools/';
-      if (p.slug) {
-        a.addEventListener('click', async (e) => {
-          e.preventDefault();
-          a.setAttribute('aria-busy', 'true');
-          try { await putHandoff(pending); } catch { /* the tool still opens, just empty */ }
-          location.href = a.href;
-        });
-      }
+      a.className = 'ud-pick' + (i === 0 ? ' is-main' : '');
+      a.href = `/tools/${p.slug}/?drop=1`;
+      a.dataset.category = p.category;
+      a.innerHTML =
+        `<span class="ud-pick-icon">${svg(p.icon, 26)}</span>` +
+        `<span class="ud-pick-text"><b></b><small></small></span>` +
+        (i === 0 ? '<kbd aria-hidden="true">Enter</kbd>' : '<span class="ud-arrow" aria-hidden="true">→</span>');
+      a.querySelector('b')!.textContent = p.verb;
+      a.querySelector('small')!.textContent = p.name;
+      a.addEventListener('click', async (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        a.setAttribute('aria-busy', 'true');
+        try { await putHandoff(pending); } catch { /* the tool still opens, just empty */ }
+        location.href = a.href;
+      });
       li.append(a);
       list.append(li);
-    }
-    live.textContent = `${heading}. ${picks.length} tools suggested.`;
-    (list.querySelector('a') as HTMLElement | null)?.focus({ preventScroll: true });
+    });
+    live.textContent = `${kind.label} detected: ${heading}. ${kind.picks.length} tools suggested.`;
+    list.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+    zone.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function takeFiles(files: File[]) {
     if (!files.length) return;
-    const kinds = files.map(kindOfFile);
-    const first = kinds[0];
-    const same = kinds.every((k) => k === first);
     pending = { files };
+    const keys = files.map(kindOfFile);
+    const key = keys.every((k) => k === keys[0]) ? keys[0] : 'other';
     const total = files.reduce((n, f) => n + f.size, 0);
+    const ext = files[0].name.split('.').pop()?.toUpperCase() ?? '';
     const heading = files.length === 1 ? files[0].name : `${files.length} files`;
-    const detail =
-      same && first
-        ? `${files.length === 1 ? `A ${first.name}` : `${files.length} ${first.name}s`}, ${formatBytes(total)}. Pick what to do. Nothing leaves this device.`
-        : '';
-    show(same ? first : null, heading, detail);
+    const detail = files.length === 1 ? `${ext && ext.length < 6 ? ext + ' · ' : ''}${formatBytes(total)}` : `${formatBytes(total)} in total`;
+    show(key, heading, detail, files.length === 1 ? files[0] : undefined);
+  }
+
+  function takeText(t: string) {
+    if (!t.trim()) return;
+    pending = { text: t };
+    const key = kindOfText(t);
+    show(key, key === 'json' ? 'Pasted JSON' : 'Pasted text', `${t.length.toLocaleString()} characters`);
   }
 
   input.addEventListener('change', () => {
@@ -109,13 +152,6 @@ if (zone) {
   ['dragenter', 'dragover'].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.dataset.drag = 'true'; }));
   ['dragleave', 'drop'].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); delete zone.dataset.drag; }));
   zone.addEventListener('drop', (e) => takeFiles([...((e as DragEvent).dataTransfer?.files ?? [])]));
-
-  function takeText(t: string) {
-    if (!t.trim()) return;
-    pending = { text: t };
-    const k = kindOfText(t);
-    show(k, `Pasted ${k.name}`, `${t.length.toLocaleString()} characters. Pick what to do. Nothing leaves this device.`);
-  }
 
   document.addEventListener('paste', (e) => {
     const target = e.target as HTMLElement | null;
@@ -133,8 +169,7 @@ if (zone) {
         const type = item.types.find((t) => !t.startsWith('text/')) ?? item.types[0];
         const blob = await item.getType(type);
         if (type.startsWith('text/')) { takeText(await blob.text()); return; }
-        const ext = type.split('/')[1] || 'bin';
-        takeFiles([new File([blob], `pasted.${ext}`, { type })]);
+        takeFiles([new File([blob], `pasted.${type.split('/')[1] || 'bin'}`, { type })]);
         return;
       }
     } catch {
@@ -142,4 +177,15 @@ if (zone) {
     }
   });
   zone.querySelector('[data-ud-clear]')?.addEventListener('click', reset);
+
+  // Keyboard: arrows move through the tools, Escape starts over.
+  result.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); reset(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const links = [...list.querySelectorAll<HTMLElement>('a')];
+    const i = links.indexOf(document.activeElement as HTMLElement);
+    const next = links[(i + (e.key === 'ArrowDown' ? 1 : -1) + links.length) % links.length];
+    e.preventDefault();
+    next?.focus();
+  });
 }

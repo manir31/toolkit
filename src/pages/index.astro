@@ -4,9 +4,26 @@ import ArtIcon from '../components/ArtIcon.astro';
 import SearchBox from '../components/SearchBox.astro';
 import ToolCard from '../components/ToolCard.astro';
 import { categories, readyTools, readyIn, toolsIn } from '../data/tools';
+import { artIcons } from '../data/art-icons';
+import { dropKinds } from '../data/drop-kinds';
 
 const popular = readyTools.filter((t) => t.popular).slice(0, 4);
 const quick = readyTools.slice(0, 6);
+
+// Data for the Universal drop box: tool names, categories and drawings, so the script needs no lookups.
+const dropData = Object.fromEntries(
+  Object.entries(dropKinds).map(([key, kind]) => [
+    key,
+    {
+      label: kind.label,
+      picks: kind.picks.map(([slug, verb]) => {
+        const t = readyTools.find((x) => x.slug === slug);
+        if (!t) throw new Error(`Universal drop points to a missing tool: ${slug}`);
+        return { slug, verb, name: t.name, category: t.category, icon: artIcons[slug] ?? artIcons[t.variantOf ?? ''] ?? '' };
+      }),
+    },
+  ]),
+);
 ---
 
 <Base
@@ -18,25 +35,39 @@ const quick = readyTools.slice(0, 6);
 >
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-deco" aria-hidden="true"><span></span><span></span></div>
-    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Pebblebox · runs in your browser</p>
-    <h1 id="hero-title">
-      Everything<br />you need.
-      <span class="hero-sub">Right in your <mark>browser.</mark></span>
-    </h1>
-    <p class="lead">
-      Images. PDFs. Data. Code. Files. <b>All processed directly inside your browser</b>, so your files never leave this device.
-    </p>
-    <p class="lead-sm">
-      {readyTools.length} free tools to compress images, merge and edit PDFs, clean up data, format code and convert files. No sign up, no install.
-    </p>
-    <div class="hero-actions">
-      <a class="btn btn-yellow" href="/tools/">Browse all tools</a>
-      <a class="btn btn-secondary" href="/contact/">Contact</a>
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Free · Private · No sign up</p>
+      <h1 id="hero-title">
+        <span class="h1-line">Every tool</span>
+        <span class="h1-line">you need,</span>
+        <span class="h1-line h1-accent">in your <span class="h1-under">browser<svg viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12 C 60 2, 120 16, 180 7 S 270 4, 297 10" /></svg></span></span>
+      </h1>
+      <p class="lead">
+        {readyTools.length} tools for images, PDFs, data, code and files. Everything runs on your device, so nothing you open is ever uploaded.
+      </p>
+      <ul class="trust" aria-label="Why people use Pebblebox">
+        <li><b>{readyTools.length}</b><span>free tools</span></li>
+        <li><b>0</b><span>uploads</span></li>
+        <li><b>0</b><span>accounts</span></li>
+      </ul>
+      <div class="hero-actions">
+        <a class="btn btn-dark" href="/tools/">Browse all tools <span aria-hidden="true">→</span></a>
+        <a class="btn btn-secondary" href="/contact/">Contact</a>
+      </div>
+      <SearchBox id="hero-search" placeholder="Search tools, try format json" />
+      <p class="try-label" id="try-label">Popular right now</p>
+      <ul class="try" aria-labelledby="try-label">
+        {
+          ['image-compressor', 'merge-pdf', 'json-formatter', 'qr-code-generator', 'video-to-gif'].map((slug) => {
+            const t = readyTools.find((x) => x.slug === slug);
+            return t && <li><a href={`/tools/${slug}/`} data-category={t.category}><ArtIcon name={slug} size={20} />{t.name}</a></li>;
+          })
+        }
+      </ul>
     </div>
-    <SearchBox id="hero-search" placeholder="Or search: try format json" />
 
     <div class="ud" id="ud" data-state="idle">
-      <span class="ud-tag">Universal drop</span>
+      <span class="ud-tag" data-ud-tag>Universal drop</span>
       <div class="ud-idle" data-ud-idle>
         <span class="ud-plus" aria-hidden="true">+</span>
         <h2>Drop anything</h2>
@@ -47,20 +78,30 @@ const quick = readyTools.slice(0, 6);
             <input type="file" class="sr-only" multiple aria-label="Choose files" />
           </label>
           <button type="button" class="btn btn-secondary" data-ud-paste>
-            Paste <span class="ud-keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>V</kbd></span>
+            Paste <span class="ud-keys" aria-hidden="true"><kbd data-ud-mod>Ctrl</kbd><kbd>V</kbd></span>
           </button>
-          <span class="ud-note"><span class="dot" aria-hidden="true"></span>Nothing leaves this device</span>
         </div>
+        <p class="ud-note"><span class="dot" aria-hidden="true"></span>Nothing leaves this device</p>
       </div>
       <div class="ud-result" data-ud-result hidden>
-        <h2 data-ud-title></h2>
-        <p data-ud-sub></p>
-        <ul class="ud-picks" data-ud-picks></ul>
-        <button type="button" class="btn btn-ghost btn-sm" data-ud-clear>Start over</button>
+        <div class="ud-file">
+          <div class="ud-preview" data-ud-preview aria-hidden="true"></div>
+          <div class="ud-meta">
+            <h2 data-ud-title></h2>
+            <p data-ud-sub></p>
+          </div>
+          <button type="button" class="ud-close" data-ud-clear aria-label="Remove this file and start over">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+        <p class="ud-label" id="ud-open-with">Open with</p>
+        <ul class="ud-picks" data-ud-picks aria-labelledby="ud-open-with"></ul>
+        <p class="ud-note"><span class="dot" aria-hidden="true"></span>Read by this tab only, never uploaded</p>
       </div>
       <p class="sr-only" role="status" aria-live="polite" data-ud-live></p>
     </div>
   </section>
+  <script type="application/json" id="drop-data" set:html={JSON.stringify(dropData)} />
 
   <section class="section" aria-labelledby="quick-title">
     <div class="section-head">
