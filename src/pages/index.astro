@@ -1,7 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
 import ArtIcon from '../components/ArtIcon.astro';
-import SearchBox from '../components/SearchBox.astro';
 import ToolCard from '../components/ToolCard.astro';
 import { categories, readyTools, readyIn, toolsIn } from '../data/tools';
 import { artIcons } from '../data/art-icons';
@@ -54,7 +53,6 @@ const dropData = Object.fromEntries(
         <a class="btn btn-dark" href="/tools/">Browse all tools <span aria-hidden="true">→</span></a>
         <a class="btn btn-secondary" href="/contact/">Contact</a>
       </div>
-      <SearchBox id="hero-search" placeholder="Search tools, try format json" />
       <p class="try-label" id="try-label">Popular right now</p>
       <ul class="try" aria-labelledby="try-label">
         {
@@ -67,22 +65,36 @@ const dropData = Object.fromEntries(
     </div>
 
     <div class="ud" id="ud" data-state="idle">
-      <span class="ud-tag" data-ud-tag>Universal drop</span>
-      <div class="ud-idle" data-ud-idle>
-        <span class="ud-plus" aria-hidden="true">+</span>
-        <h2>Drop anything</h2>
-        <p>We will figure out what it is.</p>
-        <div class="ud-actions">
-          <label class="btn btn-dark ud-choose">
-            Choose file
-            <input type="file" class="sr-only" multiple aria-label="Choose files" />
-          </label>
-          <button type="button" class="btn btn-secondary" data-ud-paste>
-            Paste <span class="ud-keys" aria-hidden="true"><kbd data-ud-mod>Ctrl</kbd><kbd>V</kbd></span>
-          </button>
-        </div>
-        <p class="ud-note"><span class="dot" aria-hidden="true"></span>Nothing leaves this device</p>
+      <div class="ud-bar">
+        <span class="ud-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="ud-tag" data-ud-tag>Universal drop</span>
+        <span class="ud-local"><span class="dot" aria-hidden="true"></span>On device</span>
       </div>
+
+      <div class="ud-idle" data-ud-idle>
+        <div class="ud-frame">
+          <span class="ud-chip c1" aria-hidden="true">PNG</span>
+          <span class="ud-chip c2" aria-hidden="true">PDF</span>
+          <span class="ud-chip c3" aria-hidden="true">MP4</span>
+          <span class="ud-chip c4" aria-hidden="true">JSON</span>
+          <span class="ud-chip c5" aria-hidden="true">CSV</span>
+          <span class="ud-chip c6" aria-hidden="true">MP3</span>
+          <span class="ud-plus" aria-hidden="true">+</span>
+          <h2>Drop anything</h2>
+          <p>We will figure out what it is.</p>
+          <div class="ud-actions">
+            <label class="btn btn-dark ud-choose">
+              Choose file
+              <input type="file" class="sr-only" multiple aria-label="Choose files" />
+            </label>
+            <button type="button" class="btn btn-secondary" data-ud-paste>
+              Paste <span class="ud-keys" aria-hidden="true"><kbd data-ud-mod>Ctrl</kbd><kbd>V</kbd></span>
+            </button>
+          </div>
+        </div>
+        <p class="ud-foot"><span class="dot" aria-hidden="true"></span>Nothing leaves this device. Files are read by this tab only.</p>
+      </div>
+
       <div class="ud-result" data-ud-result hidden>
         <div class="ud-file">
           <div class="ud-preview" data-ud-preview aria-hidden="true"></div>
@@ -96,7 +108,7 @@ const dropData = Object.fromEntries(
         </div>
         <p class="ud-label" id="ud-open-with">Open with</p>
         <ul class="ud-picks" data-ud-picks aria-labelledby="ud-open-with"></ul>
-        <p class="ud-note"><span class="dot" aria-hidden="true"></span>Read by this tab only, never uploaded</p>
+        <p class="ud-foot"><span class="dot" aria-hidden="true"></span>Read by this tab only, never uploaded</p>
       </div>
       <p class="sr-only" role="status" aria-live="polite" data-ud-live></p>
     </div>
