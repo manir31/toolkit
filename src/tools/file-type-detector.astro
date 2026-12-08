@@ -96,7 +96,7 @@ import '../styles/kit.css';
         for (const v of cells) { const td = document.createElement('td'); td.textContent = v; td.style.whiteSpace = 'normal'; td.style.wordBreak = 'break-word'; tr.append(td); }
         const res = document.createElement('td');
         const pill = document.createElement('span');
-        pill.className = `pill ${r.match === 'match' ? 'ok' : r.match === 'mismatch' ? 'bad' : 'info'}`;
+        pill.className = `kpill ${r.match === 'match' ? 'ok' : r.match === 'mismatch' ? 'bad' : 'info'}`;
         pill.textContent = r.match === 'match' ? 'Matches' : r.match === 'mismatch' ? (e ? 'Wrong name' : 'No extension') : 'Cannot tell';
         res.append(pill);
         const act = document.createElement('td');

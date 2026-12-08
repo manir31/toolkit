@@ -23,7 +23,7 @@ const { title = 'Your data', placeholder = 'Paste CSV here, drop a file, or pres
     <div class="dk-bar dk-opts">
       <span class="kit-hint" id="dk-sep-label">Separator</span>
       <Seg id="dk-delim" name="dk-delim" label="Separator" options={[['auto', 'Auto'], [',', 'Comma'], [';', 'Semicolon'], ['\t', 'Tab'], ['|', 'Pipe']]} />
-      <span class="pill info" id="dk-detected" hidden></span>
+      <span class="kpill info" id="dk-detected" hidden></span>
       {!noHeaderToggle && <label class="field check"><input type="checkbox" id="dk-header" checked /> First row is the header</label>}
     </div>
   )}

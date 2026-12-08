@@ -170,7 +170,7 @@ import '../styles/kit.css';
       `${tags} hashtag${tags === 1 ? '' : 's'}`,
       `${mentions} mention${mentions === 1 ? '' : 's'}`,
       `${v ? v.split('\n').length : 0} lines`,
-    ].map((x) => `<span class="pill info">${x}</span>`).join('');
+    ].map((x) => `<span class="kpill info">${x}</span>`).join('');
     clearStatus(status);
     rings();
     preview();

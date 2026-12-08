@@ -53,11 +53,11 @@
 .preset-btn.text-only { padding-left: 10px; }
 
 /* Pass and fail pills. */
-.pill { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 999px; font-size: var(--text-caption); font-weight: 700; color: #0a0a0a; background: #ffffff; white-space: nowrap; }
-.pill.ok { background: #9be8a6; }
-.pill.bad { background: #ffc2c2; }
-.pill.warn { background: #f6e6a0; }
-.pill.info { background: #dcd2ff; }
+.kpill { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 999px; font-size: var(--text-caption); font-weight: 700; color: #0a0a0a; background: #ffffff; white-space: nowrap; }
+.kpill.ok { background: #9be8a6; }
+.kpill.bad { background: #ffc2c2; }
+.kpill.warn { background: #f6e6a0; padding: 0 8px; border-radius: 999px; font-weight: 700; }
+.kpill.info { background: #dcd2ff; }
 
 /* Range with a number readout on the same line. */
 .kit-range { display: grid; gap: 2px; font-size: var(--text-body-sm); font-weight: 600; }
@@ -208,8 +208,8 @@
 .profile dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: var(--text-body-sm); }
 .profile dt { color: var(--color-text-secondary); }
 .profile dd { margin: 0; text-align: right; font-family: var(--font-mono); overflow-wrap: anywhere; }
-.meter { height: 10px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--paper); }
-.meter i { display: block; height: 100%; background: #6fd08c; }
+.kmeter { height: 10px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; background: var(--paper); }
+.kmeter i { display: block; height: 100%; background: #6fd08c; }
 .profile ol { margin: 0; padding-left: 18px; font-size: var(--text-body-sm); }
 .profile ol li span { color: var(--color-text-secondary); }
 .hist { display: flex; align-items: flex-end; gap: 2px; height: 48px; }

@@ -72,7 +72,7 @@ import '../styles/kit.css';
     h.append(nm, badge);
     const pct = p.total ? (p.filled / p.total) * 100 : 0;
     const meter = document.createElement('div');
-    meter.className = 'meter';
+    meter.className = 'kmeter';
     meter.setAttribute('role', 'img');
     meter.setAttribute('aria-label', `${pct.toFixed(0)}% filled`);
     meter.innerHTML = `<i style="width:${pct}%"></i>`;

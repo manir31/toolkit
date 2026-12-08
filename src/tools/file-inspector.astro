@@ -197,7 +197,7 @@ import '../styles/kit.css';
     if (!want) return;
     const hit = Object.entries(hashes).find(([, v]) => v === want);
     const p = document.createElement('span');
-    p.className = `pill ${hit ? 'ok' : 'bad'}`;
+    p.className = `kpill ${hit ? 'ok' : 'bad'}`;
     p.textContent = hit ? `Match (${hit[0]}). This file is exactly the expected one.` : 'No match. The file may be different, damaged, or the checksum is for another file.';
     box.append(p);
   }

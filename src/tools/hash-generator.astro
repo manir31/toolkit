@@ -75,7 +75,7 @@ import '../styles/kit.css';
     b.textContent = a.name;
     const code = document.createElement('code');
     const tag = document.createElement('span');
-    tag.className = a.legacy ? 'pill warn' : 'pill ok';
+    tag.className = a.legacy ? 'kpill warn' : 'kpill ok';
     tag.textContent = a.legacy ? 'Legacy' : 'Secure';
     const copy = document.createElement('button');
     copy.type = 'button';
@@ -137,7 +137,7 @@ import '../styles/kit.css';
     box.replaceChildren();
     if (want) {
       const p = document.createElement('span');
-      p.className = `pill ${match ? 'ok' : 'bad'}`;
+      p.className = `kpill ${match ? 'ok' : 'bad'}`;
       p.textContent = match ? `Match: ${match}. The file or text is exactly what was expected.` : 'No match. Check you pasted the whole hash, or the file may be different or damaged.';
       box.append(p);
     }

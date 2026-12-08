@@ -156,7 +156,7 @@ import '../styles/kit.css';
       ...checks.map(([name, need]) => {
         const s = document.createElement('span');
         const ok = r >= need;
-        s.className = `pill ${ok ? 'ok' : 'bad'}`;
+        s.className = `kpill ${ok ? 'ok' : 'bad'}`;
         s.textContent = `${ok ? 'Pass' : 'Fail'} · ${name}`;
         s.title = `Needs ${need} : 1`;
         return s;

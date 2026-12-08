@@ -178,7 +178,7 @@ import '../styles/kit.css';
       const box = $('make-result');
       box.replaceChildren();
       const pill = document.createElement('span');
-      pill.className = 'pill ok';
+      pill.className = 'kpill ok';
       pill.textContent = `${base}.zip: ${formatBytes(before)} → ${formatBytes(zipped.length)} (${Math.max(0, Math.round((1 - zipped.length / Math.max(1, before)) * 100))}% smaller)`;
       box.append(pill);
       clearStatus(status);

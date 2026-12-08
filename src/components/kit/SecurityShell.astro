@@ -18,7 +18,7 @@ const steps: [string, string, string][] = [
       <b>Runs on the {api} in your browser</b>
       <span class="kit-hint">Nothing you type leaves this device. Test it: turn off Wi Fi and keep using the tool.</span>
     </div>
-    <span class="pill ok" id="net-pill" aria-live="polite">Online</span>
+    <span class="kpill ok" id="net-pill" aria-live="polite">Online</span>
   </div>
   {step !== 'none' && (
     <nav class="sec-steps" aria-label="Password steps">
@@ -37,7 +37,7 @@ const steps: [string, string, string][] = [
   const set = () => {
     if (!pill) return;
     pill.textContent = navigator.onLine ? 'Online' : 'Offline and still working';
-    pill.className = `pill ${navigator.onLine ? 'info' : 'ok'}`;
+    pill.className = `kpill ${navigator.onLine ? 'info' : 'ok'}`;
   };
   addEventListener('online', set);
   addEventListener('offline', set);
