@@ -3,183 +3,244 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" accept="video/*" aria-label="Choose a video" />
+  <input type="file" id="file" class="dz-input" accept="video/*,.mkv,.mov" aria-label="Choose a video" />
   <Icon name="video" size={32} />
-  <b>Drop a video here or tap to choose</b>
+  <b>Drop a video here, paste it, or tap to choose</b>
   <span class="muted">MP4, MOV, WebM and more. The video never leaves your device.</span>
 </div>
 
-<div class="controls">
-  <label class="muted" for="height">Size</label>
-  <select id="height" class="select">
-    <option value="0">Keep original size</option>
-    <option value="1080">1080p</option>
-    <option value="720" selected>720p</option>
-    <option value="480">480p</option>
-    <option value="360">360p</option>
-  </select>
-  <label class="muted" for="quality">Quality</label>
-  <select id="quality" class="select">
-    <option value="0.11">Best</option>
-    <option value="0.07" selected>Balanced</option>
-    <option value="0.04">Smallest</option>
-  </select>
+<div id="work" hidden>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div id="guard"></div>
+      <div id="meta"></div>
+      <div class="ws-toolbar" id="ab" hidden>
+        <div class="seg" role="group" aria-label="Show">
+          <button type="button" data-ab="before" aria-pressed="false">Before</button>
+          <button type="button" data-ab="after" aria-pressed="true">After</button>
+        </div>
+        <span class="pill" id="ab-info"></span>
+      </div>
+      <video id="player" class="media-player" controls playsinline></video>
+      <div id="run-host"></div>
+      <div id="results" hidden></div>
+    </div>
+    <aside class="ws-side" aria-label="Compression settings">
+      <h2>Make it fit</h2>
+      <div class="chip-row" role="radiogroup" aria-label="Preset" style="margin:0">
+        <button type="button" class="chip" role="radio" aria-checked="false" data-mb="10">Discord 10 MB</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-mb="16">WhatsApp 16 MB</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-mb="25">Email 25 MB</button>
+        <button type="button" class="chip" role="radio" aria-checked="true" data-web="720">Web 720p</button>
+      </div>
+      <div class="seg" role="group" aria-label="Compress by" id="by">
+        <button type="button" data-by="quality" aria-pressed="true">Quality</button>
+        <button type="button" data-by="size" aria-pressed="false">Target size</button>
+      </div>
+      <label class="field" id="q-field">Quality
+        <select id="quality" class="select">
+          <option value="very-high">Very high</option>
+          <option value="high">High</option>
+          <option value="medium" selected>Balanced</option>
+          <option value="low">Small</option>
+          <option value="very-low">Smallest</option>
+        </select>
+      </label>
+      <label class="field" id="size-field" hidden>Target size in MB
+        <input id="target" class="input" type="number" min="1" step="1" value="10" inputmode="numeric" />
+      </label>
+      <label class="field">Largest size
+        <select id="height" class="select">
+          <option value="0">Keep original</option>
+          <option value="1080">1080p</option>
+          <option value="720" selected>720p</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="mute" /> Remove the sound</label>
+      <p class="pill" id="estimate" aria-live="polite" style="justify-self:start"></p>
+      <button type="button" class="btn" id="go"><Icon name="minimize-2" size={16} />Compress video</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+    </aside>
+  </div>
 </div>
-
-<div class="note-box">
-  <Icon name="info" size={18} />
-  <p>
-    Compressing plays the video once at normal speed, so a 5 minute video takes about 5 minutes. Keep this tab open and in front while it works.
-  </p>
-</div>
-
-<div class="controls">
-  <button type="button" class="btn" id="start" disabled><Icon name="minimize-2" size={16} />Compress video</button>
-  <button type="button" class="btn btn-ghost" id="cancel" hidden><Icon name="x" size={16} />Cancel</button>
-</div>
-<progress id="progress" class="progress" max="100" value="0" hidden aria-label="Progress"></progress>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
-<div id="result" class="result-card" hidden>
-  <video id="player" controls playsinline></video>
-  <div class="file-info">
-    <b id="result-name"></b>
-    <span class="muted" id="result-meta"></span>
-  </div>
-  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download</button>
-</div>
-
 <script>
-  import { downloadBlob, formatBytes, baseName, setStatus, setupDropzone } from '../scripts/tool-utils';
+  import { mb, probe, metaStrip, memoryGuard, videoOut, isMedia, type MediaInfo } from '../scripts/media-workspace';
+  import { createRun, showResults } from '../scripts/pdf-workspace';
+  import { setupDropzone, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const heightSel = $<HTMLSelectElement>('height');
-  const qualitySel = $<HTMLSelectElement>('quality');
-  const start = $<HTMLButtonElement>('start');
-  const cancel = $<HTMLButtonElement>('cancel');
-  const progress = $<HTMLProgressElement>('progress');
   const status = $('status');
-  const resultBox = $('result');
   const player = $<HTMLVideoElement>('player');
-
+  const run = createRun($('run-host'));
   let file: File | null = null;
-  let cancelled = false;
+  let info: MediaInfo | null = null;
+  let by: 'quality' | 'size' = 'quality';
+  let inUrl = '';
   let outUrl = '';
   let outBlob: Blob | null = null;
-  let outName = '';
+  let current: any = null;
 
-  const supported = typeof MediaRecorder !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype;
-  if (!supported) setStatus(status, 'error', 'This browser cannot compress video. Try Chrome, Edge, Firefox or Safari 14.1 or newer.');
+  const NEXT = [
+    { slug: 'video-trimmer', label: 'Trim' },
+    { slug: 'video-to-mp3', label: 'Get the sound' },
+    { slug: 'video-to-gif', label: 'Make a GIF' },
+  ];
+
+  // Bits per pixel per frame for each quality step, used for the size estimate (H.264 and VP9 land near these).
+  const BPP: Record<string, number> = { 'very-high': 0.14, high: 0.1, medium: 0.07, low: 0.045, 'very-low': 0.03 };
+  const outSize = () => {
+    if (!info?.video) return { w: 0, h: 0 };
+    const max = Number($<HTMLSelectElement>('height').value);
+    const { width, height } = info.video;
+    const short = Math.min(width, height);
+    const s = max && short > max ? max / short : 1;
+    return { w: Math.round((width * s) / 2) * 2, h: Math.round((height * s) / 2) * 2 };
+  };
+  const audioKbps = () => ($<HTMLInputElement>('mute').checked || !info?.audio ? 0 : 128);
+  function videoBitrate(): number {
+    if (!info) return 0;
+    if (by === 'size') {
+      const bytes = Number($<HTMLInputElement>('target').value) * 1024 * 1024 * 0.94;
+      let t = (bytes * 8) / info.duration - audioKbps() * 1000;
+      // Never aim above what the video already uses.
+      if (info.video?.bitrate) t = Math.min(t, info.video.bitrate * 0.9);
+      return Math.max(150_000, t);
+    }
+    const { w, h } = outSize();
+    const fps = Math.min(60, info.video?.fps || 30);
+    let b = w * h * fps * BPP[$<HTMLSelectElement>('quality').value];
+    if (info.video?.bitrate) b = Math.min(b, info.video.bitrate * 0.9);
+    return Math.max(150_000, b);
+  }
+  function estimate() {
+    if (!info || !file) return;
+    const bytes = ((videoBitrate() + audioKbps() * 1000) * info.duration) / 8;
+    const pct = Math.round((1 - bytes / file.size) * 100);
+    const under = by === 'size' && file.size <= Number($<HTMLInputElement>('target').value) * 1024 * 1024;
+    $('estimate').textContent = under ? 'Already under that size, it will shrink a little' : `About ${formatBytes(bytes)}${pct > 0 ? `, ${pct}% smaller` : ''}`;
+  }
+
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-mb], [data-web]')];
+  const setBy = (b: 'quality' | 'size') => {
+    by = b;
+    document.querySelectorAll('#by [data-by]').forEach((x) => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.by === b)));
+    $('q-field').hidden = b !== 'quality';
+    $('size-field').hidden = b !== 'size';
+    estimate();
+  };
+  chips.forEach((c) =>
+    c.addEventListener('click', () => {
+      chips.forEach((x) => x.setAttribute('aria-checked', String(x === c)));
+      if (c.dataset.mb) {
+        $<HTMLInputElement>('target').value = c.dataset.mb;
+        setBy('size');
+      } else {
+        $<HTMLSelectElement>('height').value = '720';
+        $<HTMLSelectElement>('quality').value = 'medium';
+        setBy('quality');
+      }
+    }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('#by [data-by]').forEach((b) => b.addEventListener('click', () => setBy(b.dataset.by as 'quality' | 'size')));
+  ['quality', 'height', 'target', 'mute'].forEach((id) => $(id).addEventListener('input', estimate));
+  ['quality', 'height', 'mute'].forEach((id) => $(id).addEventListener('change', estimate));
+
+  const show = (which: 'before' | 'after') => {
+    document.querySelectorAll('[data-ab]').forEach((x) => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.ab === which)));
+    const t = player.currentTime;
+    player.src = which === 'after' && outUrl ? outUrl : inUrl;
+    player.currentTime = t;
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-ab]').forEach((b) => b.addEventListener('click', () => show(b.dataset.ab as 'before' | 'after')));
+
+  function reset() {
+    current?.cancel?.();
+    if (inUrl) URL.revokeObjectURL(inUrl);
+    if (outUrl) URL.revokeObjectURL(outUrl);
+    inUrl = outUrl = '';
+    outBlob = null;
+    file = info = null;
+    player.removeAttribute('src');
+    $('ab').hidden = true;
+    $('results').hidden = true;
+  }
 
   setupDropzone(
     $('zone'),
-    ([f]) => {
-      file = f;
-      start.disabled = !supported;
-      resultBox.hidden = true;
-      setStatus(status, 'info', `${f.name} (${formatBytes(f.size)}) is ready.`);
-    },
-    (f) => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name),
-  );
-
-  function pickMime() {
-    return ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
-  }
-
-  async function compress() {
-    if (!file) return;
-    cancelled = false;
-    start.disabled = true;
-    cancel.hidden = false;
-    progress.hidden = false;
-    progress.value = 0;
-    resultBox.hidden = true;
-    setStatus(status, 'info', 'Starting...');
-
-    const url = URL.createObjectURL(file);
-    const video = document.createElement('video');
-    video.src = url;
-    video.playsInline = true;
-    video.preload = 'auto';
-    let ac: AudioContext | null = null;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        video.onloadedmetadata = () => resolve();
-        video.onerror = () => reject(new Error('This browser cannot open that video. Try an MP4 or WebM file.'));
-      });
-      const target = Number(heightSel.value);
-      const scale = target && video.videoHeight > target ? target / video.videoHeight : 1;
-      const w = Math.max(2, Math.round((video.videoWidth * scale) / 2) * 2);
-      const h = Math.max(2, Math.round((video.videoHeight * scale) / 2) * 2);
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d')!;
-
-      const stream = canvas.captureStream(30);
-      ac = new AudioContext();
-      const source = ac.createMediaElementSource(video);
-      const dest = ac.createMediaStreamDestination();
-      source.connect(dest);
-      dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-
-      const mime = pickMime();
-      // Never ask for more bits than the original already uses, or the result could come out bigger.
-      const wanted = w * h * 30 * Number(qualitySel.value);
-      const original = (file.size * 8) / (video.duration || 1);
-      const videoBps = Math.round(Math.max(150_000, Math.min(wanted, original * 0.8 - 128_000)));
-      const recorder = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: videoBps, audioBitsPerSecond: 128000 });
-      const chunks: Blob[] = [];
-      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
-
-      const draw = () => {
-        if (video.ended || cancelled) return;
-        ctx.drawImage(video, 0, 0, w, h);
-        progress.value = (video.currentTime / video.duration) * 100 || 0;
-        setStatus(status, 'info', `Compressing... ${Math.round(progress.value)}%`);
-        requestAnimationFrame(draw);
-      };
-      video.onended = () => recorder.state !== 'inactive' && recorder.stop();
-      recorder.start(1000);
-      await ac.resume();
-      await video.play();
-      draw();
-      const abort = setInterval(() => {
-        if (cancelled && recorder.state !== 'inactive') recorder.stop();
-      }, 300);
-      await stopped;
-      clearInterval(abort);
-
-      if (cancelled) {
-        setStatus(status, 'info', 'Cancelled.');
-        return;
+    async ([f]) => {
+      reset();
+      setStatus(status, 'info', 'Reading the video...');
+      try {
+        info = await probe(f);
+        if (!info.video) throw new Error('This file has no picture. Use Video to MP3 or an audio tool instead.');
+        file = f;
+        inUrl = URL.createObjectURL(f);
+        player.src = inUrl;
+        metaStrip($('meta'), f, info);
+        memoryGuard($('guard'), f);
+        $('work').hidden = false;
+        estimate();
+        clearStatus(status);
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
       }
-      const type = mime.split(';')[0] || 'video/webm';
-      outBlob = new Blob(chunks, { type });
-      outName = `${baseName(file.name)}-compressed.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+    },
+    isMedia,
+  );
+  $('clear').addEventListener('click', () => {
+    reset();
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('go').addEventListener('click', async () => {
+    if (!file || !info) return;
+    const btn = $<HTMLButtonElement>('go');
+    btn.disabled = true;
+    const signal = run.start(['Load engine', 'Encode', 'Save']);
+    try {
+      run.step(0, 'Loading the video engine');
+      const M = await mb();
+      const out = await videoOut('mp4');
+      const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+      const output = new M.Output({ format: out.make(M), target: new M.BufferTarget() });
+      const { w, h } = outSize();
+      const conv = await M.Conversion.init({
+        input,
+        output,
+        video: { codec: out.video as any, bitrate: Math.round(videoBitrate()), width: w || undefined, height: h || undefined, fit: 'contain', forceTranscode: true },
+        audio: $<HTMLInputElement>('mute').checked ? { discard: true } : { codec: out.audio as any, bitrate: 128_000 },
+      });
+      current = conv;
+      if (!conv.isValid) throw new Error('This browser cannot re-encode this video. Try Chrome or Edge.');
+      const tick = setInterval(() => { if (signal.cancelled) conv.cancel(); }, 200);
+      conv.onProgress = (p: number) => run.step(1, `Encoding ${Math.round(p * 100)}%`, p);
+      run.step(1, 'Encoding 0%', 0);
+      await conv.execute();
+      clearInterval(tick);
+      if (signal.cancelled) throw new Error('Stopped.');
+      run.step(2, 'Saving', 1);
+      outBlob = new Blob([(output.target as any).buffer], { type: out.mime });
       if (outUrl) URL.revokeObjectURL(outUrl);
       outUrl = URL.createObjectURL(outBlob);
-      player.src = outUrl;
-      $('result-name').textContent = outName;
-      const change = Math.round((1 - outBlob.size / file.size) * 100);
-      $('result-meta').textContent = `${formatBytes(file.size)} to ${formatBytes(outBlob.size)}` + (change > 0 ? `, ${change}% smaller` : ', not smaller. Try a lower size or quality.');
-      resultBox.hidden = false;
-      progress.value = 100;
-      setStatus(status, 'success', 'Done.');
+      run.done();
+      $('ab').hidden = false;
+      const vb = (outBlob.size * 8) / info.duration / 1e6;
+      $('ab-info').textContent = `${formatBytes(file.size)} → ${formatBytes(outBlob.size)}, ${vb.toFixed(1)} Mbps`;
+      show('after');
+      const name = `${baseName(file.name)}-small.${out.ext}`;
+      showResults($('results'), [{ name, blob: outBlob }], { before: file.size, zipName: 'video.zip', title: 'Compressed video', next: NEXT });
+      setStatus(status, outBlob.size < file.size ? 'success' : 'info', outBlob.size < file.size ? `Saved ${Math.round((1 - outBlob.size / file.size) * 100)}%. Use Before and After to compare.` : 'The new file is not smaller. Pick a lower quality, a smaller size or a target size.');
     } catch (err) {
-      setStatus(status, 'error', (err as Error).message || 'Something went wrong while compressing.');
-    } finally {
-      video.pause();
-      URL.revokeObjectURL(url);
-      ac?.close();
-      cancel.hidden = true;
-      start.disabled = false;
+      run.done();
+      const msg = (err as Error)?.message || '';
+      setStatus(status, 'error', signal.cancelled || /cancel/i.test(msg) ? 'Stopped. Nothing was saved.' : msg || 'The video could not be compressed.');
     }
-  }
-
-  start.addEventListener('click', compress);
-  cancel.addEventListener('click', () => (cancelled = true));
-  $('download').addEventListener('click', () => outBlob && downloadBlob(outName, outBlob));
-  window.addEventListener('beforeunload', () => outUrl && URL.revokeObjectURL(outUrl));
+    current = null;
+    btn.disabled = false;
+  });
 </script>

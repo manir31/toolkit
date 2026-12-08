@@ -350,9 +350,9 @@ const baseTools: Tool[] = [
     status: 'ready',
     howTo: [
       'Drop a video onto the box.',
-      'Choose a smaller size and a quality level. 720p and Balanced suit most videos.',
-      'Press Compress video and keep the tab open until it finishes.',
-      'Check the preview, then download the smaller file.',
+      'Pick a preset like Discord 10 MB or Web 720p, or set a quality or target size.',
+      'Press Compress video. It runs on your device and you can cancel at any time.',
+      'Compare before and after, then download the smaller file.',
     ],
   },
   {
@@ -1437,9 +1437,9 @@ const baseTools: Tool[] = [
     status: 'ready',
     howTo: [
       'Drop a video onto the box.',
-      'Pick where the clip starts and how long it runs.',
-      'Choose a width and frames per second. Smaller means a lighter GIF.',
-      'Press Make GIF, then download it.',
+      'Drag the handles on the strip to choose the part you want.',
+      'Pick a width, frames a second and colours. The estimated size updates as you go.',
+      'Press Make GIF, check it, then download it.',
     ],
   },
   {
@@ -2713,9 +2713,10 @@ const baseTools: Tool[] = [
     icon: 'scissors',
     status: 'ready',
     howTo: [
-      "Drop your sound file.",
-      "Type the start and end time in seconds.",
-      "Press Trim, listen, then download.",
+      'Drop your sound file or a video.',
+      'Drag the handles on the waveform, or type exact times. Zoom in for fine cuts.',
+      'Choose to keep or remove the selection, add fades and pick a format.',
+      'Press Cut audio, listen, then download.',
     ],
   },
   {
@@ -6500,9 +6501,9 @@ const baseTools: Tool[] = [
     variantOf: 'audio-trimmer',
     ui: 'audio-trimmer',
     howTo: [
-      "Choose a song.",
-      "Set where the ringtone starts and ends.",
-      "Save it as MP3 or WAV.",
+      'Choose a song.',
+      'Drag the handles to pick up to 30 seconds and add a short fade.',
+      'Save it as an iPhone ringtone, MP3 or another format.',
     ],
   },
   {

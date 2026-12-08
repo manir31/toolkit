@@ -3,82 +3,171 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" accept="video/*" aria-label="Choose a video" />
-  <Icon name="video" size={32} />
-  <b>Drop a video here or tap to choose</b>
-  <span class="muted">MP4, MOV, WebM and more. The video never leaves your device.</span>
+  <input type="file" id="file" class="dz-input" accept="video/*,.mkv,.mov" aria-label="Choose a video" />
+  <Icon name="scissors" size={32} />
+  <b>Drop a video here, paste it, or tap to choose</b>
+  <span class="muted">Cut out the part you want. The video never leaves your device.</span>
 </div>
 
 <div id="work" hidden>
-  <p class="muted" id="info"></p>
-  <div class="field-grid">
-    <label class="field">Start (seconds)<input id="start" class="input" type="number" min="0" step="0.1" value="0" inputmode="decimal" /></label>
-    <label class="field">End (seconds)<input id="end" class="input" type="number" min="0" step="0.1" value="5" inputmode="decimal" /></label>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div id="guard"></div>
+      <div id="meta"></div>
+      <video id="player" class="media-player" controls playsinline></video>
+      <div id="tl-host"></div>
+      <div class="ws-toolbar">
+        <button type="button" class="btn btn-secondary btn-sm" id="set-in">Start here (I)</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="set-out">End here (O)</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="back" aria-label="One frame back">‹ Frame</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="fwd" aria-label="One frame forward">Frame ›</button>
+        <label class="check"><input type="checkbox" id="loop" /> Loop the part</label>
+      </div>
+      <p class="kbd-hint">Space plays and pauses. Comma and full stop step one frame. I and O set the start and end at the playhead.</p>
+      <div id="run-host"></div>
+      <div id="results" hidden></div>
+    </div>
+    <aside class="ws-side" aria-label="Trim settings">
+      <h2>How to cut</h2>
+      <div class="preset-cards" role="radiogroup" aria-label="Cut mode">
+        <button type="button" class="preset-card" role="radio" aria-checked="true" data-mode="fast"><b>Fast copy</b><span>No quality loss and done in a second. Cuts land on the nearest key frame, so the start can move a little.</span></button>
+        <button type="button" class="preset-card" role="radio" aria-checked="false" data-mode="exact"><b>Frame exact</b><span>Cuts exactly where you set. The video is encoded again, which takes longer.</span></button>
+      </div>
+      <label class="check"><input type="checkbox" id="mute" /> Remove the sound</label>
+      <button type="button" class="btn" id="go"><Icon name="scissors" size={16} />Trim video</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+    </aside>
   </div>
-  <div class="note-box">
-    <Icon name="info" size={18} />
-    <p>This plays the video once at normal speed and records it again. Keep this tab open and in front while it works.</p>
-  </div>
-  <div class="controls">
-    <button type="button" class="btn" id="go"><Icon name="scissors" size={16} />Cut video</button>
-    <button type="button" class="btn btn-ghost" id="cancel" hidden><Icon name="x" size={16} />Cancel</button>
-  </div>
-  <progress id="progress" class="progress" max="100" value="0" hidden aria-label="Progress"></progress>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
-<div id="result" class="result-card" hidden>
-  <video id="player" controls playsinline></video>
-  <div class="file-info"><b id="result-name"></b><span class="muted" id="result-meta"></span></div>
-  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download</button>
-</div>
 
 <script>
-  import { recordVideo, loadVideo, seek, recorderSupported, isVideo } from '../scripts/video-utils';
-  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
-  void [loadVideo, seek, clearStatus];
+  import { mb, probe, metaStrip, memoryGuard, videoOut, createTimeline, confine, isMedia, fmtClock, type Timeline, type MediaInfo } from '../scripts/media-workspace';
+  import { createRun, showResults } from '../scripts/pdf-workspace';
+  import { setupDropzone, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const status = $('status'), go = $<HTMLButtonElement>('go'), cancelBtn = $<HTMLButtonElement>('cancel'), bar = $<HTMLProgressElement>('progress');
-  const val = (id: string) => ($<HTMLInputElement | HTMLSelectElement>(id)).value;
-  let file: File | null = null, cancelled = false, outBlob: Blob | null = null, outName = '', outUrl = '';
-  type Result = { blob: Blob; ext: string; suffix: string; msg: string };
-  const progress = (p: number, label: string) => { bar.value = p * 100; setStatus(status, 'info', `${label} ${Math.round(p * 100)}%`); };
-  const cancelled_ = () => cancelled;
-  void cancelled_;
+  const status = $('status');
+  const player = $<HTMLVideoElement>('player');
+  const run = createRun($('run-host'));
+  let file: File | null = null;
+  let info: MediaInfo | null = null;
+  let tl: Timeline | null = null;
+  let url = '';
+  let mode = 'fast';
+  const NEXT = [
+    { slug: 'video-compressor', label: 'Compress' },
+    { slug: 'video-to-gif', label: 'Make a GIF' },
+    { slug: 'video-to-mp3', label: 'Get the sound' },
+  ];
 
-  if (!recorderSupported()) setStatus(status, 'error', 'This browser cannot work with video here. Try Chrome, Edge, Firefox or Safari 14.1 or newer.');
-
-  async function load(f: File): Promise<string> {
-    const v = await loadVideo(f);
-    ($('end') as HTMLInputElement).value = v.duration.toFixed(1); ($('start') as HTMLInputElement).value = '0';
-    const info = `${f.name}: ${v.videoWidth} x ${v.videoHeight}, ${v.duration.toFixed(1)} seconds long. Set where the clip should start and end.`;
-    URL.revokeObjectURL(v.src);
-    return info;
-  }
-  async function run(f: File): Promise<Result> {
-    const a = Number(val('start')) || 0, b = Number(val('end')) || 0;
-    if (b <= a) throw new Error('The end must be after the start.');
-    const r = await recordVideo({ file: f, start: a, end: b, onProgress: (p) => progress(p, 'Cutting...'), isCancelled: cancelled_ });
-    return { blob: r.blob, ext: r.ext, suffix: 'trimmed', msg: `Done. Kept ${a} to ${b} seconds.` };
-  }
-
-  setupDropzone($('zone'), async ([f]) => {
-    try { $('info').textContent = await load(f); file = f; $('work').hidden = !recorderSupported(); $('result').hidden = true; clearStatus(status); }
-    catch (err) { file = null; $('work').hidden = true; setStatus(status, 'error', (err as Error).message); }
-  }, isVideo);
-
-  go.addEventListener('click', async () => {
-    if (!file) return;
-    cancelled = false; go.disabled = true; cancelBtn.hidden = false; bar.hidden = false; bar.value = 0; $('result').hidden = true;
-    try {
-      const r = await run(file);
-      if (outUrl) URL.revokeObjectURL(outUrl);
-      outBlob = r.blob; outUrl = URL.createObjectURL(r.blob); outName = `${baseName(file.name)}-${r.suffix}.${r.ext}`;
-      $<HTMLVideoElement>('player').src = outUrl; $('result-name').textContent = outName; $('result-meta').textContent = formatBytes(r.blob.size);
-      $('result').hidden = false; setStatus(status, 'success', r.msg);
-    } catch (err) { setStatus(status, cancelled ? 'info' : 'error', cancelled ? 'Cancelled.' : (err as Error).message || 'Something went wrong. Please try another video.'); }
-    finally { go.disabled = false; cancelBtn.hidden = true; bar.hidden = true; }
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) =>
+    b.addEventListener('click', () => {
+      mode = b.dataset.mode!;
+      document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+    }),
+  );
+  const frame = () => 1 / Math.max(1, info?.video?.fps || 30);
+  const step = (d: number) => { player.pause(); player.currentTime = Math.max(0, Math.min(info!.duration, player.currentTime + d * frame())); };
+  $('back').addEventListener('click', () => step(-1));
+  $('fwd').addEventListener('click', () => step(1));
+  $('set-in').addEventListener('click', () => tl && tl.set(Math.min(player.currentTime, tl.end - 0.05), tl.end));
+  $('set-out').addEventListener('click', () => tl && tl.set(tl.start, Math.max(player.currentTime, tl.start + 0.05)));
+  addEventListener('keydown', (e) => {
+    if (!tl || $('work').hidden) return;
+    const t = e.target as HTMLElement;
+    if (t.matches('input, select, textarea, [role="slider"]')) return;
+    if (e.code === 'Space' && !(t instanceof HTMLButtonElement) && t !== player) { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+    if (e.key === ',') step(-1);
+    if (e.key === '.') step(1);
+    if (e.key.toLowerCase() === 'i' && !e.ctrlKey && !e.metaKey) $('set-in').click();
+    if (e.key.toLowerCase() === 'o' && !e.ctrlKey && !e.metaKey) $('set-out').click();
   });
-  cancelBtn.addEventListener('click', () => { cancelled = true; });
-  $('download').addEventListener('click', () => { if (outBlob) downloadBlob(outName, outBlob); });
+
+  function reset() {
+    tl?.destroy();
+    tl = null;
+    if (url) URL.revokeObjectURL(url);
+    url = '';
+    file = info = null;
+    player.removeAttribute('src');
+    $('results').hidden = true;
+  }
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      reset();
+      setStatus(status, 'info', 'Reading the video...');
+      try {
+        info = await probe(f);
+        if (!info.video) throw new Error('This file has no picture. Use Audio Cutter for sound files.');
+        file = f;
+        url = URL.createObjectURL(f);
+        player.src = url;
+        metaStrip($('meta'), f, info);
+        memoryGuard($('guard'), f);
+        $('work').hidden = false;
+        tl = createTimeline($('tl-host'), { duration: info.duration, media: player });
+        confine(player, tl, () => $<HTMLInputElement>('loop').checked);
+        tl.filmstrip(f).catch(() => {});
+        clearStatus(status);
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+      }
+    },
+    isMedia,
+  );
+  $('clear').addEventListener('click', () => {
+    reset();
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  $('go').addEventListener('click', async () => {
+    if (!file || !info || !tl) return;
+    const btn = $<HTMLButtonElement>('go');
+    btn.disabled = true;
+    player.pause();
+    const signal = run.start(['Load engine', mode === 'fast' ? 'Copy' : 'Encode', 'Save']);
+    try {
+      run.step(0, 'Loading the video engine');
+      const M = await mb();
+      const webm = /webm|matroska|mkv/i.test(info.container);
+      const out = mode === 'fast' ? { ext: webm ? 'webm' : 'mp4', mime: webm ? 'video/webm' : 'video/mp4', make: (X: any) => (webm ? new X.WebMOutputFormat() : new X.Mp4OutputFormat({ fastStart: 'in-memory' })), video: undefined, audio: undefined } : await videoOut(webm ? 'webm' : 'mp4');
+      const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+      const output = new M.Output({ format: out.make(M), target: new M.BufferTarget() });
+      const mute = $<HTMLInputElement>('mute').checked;
+      const conv = await M.Conversion.init({
+        input,
+        output,
+        trim: { start: tl.start, end: tl.end },
+        video: mode === 'exact' ? { codec: out.video as any, forceTranscode: true, bitrate: M.QUALITY_HIGH } : {},
+        audio: mute ? { discard: true } : mode === 'exact' ? { codec: out.audio as any } : {},
+      });
+      if (!conv.isValid) throw new Error('This browser cannot cut this video. Try Frame exact, or Chrome or Edge.');
+      const tick = setInterval(() => { if (signal.cancelled) conv.cancel(); }, 200);
+      conv.onProgress = (p: number) => run.step(1, `${mode === 'fast' ? 'Copying' : 'Encoding'} ${Math.round(p * 100)}%`, p);
+      await conv.execute();
+      clearInterval(tick);
+      if (signal.cancelled) throw new Error('Stopped.');
+      run.step(2, 'Saving', 1);
+      const blob = new Blob([(output.target as any).buffer], { type: out.mime });
+      run.done();
+      const name = `${baseName(file.name)}-${fmtClock(tl.start, false).replace(':', 'm')}s-${fmtClock(tl.end, false).replace(':', 'm')}s.${out.ext}`;
+      showResults($('results'), [{ name, blob }], { zipName: 'video.zip', next: NEXT, title: `Trimmed to ${fmtClock(tl.end - tl.start)}` });
+      const v = document.createElement('video');
+      v.className = 'media-player';
+      v.controls = true;
+      v.playsInline = true;
+      v.src = URL.createObjectURL(blob);
+      $('results').append(v);
+      setStatus(status, 'success', `Made ${name}. Play it below to check.`);
+    } catch (err) {
+      run.done();
+      const msg = (err as Error)?.message || '';
+      setStatus(status, 'error', signal.cancelled || /cancel/i.test(msg) ? 'Stopped. Nothing was saved.' : msg || 'The video could not be trimmed.');
+    }
+    btn.disabled = false;
+  });
 </script>
