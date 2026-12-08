@@ -1,69 +1,122 @@
 ---
+import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <label class="field">What do you want to know?<select id="mode" class="select" style="width: 100%"><option value="of">What is X% of Y?</option><option value="is">X is what % of Y?</option><option value="chg">Percent change from X to Y</option></select></label>
-    <label class="field">X<input id="x" class="input" type="number" min="-1000000000000.0" step="any" inputmode="decimal" value="20" /></label>
-    <label class="field">Y<input id="y" class="input" type="number" min="-1000000000000.0" step="any" inputmode="decimal" value="150" /></label>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="wb">
+  <div class="pill-row" role="group" aria-label="Quick percentages">
+    <span class="pill-label">Quick %</span>
+    {[5, 10, 15, 18, 20, 25, 50].map((p) => <button type="button" class="pill" data-quick={p}>{p}%{p === 18 ? ' GST' : ''}</button>)}
   </div>
-  <div class="panel">
-    <div class="stat-grid two" id="results" aria-live="polite"></div>
+
+  <div class="sent-cards">
+    <section class="sent-card" aria-label="Percent of a number" data-card="of">
+      <div class="sent-line">
+        <span>What is</span>
+        <input class="input" id="of-p" type="number" step="any" inputmode="decimal" value="15" aria-label="Percent" />
+        <span>% of</span>
+        <input class="input" id="of-n" type="number" step="any" inputmode="decimal" value="240" aria-label="Number" />
+        <span>?</span>
+        <output class="sent-ans" id="of-a" for="of-p of-n">0</output>
+      </div>
+      <div class="sent-foot"><code id="of-f"></code><button type="button" class="chip-btn" data-copy="of-a"><Icon name="copy" size={14} /> Copy</button></div>
+    </section>
+
+    <section class="sent-card" aria-label="What percent one number is of another" data-card="is">
+      <div class="sent-line">
+        <input class="input" id="is-x" type="number" step="any" inputmode="decimal" value="36" aria-label="Part" />
+        <span>is what % of</span>
+        <input class="input" id="is-y" type="number" step="any" inputmode="decimal" value="240" aria-label="Whole" />
+        <span>?</span>
+        <output class="sent-ans" id="is-a" for="is-x is-y">0</output>
+      </div>
+      <div class="sent-foot"><code id="is-f"></code><button type="button" class="chip-btn" data-copy="is-a"><Icon name="copy" size={14} /> Copy</button></div>
+    </section>
+
+    <section class="sent-card" aria-label="Percent change" data-card="ch">
+      <div class="sent-line">
+        <span>% change from</span>
+        <input class="input" id="ch-x" type="number" step="any" inputmode="decimal" value="80" aria-label="From" />
+        <span>to</span>
+        <input class="input" id="ch-y" type="number" step="any" inputmode="decimal" value="100" aria-label="To" />
+        <span>is</span>
+        <output class="sent-ans" id="ch-a" for="ch-x ch-y">0</output>
+      </div>
+      <div class="sent-foot"><code id="ch-f"></code><button type="button" class="chip-btn" data-copy="ch-a"><Icon name="copy" size={14} /> Copy</button></div>
+    </section>
+
+    <section class="sent-card" aria-label="Add or subtract a percent" data-card="add">
+      <div class="sent-line">
+        <label class="sr-only" for="add-op">Add or subtract</label>
+        <select class="select" id="add-op"><option value="add">Add</option><option value="sub">Subtract</option></select>
+        <input class="input" id="add-p" type="number" step="any" inputmode="decimal" value="18" aria-label="Percent" />
+        <span>% to</span>
+        <input class="input" id="add-n" type="number" step="any" inputmode="decimal" value="1000" aria-label="Number" />
+        <span>=</span>
+        <output class="sent-ans" id="add-a" for="add-p add-n">0</output>
+      </div>
+      <div class="sent-foot"><code id="add-f"></code><button type="button" class="chip-btn" data-copy="add-a"><Icon name="copy" size={14} /> Copy</button></div>
+    </section>
+
+    <section class="sent-card" aria-label="Find the whole from a part" data-card="rev">
+      <div class="sent-line">
+        <input class="input" id="rev-x" type="number" step="any" inputmode="decimal" value="45" aria-label="Part" />
+        <span>is</span>
+        <input class="input" id="rev-p" type="number" step="any" inputmode="decimal" value="15" aria-label="Percent" />
+        <span>% of what?</span>
+        <output class="sent-ans" id="rev-a" for="rev-x rev-p">0</output>
+      </div>
+      <div class="sent-foot"><code id="rev-f"></code><button type="button" class="chip-btn" data-copy="rev-a"><Icon name="copy" size={14} /> Copy</button></div>
+    </section>
   </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </div>
 
 <script>
-  import { setStatus, clearStatus } from '../scripts/tool-utils';
-
+  import { copyText } from '../scripts/tool-utils';
+  import { rememberInputs } from '../scripts/finance';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const status = $('status');
-  const ids = ["mode", "x", "y"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
+  const v = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
+  const f = (n: number) => (Number.isFinite(n) ? Number(n.toFixed(6)).toLocaleString('en-US', { maximumFractionDigits: 4 }) : '—');
+  let lastPctField = 'of-p';
 
-  function compute(v: Record<string, any>): Row[] {
-    const { mode, x, y } = v;
-    if (mode === 'of') return [[`${fmt(x)}% of ${fmt(y)}`, fmt((x / 100) * y, 4), true]];
-    if (mode === 'is') { if (y === 0) throw new Error('Y cannot be zero.'); return [[`${fmt(x)} as a percent of ${fmt(y)}`, fmt((x / y) * 100, 4) + '%', true]]; }
-    if (x === 0) throw new Error('X cannot be zero.');
-    const c = ((y - x) / Math.abs(x)) * 100;
-    return [[`Change from ${fmt(x)} to ${fmt(y)}`, (c > 0 ? '+' : '') + fmt(c, 4) + '%', true], ['Difference', fmt(y - x, 4)]];
+  function update() {
+    const p = v('of-p'), n = v('of-n');
+    $('of-a').textContent = f((p / 100) * n);
+    $('of-f').textContent = `${f(p)} ÷ 100 × ${f(n)} = ${f((p / 100) * n)}`;
+
+    const x = v('is-x'), y = v('is-y');
+    $('is-a').textContent = y ? `${f((x / y) * 100)}%` : '—';
+    $('is-f').textContent = y ? `${f(x)} ÷ ${f(y)} × 100 = ${f((x / y) * 100)}%` : 'The whole cannot be zero.';
+
+    const a = v('ch-x'), b = v('ch-y');
+    const ch = ((b - a) / Math.abs(a)) * 100;
+    $('ch-a').textContent = a ? `${ch > 0 ? '+' : ''}${f(ch)}% ${ch > 0 ? 'increase' : ch < 0 ? 'decrease' : ''}`.trim() : '—';
+    $('ch-f').textContent = a ? `(${f(b)} − ${f(a)}) ÷ |${f(a)}| × 100 = ${f(ch)}%` : 'The starting number cannot be zero.';
+
+    const op = $<HTMLSelectElement>('add-op').value, ap = v('add-p'), an = v('add-n');
+    const part = (ap / 100) * an;
+    const res = op === 'add' ? an + part : an - part;
+    $('add-a').textContent = f(res);
+    $('add-f').textContent = `${f(an)} ${op === 'add' ? '+' : '−'} ${f(part)} (${f(ap)}% of ${f(an)}) = ${f(res)}`;
+
+    const rx = v('rev-x'), rp = v('rev-p');
+    $('rev-a').textContent = rp ? f(rx / (rp / 100)) : '—';
+    $('rev-f').textContent = rp ? `${f(rx)} ÷ (${f(rp)} ÷ 100) = ${f(rx / (rp / 100))}` : 'The percent cannot be zero.';
   }
 
-  function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
-        const s = document.createElement('span');
-        s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
-    }
-  }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
-    });
-    el.addEventListener('change', render);
+  document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.sent-card input, .sent-card select').forEach((el) => {
+    el.addEventListener('input', update);
+    el.addEventListener('focus', () => { if (/-p$/.test(el.id)) lastPctField = el.id; });
   });
-  render();
+  document.querySelectorAll<HTMLButtonElement>('[data-quick]').forEach((b) =>
+    b.addEventListener('click', () => {
+      $<HTMLInputElement>(lastPctField).value = b.dataset.quick!;
+      update();
+    }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) =>
+    b.addEventListener('click', () => copyText($(b.dataset.copy!).textContent ?? '', $('status'))),
+  );
+  rememberInputs('percentage', ['of-p', 'of-n', 'is-x', 'is-y', 'ch-x', 'ch-y', 'add-op', 'add-p', 'add-n', 'rev-x', 'rev-p']);
+  update();
 </script>

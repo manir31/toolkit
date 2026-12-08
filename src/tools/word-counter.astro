@@ -2,61 +2,224 @@
 import Icon from '../components/Icon.astro';
 ---
 
-<div class="panel">
-  <div class="panel-head">
-    <label for="text">Your text</label>
-    <div class="panel-actions">
+<div class="wb" id="wb">
+  <div class="wb-kpis" aria-label="Live counts">
+    <div class="wb-kpi accent"><b data-kpi="words">0</b><span>Words</span></div>
+    <div class="wb-kpi"><b data-kpi="chars">0</b><span>Characters</span></div>
+    <div class="wb-kpi"><b data-kpi="charsNoSpace">0</b><span>No spaces</span></div>
+    <div class="wb-kpi"><b data-kpi="sentences">0</b><span>Sentences</span></div>
+    <div class="wb-kpi"><b data-kpi="paragraphs">0</b><span>Paragraphs</span></div>
+    <div class="wb-kpi"><b data-kpi="reading">0 s</b><span>Reading time</span></div>
+    <div class="wb-kpi"><b data-kpi="speaking">0 s</b><span>Speaking time</span></div>
+  </div>
+
+  <div class="wb-bar">
+    <button type="button" class="btn btn-secondary btn-sm" id="sample"><Icon name="sparkles" size={16} />Sample text</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="paste"><Icon name="clipboard-paste" size={16} />Paste</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="undo" aria-label="Undo"><Icon name="undo-2" size={16} />Undo</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="redo" aria-label="Redo"><Icon name="redo-2" size={16} />Redo</button>
+    <label class="check" style="min-height:36px"><input type="checkbox" id="hl-on" />Highlight hard sentences</label>
+    <div class="panel-actions grow">
       <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
       <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
     </div>
   </div>
-  <textarea id="text" class="textarea prose" placeholder="Type or paste your text here"></textarea>
-  <p class="status" id="status" role="status" aria-live="polite"></p>
-</div>
 
-<div class="stat-grid" aria-label="Counts">
-  <div class="stat"><b id="words">0</b><span>Words</span></div>
-  <div class="stat"><b id="chars">0</b><span>Characters</span></div>
-  <div class="stat"><b id="chars-no-space">0</b><span>Without spaces</span></div>
-  <div class="stat"><b id="sentences">0</b><span>Sentences</span></div>
-  <div class="stat"><b id="paragraphs">0</b><span>Paragraphs</span></div>
-  <div class="stat"><b id="reading">0 min</b><span>Reading time</span></div>
+  <div class="wb-main with-rail">
+    <div class="panel">
+      <label for="text" class="sr-only">Your text</label>
+      <div class="hl drop-text" id="hl">
+        <div class="hl-back" id="back" aria-hidden="true"></div>
+        <textarea id="text" class="textarea" rows="14" placeholder="Type or paste your text here. It is saved in this browser as you type." spellcheck="true"></textarea>
+      </div>
+      <div class="legend" id="legend" hidden>
+        <span><i style="background:#ffe9a8"></i>Long sentence (20 words or more)</span>
+        <span><i style="background:#ffb3c7"></i>Very long sentence (30 or more)</span>
+        <span><i style="background:#9be8ff"></i>Word ending in ly</span>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
+
+    <aside class="wb-rail" aria-label="Insights">
+      <div class="wb-card">
+        <h2>Reading level</h2>
+        <p><b id="grade" class="tnum" style="font-size:var(--text-h4)">0</b> <span class="muted" id="grade-label">Type some text</span></p>
+        <p class="muted" style="font-size:var(--text-body-sm)">Average sentence: <b id="avg" class="tnum">0</b> words. Longest: <b id="longest" class="tnum">0</b>.</p>
+      </div>
+      <div class="wb-card">
+        <h2><label for="goal">Writing goal (words)</label></h2>
+        <input id="goal" class="input" type="number" min="0" step="50" inputmode="numeric" placeholder="For example 500" />
+        <div class="meter" id="goal-meter" hidden>
+          <div class="meter-top"><span id="goal-text">0 of 0</span><span id="goal-pct">0%</span></div>
+          <div class="meter-track"><div class="meter-fill" id="goal-fill"></div></div>
+        </div>
+      </div>
+      <div class="wb-card">
+        <h2>Platform limits</h2>
+        <div id="limits" style="display:grid;gap:10px"></div>
+      </div>
+      <div class="wb-card">
+        <h2>Top keywords</h2>
+        <div class="seg" role="group" aria-label="Phrase length">
+          <button type="button" data-n="1" aria-pressed="true">1 word</button>
+          <button type="button" data-n="2" aria-pressed="false">2 words</button>
+          <button type="button" data-n="3" aria-pressed="false">3 words</button>
+        </div>
+        <ol class="kw-list" id="kw"></ol>
+      </div>
+    </aside>
+  </div>
 </div>
 
 <script>
-  import { clearStatus, copyText } from '../scripts/tool-utils';
+  import { clearStatus, copyText, setStatus } from '../scripts/tool-utils';
+  import { SAMPLE_TEXT, TextHistory, autosave, paintKpis, paintHighlights, linkScroll, sentencesOf, countWords, textFileDrop, fmt } from '../scripts/text-workbench';
 
-  const text = document.getElementById('text') as HTMLTextAreaElement;
-  const status = document.getElementById('status')!;
-  const set = (id: string, value: string | number) => {
-    document.getElementById(id)!.textContent = String(value);
-  };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const text = $<HTMLTextAreaElement>('text');
+  const back = $('back');
+  const status = $('status');
+  const hlOn = $<HTMLInputElement>('hl-on');
+  const goal = $<HTMLInputElement>('goal');
+  let kwN = 1;
+
+  const LIMITS: [string, number][] = [
+    ['X post', 280],
+    ['Meta description', 160],
+    ['Threads post', 500],
+    ['Instagram caption', 2200],
+    ['LinkedIn post', 3000],
+  ];
+  const STOP = new Set('a an the and or but if of to in on at by for with from as is are was were be been it its this that these those i you he she we they me my your our their not no so do does did have has had will would can could should there here what which who whom then than too very just about into over also more most such only own same both each few other some any all'.split(' '));
+
+  function syllables(w: string) {
+    w = w.toLowerCase().replace(/[^a-z]/g, '');
+    if (!w) return 0;
+    if (w.length <= 3) return 1;
+    w = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+    return Math.max(1, (w.match(/[aeiouy]{1,2}/g) ?? []).length);
+  }
 
   function update() {
     const value = text.value;
-    const trimmed = value.trim();
-    const words = trimmed ? trimmed.split(/\s+/).length : 0;
-    const sentences = trimmed ? (trimmed.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? []).length : 0;
-    const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter((p) => p.trim()).length : 0;
-    const minutes = words / 200;
+    const st = paintKpis(document.getElementById('wb')!, value);
+    const sents = sentencesOf(value);
+    const lens = sents.map((s) => countWords(s.text));
 
-    set('words', words);
-    set('chars', value.length);
-    set('chars-no-space', value.replace(/\s/g, '').length);
-    set('sentences', sentences);
-    set('paragraphs', paragraphs);
-    set('reading', words === 0 ? '0 min' : minutes < 1 ? 'Under 1 min' : `${Math.ceil(minutes)} min`);
+    // Reading level (Flesch Kincaid grade)
+    const words = value.match(/[\p{L}']+/gu) ?? [];
+    if (st.words >= 10 && sents.length) {
+      const syl = words.reduce((s, w) => s + syllables(w), 0);
+      const g = 0.39 * (st.words / sents.length) + 11.8 * (syl / Math.max(words.length, 1)) - 15.59;
+      const grade = Math.max(0, Math.round(g * 10) / 10);
+      $('grade').textContent = `Grade ${grade}`;
+      $('grade-label').textContent = grade <= 6 ? 'Very easy to read' : grade <= 9 ? 'Easy for most readers' : grade <= 12 ? 'Fairly hard' : 'Hard to read';
+    } else {
+      $('grade').textContent = '0';
+      $('grade-label').textContent = 'Type at least 10 words';
+    }
+    $('avg').textContent = lens.length ? String(Math.round(lens.reduce((a, b) => a + b, 0) / lens.length)) : '0';
+    $('longest').textContent = String(lens.length ? Math.max(...lens) : 0);
+
+    // Goal
+    const g = goal.valueAsNumber;
+    $('goal-meter').hidden = !(g > 0);
+    if (g > 0) {
+      const pct = Math.min(100, Math.round((st.words / g) * 100));
+      $('goal-text').textContent = `${fmt(st.words)} of ${fmt(g)}`;
+      $('goal-pct').textContent = `${pct}%`;
+      $('goal-fill').style.width = `${pct}%`;
+    }
+
+    // Limits
+    const lim = $('limits');
+    lim.replaceChildren(
+      ...LIMITS.map(([name, max]) => {
+        const d = document.createElement('div');
+        d.className = 'meter';
+        d.dataset.over = String(st.chars > max);
+        d.innerHTML = `<div class="meter-top"><span></span><span class="tnum"></span></div><div class="meter-track"><div class="meter-fill"></div></div>`;
+        d.querySelector('span')!.textContent = name;
+        d.querySelectorAll('span')[1].textContent = st.chars > max ? `${fmt(st.chars - max)} over` : `${fmt(max - st.chars)} left`;
+        (d.querySelector('.meter-fill') as HTMLElement).style.width = `${Math.min(100, (st.chars / max) * 100)}%`;
+        return d;
+      }),
+    );
+
+    // Keywords
+    const toks = (value.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []);
+    const counts = new Map<string, number>();
+    for (let i = 0; i + kwN <= toks.length; i++) {
+      const gram = toks.slice(i, i + kwN);
+      if (kwN === 1 && (STOP.has(gram[0]) || gram[0].length < 3)) continue;
+      if (kwN > 1 && (STOP.has(gram[0]) || STOP.has(gram[kwN - 1]))) continue;
+      const k = gram.join(' ');
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    const top = [...counts].filter(([, c]) => kwN === 1 || c > 1).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const kw = $('kw');
+    kw.replaceChildren(
+      ...top.map(([k, c]) => {
+        const li = document.createElement('li');
+        const a = document.createElement('span');
+        a.textContent = k;
+        const b = document.createElement('span');
+        b.textContent = `${c} · ${((c / Math.max(toks.length, 1)) * 100).toFixed(1)}%`;
+        li.append(a, b);
+        return li;
+      }),
+    );
+
+    // Highlights
+    $('legend').hidden = !hlOn.checked;
+    if (hlOn.checked) {
+      const ranges: [number, number, string][] = [];
+      sents.forEach((s, i) => {
+        if (lens[i] >= 30) ranges.push([s.start, s.start + s.text.length, 's-very']);
+        else if (lens[i] >= 20) ranges.push([s.start, s.start + s.text.length, 's-long']);
+      });
+      const re = /\b[\p{L}]{3,}ly\b/giu;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(value))) {
+        const s = m.index, e = s + m[0].length;
+        if (!ranges.some(([a, b]) => s < b && e > a)) ranges.push([s, e, 's-adverb']);
+      }
+      paintHighlights(back, value, ranges);
+    } else back.textContent = '';
   }
 
-  text.addEventListener('input', () => {
-    clearStatus(status);
+  const history = new TextHistory(text, update, $('undo'), $('redo'));
+  autosave('word-counter', text, () => history.push(text.value));
+  linkScroll(text, back);
+  textFileDrop($('hl'), (t) => history.set(t));
+
+  text.addEventListener('input', () => { clearStatus(status); update(); });
+  hlOn.addEventListener('change', update);
+  goal.addEventListener('input', () => {
+    try { localStorage.setItem('toolkit:wc-goal', goal.value); } catch {}
     update();
   });
-  document.getElementById('copy')!.addEventListener('click', () => copyText(text.value, status));
-  document.getElementById('clear')!.addEventListener('click', () => {
-    text.value = '';
+  try { goal.value = localStorage.getItem('toolkit:wc-goal') ?? ''; } catch {}
+  document.querySelectorAll<HTMLButtonElement>('.seg button[data-n]').forEach((b) =>
+    b.addEventListener('click', () => {
+      kwN = Number(b.dataset.n);
+      document.querySelectorAll('.seg button[data-n]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      update();
+    }),
+  );
+  $('sample').addEventListener('click', () => history.set(SAMPLE_TEXT));
+  $('paste').addEventListener('click', async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t) history.set(t);
+    } catch {
+      setStatus(status, 'error', 'Your browser blocked reading the clipboard. Press Ctrl+V or Command+V in the box instead.');
+    }
+  });
+  $('copy').addEventListener('click', () => copyText(text.value, status));
+  $('clear').addEventListener('click', () => {
+    history.set('');
     clearStatus(status);
-    update();
     text.focus();
   });
   update();

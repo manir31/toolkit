@@ -1,67 +1,131 @@
 ---
 ---
 
-<div class="split">
-  <div class="panel">
-    <label class="field">Cost<input id="cost" class="input" type="number" min="0" step="any" inputmode="decimal" value="40" /></label>
-    <label class="field">Selling price<input id="price" class="input" type="number" min="0" step="any" inputmode="decimal" value="65" /></label>
-    <label class="field">Currency<select id="cur" class="select" style="width: 100%"><option value="USD">US dollar</option><option value="EUR">Euro</option><option value="GBP">British pound</option><option value="INR">Indian rupee</option><option value="CAD">Canadian dollar</option><option value="AUD">Australian dollar</option><option value="JPY">Japanese yen</option></select></label>
+<div class="fin">
+  <div class="fin-controls">
+    <div class="fin-top">
+      <label class="cur-switch">Currency <select id="currency" class="select"></select></label>
+      <span class="badge" style="background:#ffe14d;color:#0a0a0a">Edit any two, the rest solve themselves</span>
+    </div>
+    <div class="field-grid">
+      <label class="field">Cost<input id="cost" class="input tnum" type="number" min="0" step="any" inputmode="decimal" value="40" /></label>
+      <label class="field">Selling price<input id="price" class="input tnum" type="number" min="0" step="any" inputmode="decimal" value="100" /></label>
+      <label class="field">Gross margin (%)<input id="margin" class="input tnum" type="number" step="any" inputmode="decimal" /></label>
+      <label class="field">Markup (%)<input id="markup" class="input tnum" type="number" step="any" inputmode="decimal" /></label>
+    </div>
+    <p class="muted" id="solved" style="font-size:var(--text-body-sm)"></p>
+    <details class="acc">
+      <summary>Fees and deductions</summary>
+      <div>
+        <div class="field-grid">
+          <label class="field">Shipping per sale<input id="ship" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+          <label class="field">Payment fee (%)<input id="fee-pct" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+          <label class="field">Fixed fee per sale<input id="fee-fix" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+          <label class="field">Tax on profit (%)<input id="tax" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+        </div>
+      </div>
+    </details>
+    <div class="chart-card">
+      <h2>Margin and markup are not the same</h2>
+      <p class="muted" style="font-size:var(--text-body-sm)"><b>Margin</b> is profit as a share of the selling price. <b>Markup</b> is profit as a share of the cost. A 50% markup is only a 33.3% margin.</p>
+    </div>
     <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
-  <div class="panel">
-    <div class="stat-grid two" id="results" aria-live="polite"></div>
+
+  <div class="fin-result" aria-live="polite">
+    <div class="fin-hero">
+      <span class="label">Profit per sale</span>
+      <span class="big" id="profit">0</span>
+      <span class="sub" id="hero-sub"></span>
+    </div>
+    <div class="kv">
+      <div><b id="k-margin">0</b><span>Gross margin</span></div>
+      <div><b id="k-markup">0</b><span>Markup</span></div>
+      <div class="good"><b id="k-net">0</b><span>Net profit after fees</span></div>
+      <div><b id="k-netm">0</b><span>Net margin</span></div>
+    </div>
+    <div class="chart-card">
+      <h2>Where the price goes</h2>
+      <div class="gauge-track" id="bar" style="height:34px;border-color:var(--ink)"></div>
+      <ul class="legend-list" id="legend"></ul>
+    </div>
   </div>
 </div>
 
 <script>
   import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { currencySelect, legend, money, rememberInputs } from '../scripts/finance';
+  const $ = <T extends HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $(id).valueAsNumber;
+  const currency = document.getElementById('currency') as HTMLSelectElement;
+  const status = document.getElementById('status')!;
+  const FIELDS = ['cost', 'price', 'margin', 'markup'];
+  let recent = ['price', 'cost'];
+  const NAMES: Record<string, string> = { cost: 'cost', price: 'selling price', margin: 'margin', markup: 'markup' };
+  const set = (id: string, n: number) => ($(id).value = Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '');
 
-  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const status = $('status');
-  const ids = ["cost", "price", "cur"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
-
-  function compute(v: Record<string, any>): Row[] {
-    const { cost, price, cur } = v;
-    if (price === 0 || cost === 0) throw new Error('Cost and price cannot be zero.');
-    const profit = price - cost;
-    return [['Profit', money(profit, cur), true], ['Profit margin', fmt((profit / price) * 100) + '%'], ['Markup', fmt((profit / cost) * 100) + '%']];
+  function solve() {
+    clearStatus(status);
+    let [a, b] = recent;
+    if ([a, b].sort().join() === 'margin,markup') b = 'cost';
+    const has = (k: string) => k === a || k === b;
+    let C = v('cost'), P = v('price');
+    const Mg = v('margin') / 100, Mu = v('markup') / 100;
+    if (has('cost') && has('price')) { /* both given */ }
+    else if (has('cost') && has('margin')) {
+      if (Mg >= 1) return setStatus(status, 'error', 'A margin must be below 100%.');
+      P = C / (1 - Mg);
+    } else if (has('cost') && has('markup')) P = C * (1 + Mu);
+    else if (has('price') && has('margin')) C = P * (1 - Mg);
+    else if (has('price') && has('markup')) C = P / (1 + Mu);
+    if (!has('cost')) set('cost', C);
+    if (!has('price')) set('price', P);
+    if (!has('margin')) set('margin', P ? ((P - C) / P) * 100 : NaN);
+    if (!has('markup')) set('markup', C ? ((P - C) / C) * 100 : NaN);
+    document.getElementById('solved')!.textContent = `Worked out from the ${NAMES[a]} and the ${NAMES[b]}.`;
+    paint(C, P);
   }
 
-  function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
+  function paint(C: number, P: number) {
+    const m = (n: number) => money(n, currency.value);
+    const pct = (n: number) => (Number.isFinite(n) ? `${(Math.round(n * 10) / 10).toLocaleString('en-US')}%` : '—');
+    const profit = P - C;
+    const fees = (v('ship') || 0) + (P * (v('fee-pct') || 0)) / 100 + (v('fee-fix') || 0);
+    const pre = profit - fees;
+    const tax = pre > 0 ? (pre * (v('tax') || 0)) / 100 : 0;
+    const net = pre - tax;
+    document.getElementById('profit')!.textContent = m(profit);
+    document.getElementById('hero-sub')!.textContent = `Sell at ${m(P)}, it costs ${m(C)}`;
+    document.getElementById('k-margin')!.textContent = pct(P ? (profit / P) * 100 : NaN);
+    document.getElementById('k-markup')!.textContent = pct(C ? (profit / C) * 100 : NaN);
+    document.getElementById('k-net')!.textContent = m(net);
+    document.getElementById('k-netm')!.textContent = pct(P ? (net / P) * 100 : NaN);
+
+    const parts: [string, string, number][] = [['c2', 'Cost', C], ['c4', 'Fees and shipping', fees], ['c5', 'Tax', tax], ['c3', 'Net profit', Math.max(net, 0)]];
+    const total = parts.reduce((s, p) => s + Math.max(p[2], 0), 0) || 1;
+    const bar = document.getElementById('bar')!;
+    bar.replaceChildren(
+      ...parts.filter((p) => p[2] > 0).map(([cls, label, val]) => {
         const s = document.createElement('span');
-        s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
-    }
+        s.className = cls;
+        s.style.cssText = `width:${(val / total) * 100}%;background:var(--c);border-right:2px solid #0a0a0a`;
+        s.title = `${label}: ${m(val)}`;
+        return s;
+      }),
+    );
+    legend(document.getElementById('legend')!, parts.map(([c, l, val]) => [c, l, `${m(val)} · ${Math.round((Math.max(val, 0) / total) * 100)}%`]));
+    if (net < 0) setStatus(status, 'error', 'At this price you lose money on each sale after fees.');
   }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
-    });
-    el.addEventListener('change', render);
-  });
-  render();
+
+  FIELDS.forEach((id) =>
+    $(id).addEventListener('input', () => {
+      recent = [id, ...recent.filter((x) => x !== id)].slice(0, 2);
+      solve();
+    }),
+  );
+  ['ship', 'fee-pct', 'fee-fix', 'tax'].forEach((id) => $(id).addEventListener('input', solve));
+  currencySelect(currency, solve);
+  rememberInputs('profit-margin', ['cost', 'price', 'ship', 'fee-pct', 'fee-fix', 'tax']);
+  recent = ['price', 'cost'];
+  solve();
 </script>

@@ -1,68 +1,101 @@
 ---
+import SliderField from '../components/SliderField.astro';
+import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <label class="field">Fixed costs<input id="fixed" class="input" type="number" min="0" step="any" inputmode="decimal" value="10000" /></label>
-    <label class="field">Price per unit<input id="price" class="input" type="number" min="0" step="any" inputmode="decimal" value="25" /></label>
-    <label class="field">Cost per unit<input id="var" class="input" type="number" min="0" step="any" inputmode="decimal" value="10" /></label>
-    <label class="field">Currency<select id="cur" class="select" style="width: 100%"><option value="USD">US dollar</option><option value="EUR">Euro</option><option value="GBP">British pound</option><option value="INR">Indian rupee</option><option value="CAD">Canadian dollar</option><option value="AUD">Australian dollar</option><option value="JPY">Japanese yen</option></select></label>
+<div class="fin">
+  <div class="fin-controls">
+    <div class="fin-top">
+      <label class="cur-switch">Currency <select id="currency" class="select"></select></label>
+    </div>
+    <SliderField id="fixed" label="Fixed costs per month" value={10000} max={200000} step={100} hint="Rent, salaries, software and other costs that do not change with sales." />
+    <SliderField id="price" label="Price per unit" value={25} max={500} step={0.5} />
+    <SliderField id="var" label="Cost per unit" value={10} max={500} step={0.5} hint="Materials, packaging, payment fees and anything paid per sale." />
+    <div class="field-grid">
+      <label class="field">Target monthly profit<input id="target" class="input" type="number" min="0" step="any" inputmode="decimal" value="5000" /></label>
+      <label class="field">Expected units per month<input id="expected" class="input" type="number" min="0" step="1" inputmode="numeric" value="1000" /></label>
+    </div>
     <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
-  <div class="panel">
-    <div class="stat-grid two" id="results" aria-live="polite"></div>
+
+  <div class="fin-result" aria-live="polite">
+    <div class="fin-hero">
+      <span class="label">Break even at</span>
+      <span class="big" id="units">0 units</span>
+      <span class="sub" id="revenue"></span>
+    </div>
+    <div class="kv">
+      <div><b id="k-cm">0</b><span>Profit per unit</span></div>
+      <div><b id="k-cmr">0</b><span>Contribution margin</span></div>
+      <div><b id="k-target">0</b><span>Units for target profit</span></div>
+      <div class="good"><b id="k-mos">0</b><span>Margin of safety</span></div>
+    </div>
+    <div class="chart-card">
+      <h2>Revenue and cost by units sold</h2>
+      <svg id="cross" class="chart" role="img" aria-label="Revenue line and total cost line crossing at the break even point"></svg>
+      <div class="legend"><span><i class="swatch-dot c3"></i>Revenue</span><span><i class="swatch-dot c4"></i>Total cost</span><span><i class="swatch-dot c1"></i>Profit or loss</span></div>
+    </div>
+    <div class="export-bar">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy summary</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="csv"><Icon name="download" size={16} />Download CSV</button>
+    </div>
   </div>
 </div>
 
 <script>
-  import { setStatus, clearStatus } from '../scripts/tool-utils';
-
+  import { copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { bindSliders, chart, currencySelect, downloadCsv, money, rememberInputs } from '../scripts/finance';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const v = (id: string) => $<HTMLInputElement>(id).valueAsNumber || 0;
+  const currency = $<HTMLSelectElement>('currency');
   const status = $('status');
-  const ids = ["fixed", "price", "var", "cur"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
+  const n0 = (n: number) => (Number.isFinite(n) ? Math.ceil(n).toLocaleString('en-US') : '—');
+  let summary = '';
+  let points: number[][] = [];
 
-  function compute(v: Record<string, any>): Row[] {
-    const { fixed, price, var: vc, cur } = v;
-    if (price <= vc) throw new Error('The price must be higher than the cost per unit.');
-    const units = fixed / (price - vc);
-    return [['Units to break even', fmt(Math.ceil(units), 0), true], ['Sales needed', money(Math.ceil(units) * price, cur)], ['Profit on each unit', money(price - vc, cur)], ['Margin per unit', fmt(((price - vc) / price) * 100, 1) + '%']];
-  }
-
-  function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
-        const s = document.createElement('span');
-        s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+  function update() {
+    clearStatus(status);
+    const cur = currency.value;
+    const m = (n: number) => money(n, cur);
+    const F = v('fixed'), P = v('price'), V = v('var'), T = v('target'), E = v('expected');
+    const cm = P - V;
+    if (cm <= 0) {
+      $('units').textContent = 'Never';
+      $('revenue').textContent = 'Each sale loses money. Raise the price or lower the cost per unit.';
+      setStatus(status, 'error', 'The price must be higher than the cost per unit.');
+      ['k-cm', 'k-cmr', 'k-target', 'k-mos'].forEach((id) => ($(id).textContent = '—'));
+      $('cross').replaceChildren();
+      return;
     }
+    const be = F / cm;
+    const beUnits = Math.ceil(be);
+    $('units').textContent = `${n0(be)} units`;
+    $('revenue').textContent = `${m(beUnits * P)} in sales per month`;
+    $('k-cm').textContent = m(cm);
+    $('k-cmr').textContent = `${((cm / P) * 100).toFixed(1)}%`;
+    $('k-target').textContent = n0((F + T) / cm);
+    const mos = E > 0 ? ((E - be) / E) * 100 : NaN;
+    $('k-mos').textContent = E > 0 ? `${mos.toFixed(1)}%` : '—';
+    $('k-mos').parentElement!.classList.toggle('good', mos > 0);
+
+    const maxU = Math.max(Math.ceil(be * 2), E > 0 ? Math.ceil(E * 1.1) : 0, 10);
+    const steps = 24;
+    const xs = Array.from({ length: steps + 1 }, (_, i) => Math.round((i / steps) * maxU));
+    points = xs.map((u) => [u, u * P, F + u * V, u * P - F - u * V]);
+    chart($<any>('cross'), xs.map((u) => (u >= 1000 ? `${(u / 1000).toFixed(u >= 10000 ? 0 : 1)}k` : String(u))), [
+      { values: points.map((p) => p[1]), cls: 'c3', label: 'Revenue' },
+      { values: points.map((p) => p[2]), cls: 'c4', label: 'Total cost' },
+      { values: points.map((p) => p[3]), cls: 'c1', label: 'Profit or loss', dashed: true },
+    ], { mode: 'line', fmtY: (x) => money(x, cur, true), marker: { x: (be / maxU) * steps, label: `Break even ${n0(be)}` } });
+
+    summary = `Break even: ${n0(be)} units (${m(beUnits * P)} in sales) per month.\nFixed costs ${m(F)}, price ${m(P)}, cost per unit ${m(V)}, profit per unit ${m(cm)}.\nUnits for ${m(T)} profit: ${n0((F + T) / cm)}.${E > 0 ? `\nMargin of safety at ${E} units: ${mos.toFixed(1)}%.` : ''}`;
   }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
-    });
-    el.addEventListener('change', render);
-  });
-  render();
+
+  currencySelect(currency, update);
+  bindSliders(document, update);
+  ['target', 'expected'].forEach((id) => $(id).addEventListener('input', update));
+  $('copy').addEventListener('click', () => copyText(summary, status));
+  $('csv').addEventListener('click', () => downloadCsv('break-even.csv', [['Units', 'Revenue', 'Total cost', 'Profit'], ...points.map((p) => p.map((x, i) => (i ? x.toFixed(2) : x)))]));
+  rememberInputs('break-even', ['fixed', 'price', 'var', 'target', 'expected']);
+  update();
 </script>

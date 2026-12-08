@@ -1,79 +1,246 @@
 ---
 import Icon from '../components/Icon.astro';
+const versions = [
+  ['v4', 'UUID v4', 'Random. The everyday choice.'],
+  ['v7', 'UUID v7', 'Time ordered (RFC 9562). Sorts by creation time, good for database keys.'],
+  ['v1', 'UUID v1', 'Time and a random node. Older time based format.'],
+  ['v5', 'UUID v5', 'Same name always gives the same ID (SHA 1 of a namespace and a name).'],
+  ['ulid', 'ULID', '26 characters, sortable by time, easy to read.'],
+  ['nil', 'Nil', 'All zeros. Handy as a placeholder.'],
+];
 ---
 
-<div class="field-grid">
-  <label class="field">How many
-    <input id="n" class="input" type="number" min="1" max="500" value="5" />
-  </label>
-  <label class="field check"><input id="up" type="checkbox" /> Upper case</label>
-  <label class="field check"><input id="nd" type="checkbox" /> No dashes</label>
-</div>
-<div class="controls"><button type="button" class="btn" id="regen"><Icon name="refresh-cw" size={16} />Generate again</button></div>
-<div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">IDs</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+<div class="uw">
+  <div class="uw-controls">
+    <div class="seg" role="group" aria-label="Mode" style="justify-self:start">
+      <button type="button" data-mode="gen" aria-pressed="true">Generate</button>
+      <button type="button" data-mode="check" aria-pressed="false">Validate and decode</button>
+    </div>
+
+    <div id="gen-pane" class="uw-controls">
+      <div class="uw-section">
+        <span class="uw-h" id="ver-label">Version</span>
+        <div class="pill-row" role="group" aria-labelledby="ver-label">
+          {versions.map(([v, l]) => <button type="button" class="pill" data-ver={v} aria-pressed={v === 'v4' ? 'true' : 'false'}>{l}</button>)}
+        </div>
+        <p class="muted" id="ver-help" style="font-size:var(--text-body-sm)">{versions[0][2]}</p>
+      </div>
+      <div class="uw-section" id="v5-box" hidden>
+        <label class="field">Namespace
+          <select id="ns" class="select">
+            <option value="6ba7b810-9dad-11d1-80b4-00c04fd430c8">DNS</option>
+            <option value="6ba7b811-9dad-11d1-80b4-00c04fd430c8">URL</option>
+            <option value="6ba7b812-9dad-11d1-80b4-00c04fd430c8">OID</option>
+            <option value="6ba7b814-9dad-11d1-80b4-00c04fd430c8">X.500</option>
+          </select>
+        </label>
+        <label class="field">Name<input id="name" class="input" type="text" value="pebblebox.site" /></label>
+      </div>
+      <div class="uw-section">
+        <span class="uw-h" id="count-label">How many</span>
+        <div class="pill-row" role="group" aria-labelledby="count-label">
+          {[1, 5, 10, 100, 1000].map((c) => <button type="button" class="pill" data-count={c} aria-pressed={c === 1 ? 'true' : 'false'}>{c}</button>)}
+          <label class="sr-only" for="count">Custom count</label>
+          <input id="count" class="input tnum" type="number" min="1" max="1000" value="1" style="width:100px" />
+        </div>
+      </div>
+      <div class="uw-section">
+        <span class="uw-h">Format</span>
+        <div class="pill-row">
+          <label class="check"><input type="checkbox" id="upper" />Uppercase</label>
+          <label class="check"><input type="checkbox" id="hyph" checked />Hyphens</label>
+          <label class="check"><input type="checkbox" id="braces" />Braces {'{ }'}</label>
+          <label class="check"><input type="checkbox" id="quotes" />Quotes</label>
+          <label class="field inline">Separator
+            <select id="sep" class="select"><option value="nl">New line</option><option value="comma">Comma</option><option value="space">Space</option></select>
+          </label>
+        </div>
       </div>
     </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+
+    <div id="check-pane" class="uw-controls" hidden>
+      <label class="field">Paste a UUID or ULID<input id="check" class="input mono" type="text" spellcheck="false" autocomplete="off" placeholder="018f4a2e-..." /></label>
+      <div class="kv" id="decoded"></div>
+    </div>
+  </div>
+
+  <div class="uw-result">
+    <div class="result-hero" aria-live="polite">
+      <span class="label" id="hero-label">Your UUID v4</span>
+      <span class="big mono" id="hero" style="font-size:clamp(16px,2.1vw,24px)">…</span>
+      <div class="export-bar">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy-one"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="regen"><Icon name="refresh-cw" size={16} />New <kbd class="mono">R</kbd></button>
+      </div>
+    </div>
+    <div class="panel" id="list-panel">
+      <div class="panel-head">
+        <label for="output">All of them</label>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="json">JSON</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="sql">SQL IN</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />.txt</button>
+        </div>
+      </div>
+      <textarea id="output" class="textarea mono" readonly rows="10"></textarea>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
 </div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { copyText, downloadText } from '../scripts/tool-utils';
+  import { pills, load, save } from '../scripts/utility';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
-  const output = $<HTMLTextAreaElement>('output');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
   const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const HELP: Record<string, string> = Object.fromEntries([...document.querySelectorAll<HTMLButtonElement>('[data-ver]')].map((b, i) => [b.dataset.ver!, ['Random. The everyday choice.', 'Time ordered (RFC 9562). Sorts by creation time, good for database keys.', 'Time and a random node. Older time based format.', 'Same name always gives the same ID (SHA 1 of a namespace and a name).', '26 characters, sortable by time, easy to read.', 'All zeros. Handy as a placeholder.'][i]]));
+  let ver = load<string>('uuid-ver', 'v4');
+  let ids: string[] = [];
 
-  async function transform(text: string): Promise<string> {
-    const n = Math.min(500, Math.max(1, num('n') || 1));
-    return Array.from({ length: n }, () => {
-      let id: string = crypto.randomUUID();
-      if (chk('nd')) id = id.replace(/-/g, '');
-      return chk('up') ? id.toUpperCase() : id;
-    }).join('\n');
+  const rand = (n: number) => crypto.getRandomValues(new Uint8Array(n));
+  const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const dash = (h: string) => `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  let lastMs = 0, seq = 0;
+  function v7() {
+    let ms = Date.now();
+    if (ms <= lastMs) { seq++; ms = lastMs; } else { seq = 0; lastMs = ms; }
+    const b = rand(16);
+    for (let i = 0; i < 6; i++) b[i] = Math.floor(ms / 2 ** (8 * (5 - i))) & 0xff;
+    b[6] = 0x70 | ((seq >> 8) & 0x0f);
+    b[7] = seq & 0xff;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    return dash(hex(b));
+  }
+  let clockSeq = (rand(2)[0] << 8) | rand(1)[0];
+  const node = rand(6);
+  node[0] |= 0x01;
+  let lastT = 0n;
+  function v1() {
+    let t = BigInt(Date.now()) * 10000n + 0x01b21dd213814000n;
+    if (t <= lastT) t = lastT + 1n;
+    lastT = t;
+    const tl = (t & 0xffffffffn).toString(16).padStart(8, '0');
+    const tm = ((t >> 32n) & 0xffffn).toString(16).padStart(4, '0');
+    const th = (((t >> 48n) & 0x0fffn) | 0x1000n).toString(16).padStart(4, '0');
+    const cs = ((clockSeq & 0x3fff) | 0x8000).toString(16).padStart(4, '0');
+    return `${tl}-${tm}-${th}-${cs}-${hex(node)}`;
+  }
+  async function v5(ns: string, name: string) {
+    const nsb = new Uint8Array(ns.replace(/-/g, '').match(/../g)!.map((h) => parseInt(h, 16)));
+    const data = new Uint8Array([...nsb, ...new TextEncoder().encode(name)]);
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-1', data)).slice(0, 16);
+    h[6] = (h[6] & 0x0f) | 0x50;
+    h[8] = (h[8] & 0x3f) | 0x80;
+    return dash(hex(h));
+  }
+  const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  function ulid() {
+    let ms = Date.now(), t = '';
+    for (let i = 0; i < 10; i++) { t = B32[ms % 32] + t; ms = Math.floor(ms / 32); }
+    const r = rand(16);
+    let s = '';
+    for (let i = 0; i < 16; i++) s += B32[r[i] % 32];
+    return t + s;
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+  function format(id: string) {
+    if (ver === 'ulid') id = chk('upper') ? id : id.toLowerCase();
+    else {
+      if (!chk('hyph')) id = id.replace(/-/g, '');
+      if (chk('upper')) id = id.toUpperCase();
     }
+    if (chk('braces')) id = `{${id}}`;
+    if (chk('quotes')) id = `"${id}"`;
+    return id;
   }
 
-  input.addEventListener('input', update);
-  ['n', 'up', 'nd'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
+  async function generate() {
+    const n = Math.min(1000, Math.max(1, Math.round($<HTMLInputElement>('count').valueAsNumber || 1)));
+    const raw: string[] = [];
+    for (let i = 0; i < n; i++) {
+      if (ver === 'v4') raw.push(crypto.randomUUID());
+      else if (ver === 'v7') raw.push(v7());
+      else if (ver === 'v1') raw.push(v1());
+      else if (ver === 'ulid') raw.push(ulid());
+      else if (ver === 'nil') raw.push('00000000-0000-0000-0000-000000000000');
+      else raw.push(await v5($<HTMLSelectElement>('ns').value, `${$<HTMLInputElement>('name').value}${n > 1 ? `-${i + 1}` : ''}`));
+    }
+    ids = raw.map(format);
+    const sep = { nl: '\n', comma: ',\n', space: ' ' }[$<HTMLSelectElement>('sep').value]!;
+    $<HTMLTextAreaElement>('output').value = ids.join(sep);
+    $('hero').textContent = ids[0];
+    $('hero-label').textContent = `Your ${ver === 'ulid' ? 'ULID' : `UUID ${ver}`}${n > 1 ? ` (1 of ${n})` : ''}`;
+    $('list-panel').hidden = n === 1;
+    save('uuid-ver', ver);
+  }
+
+  const pickVer = pills(document, 'ver', (v) => {
+    ver = v;
+    $('ver-help').textContent = HELP[v];
+    $('v5-box').hidden = v !== 'v5';
+    generate();
   });
-  $('regen')?.addEventListener('click', update);
-  $('copy').addEventListener('click', () => copyText(output.value, status));
-  $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('uuids.txt', output.value);
+  pills(document, 'count', (c) => { $<HTMLInputElement>('count').value = c; generate(); });
+  $('count').addEventListener('input', () => {
+    document.querySelectorAll('[data-count]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.count === $<HTMLInputElement>('count').value)));
+    generate();
   });
-  update();
+  ['upper', 'hyph', 'braces', 'quotes', 'sep', 'ns', 'name'].forEach((id) => { $(id).addEventListener('change', generate); $(id).addEventListener('input', generate); });
+  $('regen').addEventListener('click', generate);
+  document.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement;
+    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) { e.preventDefault(); generate(); }
+  });
+  $('copy-one').addEventListener('click', () => copyText(ids[0] ?? '', status));
+  $('copy').addEventListener('click', () => copyText($<HTMLTextAreaElement>('output').value, status));
+  const bare = () => ids.map((s) => s.replace(/^"|"$/g, ''));
+  $('json').addEventListener('click', () => copyText(JSON.stringify(bare(), null, 2), status));
+  $('sql').addEventListener('click', () => copyText(`IN (${bare().map((s) => `'${s}'`).join(', ')})`, status));
+  $('download').addEventListener('click', () => downloadText('uuids.txt', $<HTMLTextAreaElement>('output').value));
+
+  // Validate and decode
+  function decode(s: string): [string, string][] {
+    s = s.trim().replace(/^[{"']+|[}"']+$/g, '');
+    if (/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/i.test(s)) {
+      let ms = 0;
+      for (const c of s.slice(0, 10).toUpperCase()) ms = ms * 32 + B32.indexOf(c);
+      return [['Valid', 'Yes, a ULID'], ['Created', new Date(ms).toISOString().replace('T', ' ').slice(0, 23) + ' UTC']];
+    }
+    const h = s.replace(/-/g, '').toLowerCase();
+    if (!/^[0-9a-f]{32}$/.test(h)) return [['Valid', 'No. A UUID has 32 hex digits, often split 8-4-4-4-12.']];
+    if (/^0+$/.test(h)) return [['Valid', 'Yes'], ['Version', 'Nil UUID']];
+    if (/^f+$/.test(h)) return [['Valid', 'Yes'], ['Version', 'Max UUID']];
+    const v = parseInt(h[12], 16);
+    const varBits = parseInt(h[16], 16);
+    const variant = varBits >= 8 && varBits <= 11 ? 'RFC 9562' : varBits < 8 ? 'NCS (old)' : varBits <= 13 ? 'Microsoft' : 'Reserved';
+    const out: [string, string][] = [['Valid', 'Yes'], ['Version', `${v}`], ['Variant', variant]];
+    if (v === 7) out.push(['Created', new Date(parseInt(h.slice(0, 12), 16)).toISOString().replace('T', ' ').slice(0, 23) + ' UTC']);
+    if (v === 1) {
+      const t = (BigInt('0x' + h.slice(13, 16)) << 48n) | (BigInt('0x' + h.slice(8, 12)) << 32n) | BigInt('0x' + h.slice(0, 8));
+      out.push(['Created', new Date(Number((t - 0x01b21dd213814000n) / 10000n)).toISOString().replace('T', ' ').slice(0, 23) + ' UTC']);
+    }
+    return out;
+  }
+  $('check').addEventListener('input', () => {
+    const rows = $<HTMLInputElement>('check').value.trim() ? decode($<HTMLInputElement>('check').value) : [];
+    $('decoded').replaceChildren(
+      ...rows.map(([k, v]) => {
+        const d = document.createElement('div');
+        d.innerHTML = '<b></b><span></span>';
+        d.querySelector('b')!.textContent = v;
+        d.querySelector('span')!.textContent = k;
+        return d;
+      }),
+    );
+  });
+  pills(document, 'mode', (m) => {
+    $('gen-pane').hidden = m !== 'gen';
+    $('check-pane').hidden = m === 'gen';
+    if (m !== 'gen') { $<HTMLInputElement>('check').value ||= ids[0] ?? ''; $('check').dispatchEvent(new Event('input')); }
+  });
+
+  pickVer(ver);
 </script>
