@@ -20,12 +20,25 @@ import Icon from '../components/Icon.astro';
   </div>
 </div>
 
+<div class="controls" style="flex-wrap:wrap">
+  <label class="muted b64-opt"><input type="checkbox" id="urlsafe" /> URL safe</label>
+  <label class="muted b64-opt"><input type="checkbox" id="nopad" /> No padding (=)</label>
+  <label class="muted b64-opt"><input type="checkbox" id="mime" /> Wrap at 76 characters</label>
+  <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+</div>
 <div class="controls">
   <button type="button" class="btn" id="encode">Encode to Base64</button>
   <button type="button" class="btn btn-secondary" id="decode">Decode from Base64</button>
   <button type="button" class="btn btn-ghost" id="swap"><Icon name="arrow-left-right" size={16} />Swap</button>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
+<p class="muted" id="delta" aria-live="polite"></p>
+<p class="card b64-banner" id="json-banner" hidden>This looks like JSON. <a href="/tools/json-formatter/" id="open-json">Open it in JSON Formatter</a></p>
+<style>
+  .b64-opt { display: inline-flex; align-items: center; gap: 6px; }
+  .b64-opt input { width: 18px; height: 18px; accent-color: #000; }
+  .b64-banner { padding: var(--space-3) var(--space-4); }
+</style>
 
 <script>
   import { clearStatus, copyText, setStatus } from '../scripts/tool-utils';
@@ -39,11 +52,29 @@ import Icon from '../components/Icon.astro';
     const bytes = new TextEncoder().encode(text);
     let binary = '';
     bytes.forEach((b) => (binary += String.fromCharCode(b)));
-    return btoa(binary);
+    return finish(btoa(binary));
+  }
+
+  const opt = (id: string) => (document.getElementById(id) as HTMLInputElement).checked;
+  function finish(b64: string): string {
+    if (opt('urlsafe')) b64 = b64.replace(/\+/g, '-').replace(/\//g, '_');
+    if (opt('nopad')) b64 = b64.replace(/=+$/, '');
+    if (opt('mime')) b64 = b64.replace(/(.{76})/g, '$1\n').trimEnd();
+    return b64;
+  }
+  function report(from: string, to: string) {
+    const a = new TextEncoder().encode(from).length, b = new TextEncoder().encode(to).length;
+    const delta = document.getElementById('delta')!;
+    delta.textContent = `${a} bytes in, ${b} bytes out (${b >= a ? '+' : ''}${a ? Math.round(((b - a) / a) * 100) : 0}%)`;
+    const banner = document.getElementById('json-banner')!;
+    let isJson = false;
+    try { const t = to.trim(); if (/^[{[]/.test(t)) { JSON.parse(t); isJson = true; } } catch {}
+    banner.hidden = !isJson;
   }
 
   function decode(text: string): string {
-    const clean = text.trim().replace(/-/g, '+').replace(/_/g, '/');
+    let clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    while (clean.length % 4) clean += '=';
     const binary = atob(clean);
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -52,6 +83,7 @@ import Icon from '../components/Icon.astro';
   document.getElementById('encode')!.addEventListener('click', () => {
     if (!input.value) return setStatus(status, 'error', 'Type or paste some text first.');
     output.value = encode(input.value);
+    report(input.value, output.value);
     setStatus(status, 'success', 'Encoded to Base64.');
   });
 
@@ -59,10 +91,11 @@ import Icon from '../components/Icon.astro';
     if (!input.value.trim()) return setStatus(status, 'error', 'Paste a Base64 string first.');
     try {
       output.value = decode(input.value);
+      report(input.value, output.value);
       setStatus(status, 'success', 'Decoded from Base64.');
     } catch {
       output.value = '';
-      setStatus(status, 'error', 'This is not valid Base64 text.');
+      setStatus(status, 'error', 'This is not valid Base64. Check for characters outside A to Z, a to z, 0 to 9, + / = (or - _ for URL safe), or text cut short.');
     }
   });
 
@@ -78,5 +111,29 @@ import Icon from '../components/Icon.astro';
     output.value = '';
     clearStatus(status);
     input.focus();
+  });
+
+  document.getElementById('example')!.addEventListener('click', () => {
+    input.value = '{"hello":"world","tools":836}';
+    clearStatus(status);
+  });
+  document.getElementById('open-json')!.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const { putHandoff } = await import('../scripts/handoff');
+    await putHandoff({ text: output.value });
+    location.href = '/tools/json-formatter/?drop=1';
+  });
+  input.addEventListener('dragover', (e) => e.preventDefault());
+  input.addEventListener('drop', async (e) => {
+    const f = e.dataTransfer?.files?.[0];
+    if (!f) return;
+    e.preventDefault();
+    if (/^(text\/|application\/(json|xml))/.test(f.type) || /\.(txt|json|xml|csv|md)$/i.test(f.name)) { input.value = await f.text(); return; }
+    // Other files are encoded as raw bytes.
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    let bin = '';
+    bytes.forEach((b) => (bin += String.fromCharCode(b)));
+    output.value = finish(btoa(bin));
+    setStatus(status, 'success', `Encoded ${f.name} (${f.size} bytes).`);
   });
 </script>

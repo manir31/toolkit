@@ -2,120 +2,195 @@
 import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">Cron expression</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
-      </div>
-    </div>
-    <textarea id="input" class="textarea prose mono" placeholder="*/15 9-17 * * 1-5" spellcheck="false"></textarea>
-  </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">Meaning</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
-      </div>
-    </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
-  </div>
+<div class="cron-hero card" aria-live="polite">
+  <p class="cron-english" id="english">Type a cron expression below</p>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<div class="cron-box">
+  <label for="expr" class="cron-label">Cron expression (minute hour day month weekday)</label>
+  <div class="cron-row">
+    <input id="expr" class="input cron-input" value="*/15 9-17 * * 1-5" spellcheck="false" autocomplete="off" inputmode="text" />
+    <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy</button>
+  </div>
+  <div class="cron-segs" id="segs" role="group" aria-label="Parts of the expression, tap one to edit it"></div>
+</div>
+
+<div class="cron-box">
+  <span class="cron-label" id="preset-label">Common schedules</span>
+  <div class="cron-chips" role="group" aria-labelledby="preset-label" id="presets"></div>
+</div>
+
+<div class="cron-box">
+  <div class="cron-row" style="justify-content:space-between">
+    <h2 class="cron-h">Next 10 runs</h2>
+    <label class="muted" style="display:inline-flex;align-items:center;gap:8px">Time zone
+      <select id="tz" class="select"><option value="local">My time zone</option><option value="utc">UTC</option></select>
+    </label>
+  </div>
+  <ol class="cron-runs" id="runs"></ol>
+</div>
+
+<style is:global>
+  .cron-hero { padding: var(--space-6) var(--space-5); text-align: center; margin-bottom: var(--space-4); }
+  .cron-english { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.4rem, 3.4vw, 2.2rem); line-height: 1.25; margin: 0; }
+  .cron-box { margin-bottom: var(--space-4); display: grid; gap: var(--space-2); }
+  .cron-label { font-weight: 700; }
+  .cron-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+  .cron-input { flex: 1 1 260px; font-family: var(--font-mono); font-size: 1.25rem; letter-spacing: 0.04em; min-height: 52px; }
+  .cron-segs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+  .cron-seg { border: 2px solid var(--ink, #000); background: var(--color-bg); color: var(--color-text-primary); padding: 8px 6px; text-align: center; cursor: pointer; font: inherit; }
+  .cron-seg b { display: block; font-family: var(--font-mono); font-size: 1.1rem; word-break: break-all; }
+  .cron-seg span { display: block; font-size: var(--text-caption); color: var(--color-text-secondary); }
+  .cron-seg[aria-pressed="true"] { background: var(--color-primary-light); }
+  .cron-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .cron-h { font-size: var(--text-body-lg); margin: 0; }
+  .cron-runs { margin: 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; display: grid; gap: 2px; }
+  @media (max-width: 560px) { .cron-segs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; } .cron-seg { padding: 6px 2px; } .cron-seg b { font-size: 0.95rem; } }
+</style>
 
 <script>
-  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { clearStatus, copyText, setStatus } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = $<HTMLTextAreaElement>('input');
-  const output = $<HTMLTextAreaElement>('output');
+  const expr = $<HTMLInputElement>('expr');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const NAMES = ['minute', 'hour', 'day of month', 'month', 'weekday'];
+  const LONG = ['minute', 'hour', 'day of the month', 'month', 'day of the week'];
+  const RANGES: [number, number][] = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+  const RANGE_TEXT = ['0 to 59', '0 to 23', '1 to 31', '1 to 12', '0 to 6'];
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const MACROS: Record<string, string> = {
+    '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *', '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *',
+  };
+  const PRESETS: [string, string][] = [
+    ['Every minute', '* * * * *'], ['Every 5 minutes', '*/5 * * * *'], ['Every hour', '0 * * * *'], ['Every day at midnight', '0 0 * * *'],
+    ['Weekdays at 9 AM', '0 9 * * 1-5'], ['Every Monday at 8 AM', '0 8 * * 1'], ['First of the month', '0 0 1 * *'], ['Every 15 min, 9 to 5, weekdays', '*/15 9-17 * * 1-5'],
+  ];
 
-  async function transform(text: string): Promise<string> {
-    const parts = text.trim().split(/\s+/);
-    if (parts.length !== 5) throw new Error('A cron expression needs five parts: minute, hour, day, month, weekday.');
-    const names = ['minute', 'hour', 'day of the month', 'month', 'day of the week'];
-    const ranges: [number, number][] = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
-    const mon = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    const dow = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const label = (i: number, n: number) => (i === 3 ? mon[n - 1] : i === 4 ? dow[n] : String(n));
+  const presets = $('presets');
+  PRESETS.forEach(([name, v]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-secondary btn-sm'; b.textContent = name;
+    b.addEventListener('click', () => { expr.value = v; update(); });
+    presets.append(b);
+  });
+
+  function parse(text: string) {
+    let t = text.trim();
+    if (MACROS[t.toLowerCase()]) t = MACROS[t.toLowerCase()];
+    const parts = t.split(/\s+/);
+    if (parts.length !== 5) throw new Error('A cron expression needs five parts: minute, hour, day, month, weekday. You can also use @daily, @hourly, @weekly, @monthly or @yearly.');
     const sets = parts.map((p, i) => {
-      const [lo, hi] = ranges[i];
+      const [lo, hi] = RANGES[i];
       const out = new Set<number>();
       for (const piece of p.split(',')) {
         const m = piece.match(/^(\*|\d+(?:-\d+)?)(?:\/(\d+))?$/);
-        if (!m) throw new Error(`The ${names[i]} part "${piece}" is not valid.`);
+        if (!m) throw new Error(`The ${LONG[i]} part "${piece}" is not valid. Allowed here: ${RANGE_TEXT[i]}, * , lists, ranges and steps.`);
         let a = lo, b = hi;
-        if (m[1] !== '*') { const r = m[1].split('-').map(Number); a = r[0]; b = r.length > 1 ? r[1] : (m[2] ? hi : r[0]); }
-        if (a < lo || b > hi || a > b) throw new Error(`The ${names[i]} must be between ${lo} and ${hi}.`);
+        if (m[1] !== '*') { const r = m[1].split('-').map(Number); a = r[0]; b = r.length > 1 ? r[1] : m[2] ? hi : r[0]; }
+        if (a < lo || b > hi || a > b) throw new Error(`The ${LONG[i]} must be between ${RANGE_TEXT[i]}.`);
         const step = m[2] ? Number(m[2]) : 1;
         if (!step) throw new Error('A step cannot be zero.');
         for (let n = a; n <= b; n += step) out.add(i === 4 && n === 7 ? 0 : n);
       }
       return out;
     });
-    const say = (i: number) => {
-      const p = parts[i];
-      if (p === '*') return `every ${names[i]}`;
-      const list = [...sets[i]].sort((a, b) => a - b).map((n) => label(i, n));
-      return `${names[i]} ${list.length > 8 ? list.slice(0, 8).join(', ') + ' and more' : list.join(', ')}`;
-    };
-    const lines = [`Runs at ${say(0)}, ${say(1)}.`, `On ${say(2)}, ${say(3)}, ${say(4)}.`];
-    const next: string[] = [];
+    return { parts, sets };
+  }
+
+  const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const clock = (h: number, m: number) => `${h % 12 === 0 ? 12 : h % 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`;
+
+  function english(parts: string[], sets: Set<number>[]): string {
+    const [mi, ho, dm, mo, dw] = parts;
+    const mins = [...sets[0]].sort((a, b) => a - b), hrs = [...sets[1]].sort((a, b) => a - b);
+    let when: string;
+    if (mi === '*' && ho === '*') when = 'Every minute';
+    else if (/^\*\/\d+$/.test(mi) && ho === '*') when = `Every ${mi.slice(2)} minutes`;
+    else if (ho === '*' && mins.length === 1) when = mins[0] === 0 ? 'Every hour, on the hour' : `Every hour at ${mins[0]} minutes past`;
+    else if (mins.length === 1 && hrs.length <= 4) when = `At ${list(hrs.map((h) => clock(h, mins[0])))}`;
+    else if (/^\*\/\d+$/.test(mi) && /^\d+-\d+$/.test(ho)) { const [a, b] = ho.split('-').map(Number); when = `Every ${mi.slice(2)} minutes, from ${clock(a, 0)} to ${clock(b, 59)}`; }
+    else when = `At minute ${list(mins.slice(0, 6).map(String))}${mins.length > 6 ? ' and more' : ''}, ${ho === '*' ? 'every hour' : 'hour ' + list(hrs.slice(0, 6).map(String))}`;
+    const days: string[] = [];
+    if (dw !== '*') {
+      const ds = [...sets[4]].sort((a, b) => a - b);
+      const key = ds.join(',');
+      days.push(key === '1,2,3,4,5' ? 'on weekdays' : key === '0,6' ? 'on weekends' : `on ${list(ds.map((d) => DOW[d]))}`);
+    }
+    if (dm !== '*') days.push(`on day ${list([...sets[2]].sort((a, b) => a - b).map(String))} of the month`);
+    if (mo !== '*') days.push(`in ${list([...sets[3]].sort((a, b) => a - b).map((m) => MON[m - 1]))}`);
+    return when + (days.length ? ', ' + days.join(', ') : ', every day');
+  }
+
+  function nextRuns(parts: string[], sets: Set<number>[], utc: boolean) {
+    const out: string[] = [];
     const d = new Date(); d.setSeconds(0, 0); d.setMinutes(d.getMinutes() + 1);
-    for (let guard = 0; next.length < 5 && guard < 600000; guard++) {
-      const domOk = sets[2].has(d.getDate()), dowOk = sets[4].has(d.getDay());
-      const dayOk = parts[2] !== '*' && parts[4] !== '*' ? domOk || dowOk : domOk && dowOk;
-      if (sets[0].has(d.getMinutes()) && sets[1].has(d.getHours()) && sets[3].has(d.getMonth() + 1) && dayOk) next.push(d.toLocaleString());
+    const both = parts[2] !== '*' && parts[4] !== '*';
+    for (let guard = 0; out.length < 10 && guard < 600000; guard++) {
+      const mi = utc ? d.getUTCMinutes() : d.getMinutes(), h = utc ? d.getUTCHours() : d.getHours();
+      const dom = utc ? d.getUTCDate() : d.getDate(), mon = (utc ? d.getUTCMonth() : d.getMonth()) + 1, dw = utc ? d.getUTCDay() : d.getDay();
+      const dayOk = both ? sets[2].has(dom) || sets[4].has(dw) : sets[2].has(dom) && sets[4].has(dw);
+      if (sets[0].has(mi) && sets[1].has(h) && sets[3].has(mon) && dayOk) {
+        out.push(d.toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: utc ? 'UTC' : undefined }) + (utc ? ' UTC' : ''));
+      }
       d.setMinutes(d.getMinutes() + 1);
     }
-    return lines.join('\n') + '\n\nNext runs (your time zone):\n' + (next.join('\n') || 'None found in the next year.');
+    return out;
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
+  // Which field the cursor is in, by position.
+  const segs = $('segs');
+  let activeSeg = -1;
+  function fieldRanges(text: string) {
+    const r: [number, number][] = [];
+    const re = /\S+/g; let m;
+    while ((m = re.exec(text))) r.push([m.index, m.index + m[0].length]);
+    return r;
+  }
+  function drawSegs(parts: string[] | null) {
+    segs.replaceChildren();
+    for (let i = 0; i < 5; i++) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cron-seg';
+      b.setAttribute('aria-pressed', String(i === activeSeg));
+      b.innerHTML = `<b>${parts ? parts[i].replace(/</g, '&lt;') : '?'}</b><span>${NAMES[i]}</span><span>${RANGE_TEXT[i]}</span>`;
+      b.addEventListener('click', () => {
+        const r = fieldRanges(expr.value)[i];
+        activeSeg = i;
+        expr.focus();
+        if (r) expr.setSelectionRange(r[0], r[1]);
+        drawSegs(parts);
+      });
+      segs.append(b);
+    }
+  }
+  expr.addEventListener('keyup', () => {
+    const pos = expr.selectionStart ?? 0;
+    const idx = fieldRanges(expr.value).findIndex(([a, b]) => pos >= a && pos <= b);
+    if (idx !== activeSeg) { activeSeg = idx; update(); }
+  });
+
+  function update() {
     try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
+      const { parts, sets } = parse(expr.value);
+      $('english').textContent = english(parts, sets) + '.';
       clearStatus(status);
+      drawSegs(parts);
+      const runs = nextRuns(parts, sets, $<HTMLSelectElement>('tz').value === 'utc');
+      $('runs').replaceChildren(...(runs.length ? runs : ['None found in the next year.']).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
     } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+      $('english').textContent = 'Not a valid schedule yet';
+      setStatus(status, 'error', (e as Error).message);
+      drawSegs(null);
+      $('runs').replaceChildren();
     }
   }
 
-  input.addEventListener('input', update);
-  [].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
-  });
-  $('example')!.addEventListener('click', () => {
-    input.value = "*/15 9-17 * * 1-5";
-    update();
-  });
-  $('copy').addEventListener('click', () => copyText(output.value, status));
-  $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('cron.txt', output.value);
-  });
-  $('clear').addEventListener('click', () => {
-    input.value = '';
-    update();
-    input.focus();
-  });
+  expr.addEventListener('input', update);
+  $('tz').addEventListener('change', update);
+  $('copy').addEventListener('click', () => copyText(expr.value, status));
   update();
 </script>
