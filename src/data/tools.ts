@@ -109,10 +109,10 @@ const baseTools: Tool[] = [
     icon: 'table',
     status: 'ready',
     howTo: [
-      'Paste your CSV into the left box, or press Open file to load one.',
-      'The separator is detected for you. Change it if the result looks wrong.',
-      'Choose whether the first row is a header and whether numbers become real numbers.',
-      'Copy the JSON or download it as data.json.',
+      "Paste CSV, drop a CSV, TSV or Excel .xlsx file, or press Example.",
+      "The separator is detected for you. Check the table view, sort columns and read each column type.",
+      "Choose the JSON shape: array of objects, keyed by first column, 2D array or NDJSON.",
+      "Pick the indent, then copy or download the JSON.",
     ],
   },
   {
@@ -193,10 +193,10 @@ const baseTools: Tool[] = [
     icon: 'pipette',
     status: 'ready',
     howTo: [
-      'Pick a color with the color box, or type a HEX, RGB or HSL value.',
-      'The other fields update straight away.',
-      'Copy the HEX, RGB or HSL text for your CSS.',
-      'Check the contrast numbers to see whether text on that color is easy to read.',
+      "Pick a colour, use Pick from screen, or type it as HEX, RGB, HSL, HSB, OKLCH or CMYK.",
+      "Every other format updates straight away. Copy the one you need.",
+      "Set a text colour and a background to see AA and AAA pass or fail, then press Auto fix to AA if it fails.",
+      "Click a shade from 50 to 950 and export the whole ramp for CSS, Tailwind, SCSS or JSON.",
     ],
   },
   {
@@ -207,10 +207,10 @@ const baseTools: Tool[] = [
     icon: 'blend',
     status: 'ready',
     howTo: [
-      'Choose linear, radial or conic.',
-      'Set the angle, then change the colors and move their positions with the sliders.',
-      'Press Add color for more colors, or Surprise me for a random gradient.',
-      'Copy the CSS and paste it into your project.',
+      "Choose linear, radial or conic and turn the angle dial.",
+      "Click the colour bar to add a stop, drag stops to move them, and press Delete to remove one.",
+      "Pick a preset or switch blending to OKLCH for smoother colours.",
+      "Copy the CSS, Tailwind or SCSS code, or download a PNG wallpaper.",
     ],
   },
   {
@@ -221,10 +221,10 @@ const baseTools: Tool[] = [
     icon: 'file-archive',
     status: 'ready',
     howTo: [
-      'To make a ZIP, drop files into the left box and put them in order.',
-      'Type a file name and press Create ZIP.',
-      'To open a ZIP, drop it into the right box.',
-      'Download any file from the list that appears.',
+      "Pick Create ZIP or Unzip and browse.",
+      "To create: drop files or whole folders, pick a compression level and press Create ZIP.",
+      "To unzip: drop a ZIP, browse its folders, and click a file to preview text, code or pictures.",
+      "Tick the files you want and download them, one file or several as a new ZIP.",
     ],
   },
   {
@@ -292,10 +292,11 @@ const baseTools: Tool[] = [
     icon: 'crop',
     status: 'ready',
     howTo: [
-      'Find your platform in the table and press Use.',
-      'Drop your picture into the resize box.',
-      'Choose Fill to crop to the exact size, or Show everything to add bars.',
-      'Download the result as a PNG or JPG.',
+      'Pick a platform at the top, or keep All to see every 2026 size as a true to shape card.',
+      'Drop your picture, then press Resize to this on any card.',
+      'Click or drag on the preview to set the focus point, and zoom if you need a tighter crop.',
+      'Turn on safe zones to see where buttons and crops will cover your picture.',
+      'Download PNG or JPG, or tick Pack on several cards and save them all as one ZIP.',
     ],
   },
   {
@@ -306,10 +307,11 @@ const baseTools: Tool[] = [
     icon: 'sparkles',
     status: 'ready',
     howTo: [
-      'Type your text in the box.',
-      'Every style updates as you type.',
-      'Press Copy next to the style you like.',
-      'Paste it into your bio, caption or chat.',
+      'Type your caption or bio.',
+      'Select a few words and press B, I, U, S or M to style only those words.',
+      'Browse styles by group or search, and star the ones you use most.',
+      'Check the bio and post preview, then press Copy post.',
+      'Press Plain text to turn styled letters back into normal ones.',
     ],
   },
   {
@@ -321,10 +323,10 @@ const baseTools: Tool[] = [
     status: 'ready',
     popular: true,
     howTo: [
-      'Drag the slider to choose a length. Longer is stronger.',
-      'Tick the kinds of characters you want to include.',
-      'Press New password for another one, then Copy.',
-      'Passwords are made on your device and are never sent anywhere.',
+      "Pick Password, Passphrase or PIN.",
+      "Set the length and the kinds of characters. Look alikes like 0 and O are left out for you.",
+      "Read the strength, the bits of entropy and how long four kinds of attack would take.",
+      "Copy it, make many at once, or send it to the Strength Checker or Hash Generator.",
     ],
   },
   {
@@ -335,10 +337,10 @@ const baseTools: Tool[] = [
     icon: 'hash',
     status: 'ready',
     howTo: [
-      'Type or paste text, or press Hash a file instead.',
-      'SHA-1, SHA-256, SHA-384 and SHA-512 hashes appear at once.',
-      'Tick Uppercase letters if you need capitals.',
-      'Press Copy next to the hash you need.',
+      "Type or paste text, or switch to File and drop any file.",
+      "MD5, SHA 1, SHA 256, SHA 384 and SHA 512 are all made at once.",
+      "Paste an expected checksum to see a clear match or no match.",
+      "Add a secret key for HMAC, or switch to uppercase, then copy the one you need.",
     ],
   },
   {
@@ -517,10 +519,10 @@ const baseTools: Tool[] = [
     icon: 'badge',
     status: 'ready',
     howTo: [
-      'Choose a letter or emoji, or switch to a picture.',
-      'Pick the colours and shape and watch the previews.',
-      'Press Download all as ZIP, or just favicon.ico.',
-      'Put the files in your site and paste the code into your page head.',
+      "Choose letters or an emoji, or switch to a picture and crop it with zoom and padding.",
+      "Pick the font, colours and shape and watch the browser tab, home screen and Google previews.",
+      "Download every size as a ZIP, or just favicon.ico.",
+      "Copy the HTML head code, the web manifest and the dark mode SVG icon.",
     ],
   },
   {
@@ -955,9 +957,10 @@ const baseTools: Tool[] = [
     icon: 'table',
     status: 'ready',
     howTo: [
-      "Paste a JSON list, for example [{\"name\":\"Ann\"}].",
-      "Choose the separator.",
-      "Copy the CSV or download it.",
+      "Paste JSON, drop a .json file, or press Example. Mistakes are shown with the line and column.",
+      "Choose how nested data is handled: flatten, keep as JSON text, or one row per array item.",
+      "Click columns to include them and drag to reorder.",
+      "Copy the CSV or download it as CSV or Excel .xlsx.",
     ],
   },
   {
@@ -1291,9 +1294,10 @@ const baseTools: Tool[] = [
     icon: 'shield-check',
     status: 'ready',
     howTo: [
-      "Type or paste a password. It stays in your browser.",
-      "Read the strength and the time to crack it.",
-      "Make it longer and mix in more kinds of characters.",
+      "Type a password. It never leaves this device.",
+      "See the weak parts highlighted: words, names, dates, keyboard runs and repeats.",
+      "Read how long four kinds of attack would take.",
+      "Press Generate a stronger one, or send it to the Hash Generator.",
     ],
   },
   {
@@ -1304,9 +1308,10 @@ const baseTools: Tool[] = [
     icon: 'square',
     status: 'ready',
     howTo: [
-      "Move the sliders and watch the box.",
-      "Pick the shadow colour.",
-      "Copy the CSS.",
+      "Pick a preset or move the sliders for the first layer.",
+      "Press Add layer for depth, or Make smooth shadow for a soft eased stack.",
+      "Check it on a light or dark backdrop and on a card, button or circle.",
+      "Copy the CSS, Tailwind or SCSS code.",
     ],
   },
   {
@@ -1317,9 +1322,10 @@ const baseTools: Tool[] = [
     icon: 'square-round-corner',
     status: 'ready',
     howTo: [
-      "Move a slider for each corner.",
-      "Watch the box change.",
-      "Copy the CSS.",
+      "Use Simple mode for four corners, or Organic blob for eight values.",
+      "Drag the yellow dots on the shape, or move the sliders. Lock all corners to move them together.",
+      "Pick a shape preset and set the width and height.",
+      "Copy the CSS, Tailwind or SCSS code.",
     ],
   },
   {
@@ -1382,9 +1388,10 @@ const baseTools: Tool[] = [
     icon: 'message-circle',
     status: 'ready',
     howTo: [
-      "Type or paste your post.",
-      "See how many characters you have left on each network.",
-      "Trim it until every limit is green.",
+      'Type or paste your post.',
+      'Each ring shows how much room is left on that network, and turns red past the limit.',
+      'Pick a network to see the post in a feed mockup, with the "see more" fold for phone or desktop.',
+      'Too long? Copy the ready made thread, one post at a time.',
     ],
   },
   {
@@ -4667,9 +4674,10 @@ const baseTools: Tool[] = [
     icon: 'database',
     status: 'ready',
     howTo: [
-      "Paste your CSV with a header row.",
-      "Type the table name.",
-      "Copy the INSERT statements.",
+      "Paste CSV with a header row, drop a file, or press Example.",
+      "Pick your database: MySQL, PostgreSQL, SQLite or SQL Server.",
+      "Type the table name and choose CREATE TABLE, batched INSERT and transaction options.",
+      "Copy the SQL or download it as a .sql file.",
     ],
   },
   {
@@ -5042,6 +5050,20 @@ const baseTools: Tool[] = [
     ],
   },
   {
+    slug: 'text-encryption',
+    name: 'Text Encryption (AES)',
+    category: 'security',
+    description: 'Lock a message with a passphrase using AES 256, and unlock it again.',
+    icon: 'lock-keyhole',
+    status: 'ready',
+    howTo: [
+      "Type your message and a long passphrase.",
+      "Press Encrypt to get one block of text you can copy and send.",
+      "To read it, paste the block, type the same passphrase and press Decrypt.",
+      "A wrong passphrase or a changed block is refused, so you always know.",
+    ],
+  },
+  {
     slug: 'hmac-generator',
     name: "HMAC Generator",
     category: 'security',
@@ -5138,10 +5160,12 @@ const baseTools: Tool[] = [
     description: "Make memorable passphrases from random words.",
     icon: 'key-round',
     status: 'ready',
+    ui: 'password-generator',
     howTo: [
-      "Choose how many words.",
-      "Pick a separator.",
-      "Press Generate again for new ones.",
+      "Pick how many words. Five is a strong default.",
+      "Choose what goes between words, capitals and an optional number.",
+      "Check the bits and the crack times under the passphrase.",
+      "Copy it, or make many at once.",
     ],
   },
   {
@@ -5151,10 +5175,12 @@ const baseTools: Tool[] = [
     description: "Make random PIN codes.",
     icon: 'hash',
     status: 'ready',
+    ui: 'password-generator',
     howTo: [
-      "Choose the length.",
-      "Press Generate again for new ones.",
-      "Copy a PIN.",
+      "Pick how many digits you need.",
+      "Keep Avoid easy PINs on to skip 1234, 0000 and similar.",
+      "Press the refresh button for a new PIN, or make many at once.",
+      "Copy the one you like.",
     ],
   },
   {
@@ -5812,9 +5838,10 @@ const baseTools: Tool[] = [
     icon: 'badge',
     status: 'ready',
     howTo: [
-      "Type your brand name.",
-      "Pick colours, shape and font style.",
-      "Copy or download the SVG.",
+      "Type your brand name and pick a font, weight and letter spacing.",
+      "Choose an icon or the first letter as the mark, and set its shape, size and gap.",
+      "Check it in the light and dark header previews, or start from a brand preset.",
+      "Copy the SVG or React code, or download a transparent PNG at 1x, 2x or 4x.",
     ],
   },
   {
@@ -7101,10 +7128,10 @@ const baseTools: Tool[] = [
     icon: 'table',
     status: 'ready',
     howTo: [
-      "Paste your CSV on the left.",
-      "Pick the separator.",
-      "Read the report on the right.",
-      "Copy or download it.",
+      "Paste CSV, drop a CSV or Excel .xlsx file, or press Example.",
+      "Read the summary: rows, columns, empty cells, duplicate rows and separator.",
+      "Check each column profile for type, completeness, unique values, ranges and common values.",
+      "Sort or filter the table, download the report, or open the data in CSV Chart Maker.",
     ],
   },
   {
@@ -7141,8 +7168,9 @@ const baseTools: Tool[] = [
     icon: 'split',
     status: 'ready',
     howTo: [
-      "Paste your CSV on the left.",
-      "Type the column number and what to split on.",
+      "Paste CSV, drop a file, or press Example.",
+      "Click the column to split and type what to split on. Turn on regex for patterns.",
+      "Watch the result table: the source column is amber and the new columns are green.",
       "Copy or download the new CSV.",
     ],
   },
@@ -7154,9 +7182,9 @@ const baseTools: Tool[] = [
     icon: 'merge',
     status: 'ready',
     howTo: [
-      "Paste your CSV on the left.",
-      "Type the column numbers to join, like 1,2.",
-      "Choose what goes between them.",
+      "Paste CSV, drop a file, or press Example.",
+      "Click the columns to merge in the order you want. Drag to reorder.",
+      "Choose what goes between them and name the new column.",
       "Copy or download the new CSV.",
     ],
   },
@@ -7996,9 +8024,10 @@ const baseTools: Tool[] = [
     icon: 'file-search',
     status: 'ready',
     howTo: [
-      "Drop a file onto the box.",
-      "Read the details.",
-      "Press Copy details to save them.",
+      "Drop any file onto the box.",
+      "Read the exact size, real type, last change date and whether the extension matches.",
+      "Check the MD5, SHA 1 and SHA 256 checksums, or paste one to verify the file.",
+      "See the first bytes, picture, PDF or media details, then export everything as JSON.",
     ],
   },
   {
@@ -8009,9 +8038,10 @@ const baseTools: Tool[] = [
     icon: 'scan-search',
     status: 'ready',
     howTo: [
-      "Drop one or more files onto the box.",
-      "Read the real type of each one.",
-      "Check the Match column for files with the wrong extension.",
+      "Drop files or a whole folder.",
+      "Each file is identified from its first bytes, even Word, Excel, APK and EPUB files inside ZIP.",
+      "Files with the wrong extension are flagged at the top.",
+      "Download a fixed copy with the right extension, or press Bytes to see its signature.",
     ],
   },
   {
@@ -8060,10 +8090,12 @@ const baseTools: Tool[] = [
     description: "Look inside a ZIP file and save single files from it.",
     icon: 'file-archive',
     status: 'ready',
+    ui: 'zip-tool',
     howTo: [
       "Drop a ZIP file onto the box.",
-      "See every file and its size.",
-      "Press Save next to a file to get just that one.",
+      "Browse the folder tree with each file's size and how much it was packed.",
+      "Click a file to preview text, code or pictures.",
+      "Tick the files you want and download only those.",
     ],
   },
   {
@@ -8308,10 +8340,12 @@ const baseTools: Tool[] = [
     description: 'See how close your post is to each network limit.',
     icon: 'social-media-character-limits',
     status: 'ready',
+    ui: 'social-post-counter',
     howTo: [
       'Type or paste your post.',
-      'See the count against each network.',
-      'Trim it to fit.',
+      'Each ring shows how much room is left on that network, and turns red past the limit.',
+      'Pick a network to see the post in a feed mockup, with the "see more" fold for phone or desktop.',
+      'Too long? Copy the ready made thread, one post at a time.',
     ],
   },
   {
@@ -8402,10 +8436,10 @@ const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
   ],
 }));
 
-const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent]) => {
+const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent, category]) => {
   const p = baseTools.find((t) => t.slug === parent);
   if (!p) throw new Error('Alias parent missing: ' + parent);
-  return { ...p, slug, name, description, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
+  return { ...p, slug, name, description, category: category ?? p.category, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
 });
 
 export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools, ...aliasTools];

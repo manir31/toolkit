@@ -1,120 +1,302 @@
 ---
 import Icon from '../components/Icon.astro';
+import FileWorkbench from '../components/kit/FileWorkbench.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
 ---
 
-<div class="split">
-  <div class="panel">
-    <div class="panel-head"><h2>Make a ZIP</h2></div>
-    <div class="dropzone" id="zone-make">
-      <input type="file" class="dz-input" multiple aria-label="Choose files to zip" />
-      <Icon name="file-up" size={28} />
-      <b>Drop files here or tap to choose</b>
+<Seg id="tab" name="ziptab" label="What to do" options={[['make', 'Create ZIP'], ['open', 'Unzip and browse']]} />
+
+<section id="make-pane" class="split" style="margin-top: var(--space-4)" aria-label="Create a ZIP">
+  <div class="kit-card">
+    <FileWorkbench id="make-drop" title="Drop files or whole folders here" folders />
+    <div class="kit-row between">
+      <h2 class="kit-title" id="make-title">In the ZIP</h2>
+      <span class="kit-hint" id="make-sum"></span>
     </div>
-    <ul class="file-list" id="list"></ul>
-    <div class="controls">
-      <label class="muted" for="zipname">File name</label>
-      <input id="zipname" class="input" type="text" value="archive" style="max-width: 200px" autocomplete="off" />
-      <span class="muted">.zip</span>
-    </div>
-    <div class="controls">
+    <ul class="ftree" id="make-tree" aria-labelledby="make-title"></ul>
+  </div>
+  <div class="kit-card">
+    <label class="field">ZIP name
+      <span class="kit-row"><input id="zipname" class="input" type="text" value="archive" autocomplete="off" /><span class="kit-hint">.zip</span></span>
+    </label>
+    <span class="kit-title">Compression</span>
+    <Seg id="level" name="level" label="Compression" value="6" options={[['0', 'Store (fastest)'], ['6', 'Normal'], ['9', 'Smallest']]} />
+    <p class="kit-hint">Photos, videos and PDFs are already packed, so Store is often just as small and much faster.</p>
+    <div class="kit-row">
       <button type="button" class="btn" id="make" disabled><Icon name="package" size={16} />Create ZIP</button>
       <button type="button" class="btn btn-ghost" id="clear-make" disabled><Icon name="trash-2" size={16} />Clear</button>
     </div>
-    <p class="status" id="status-make" role="status" aria-live="polite"></p>
+    <div id="make-result"></div>
   </div>
+</section>
 
-  <div class="panel">
-    <div class="panel-head"><h2>Open a ZIP</h2></div>
-    <div class="dropzone" id="zone-open">
-      <input type="file" class="dz-input" accept=".zip,application/zip" aria-label="Choose a ZIP file" />
-      <Icon name="folder-open" size={28} />
-      <b>Drop a ZIP here or tap to choose</b>
+<section id="open-pane" class="split" style="margin-top: var(--space-4)" aria-label="Unzip and browse" hidden>
+  <div class="kit-card">
+    <FileWorkbench id="open-drop" title="Drop a ZIP file here" multiple={false} accept=".zip,.docx,.xlsx,.pptx,.epub,.jar,.apk,.odt,application/zip" hint="Look inside, preview files and take only what you need." />
+    <div class="dk-kpis" id="zip-kpis"></div>
+    <div class="kit-row between" id="sel-bar" hidden>
+      <label class="field check"><input type="checkbox" id="all" checked /> Select all</label>
+      <div class="kit-row">
+        <button type="button" class="btn btn-sm" id="extract"><Icon name="download" size={16} /><span>Download selected</span></button>
+      </div>
     </div>
-    <p class="status" id="status-open" role="status" aria-live="polite"></p>
-    <ul class="file-list" id="entries"></ul>
+    <ul class="ftree" id="open-tree" aria-label="Files in the ZIP"></ul>
   </div>
-</div>
+  <div class="kit-card">
+    <div class="kit-row between">
+      <h2 class="kit-title" id="pv-title">Preview</h2>
+      <button type="button" class="btn btn-secondary btn-sm" id="pv-save" hidden><Icon name="download" size={16} />Save this file</button>
+    </div>
+    <div class="fpreview" id="preview" tabindex="0" role="region" aria-labelledby="pv-title">Click a file name to preview text, code and pictures here.</div>
+  </div>
+</section>
+<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { zipSync, unzipSync } from 'fflate';
-  import { orderedList } from '../scripts/file-order';
-  import { setupDropzone, downloadBlob, formatBytes, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { zip as zipAsync, unzipSync, zipSync, type Zippable } from 'fflate';
+  import { seg } from '../scripts/kit';
+  import { fileDrop } from '../scripts/files-kit-ui';
+  import { zipEntries, isPreviewImage, isPreviewText, mimeFor, type Picked, type ZipEntry } from '../scripts/files-kit';
+  import { detectType, ext } from '../scripts/file-utils';
+  import { kpis } from '../scripts/data-kit';
+  import { downloadBlob, formatBytes, setStatus, clearStatus } from '../scripts/tool-utils';
 
-  /* Make */
-  const make = document.getElementById('make') as HTMLButtonElement;
-  const clearMake = document.getElementById('clear-make') as HTMLButtonElement;
-  const statusMake = document.getElementById('status-make')!;
-  const nameInput = document.getElementById('zipname') as HTMLInputElement;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const tab = seg($('tab'), () => show());
+  const level = seg($('level'));
+  if (/zip-browser|unzip/.test(location.pathname)) tab.value = 'open';
+  function show() {
+    $('make-pane').hidden = tab.value !== 'make';
+    $('open-pane').hidden = tab.value !== 'open';
+  }
+  show();
 
-  const list = orderedList(document.getElementById('list')!, (files) => {
-    make.disabled = files.length === 0;
-    clearMake.disabled = files.length === 0;
-    clearStatus(statusMake);
-  });
-  setupDropzone(document.getElementById('zone-make')!, (files) => list.add(files));
-  clearMake.addEventListener('click', () => list.clear());
-
-  make.addEventListener('click', async () => {
-    make.disabled = true;
-    setStatus(statusMake, 'info', 'Creating the ZIP...');
-    try {
-      const entries: Record<string, Uint8Array> = {};
-      const used = new Set<string>();
-      for (const file of list.files) {
-        let name = file.name;
-        let n = 1;
-        while (used.has(name)) name = file.name.replace(/(\.[^.]*)?$/, `-${n++}$1`);
-        used.add(name);
-        entries[name] = new Uint8Array(await file.arrayBuffer());
-      }
-      const zipped = zipSync(entries, { level: 6 });
-      const base = nameInput.value.trim().replace(/[\\/:*?"<>|]+/g, '') || 'archive';
-      downloadBlob(`${base}.zip`, new Blob([zipped as BlobPart], { type: 'application/zip' }));
-      setStatus(statusMake, 'success', `Created ${base}.zip (${formatBytes(zipped.length)}).`);
-    } catch {
-      setStatus(statusMake, 'error', 'Could not create the ZIP. The files may be too large for this device.');
+  type Node = { name: string; dirs: Map<string, Node>; files: { name: string; path: string; size: number; csize?: number; enc?: boolean }[] };
+  const newNode = (name: string): Node => ({ name, dirs: new Map(), files: [] });
+  function build(items: { path: string; size: number; csize?: number; enc?: boolean }[]): Node {
+    const root = newNode('');
+    for (const it of items) {
+      const parts = it.path.split('/').filter(Boolean);
+      let n = root;
+      for (const p of parts.slice(0, -1)) { if (!n.dirs.has(p)) n.dirs.set(p, newNode(p)); n = n.dirs.get(p)!; }
+      if (parts.length) n.files.push({ name: parts[parts.length - 1], path: it.path, size: it.size, csize: it.csize, enc: it.enc });
     }
-    make.disabled = list.files.length === 0;
+    return root;
+  }
+  const extTag = (name: string) => { const s = document.createElement('span'); s.className = 'ext-tag'; s.textContent = ext(name).slice(0, 5) || 'file'; s.setAttribute('aria-hidden', 'true'); return s; };
+
+  type RowOpts = { check?: (path: string) => HTMLInputElement | null; onOpen?: (path: string) => void; onRemove?: (path: string) => void };
+  function renderTree(n: Node, opts: RowOpts, depth = 0): HTMLElement[] {
+    const out: HTMLElement[] = [];
+    for (const d of [...n.dirs.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+      const li = document.createElement('li');
+      const det = document.createElement('details');
+      det.open = depth < 2;
+      const sum = document.createElement('summary');
+      sum.textContent = `${d.name}/`;
+      const ul = document.createElement('ul');
+      ul.append(...renderTree(d, opts, depth + 1));
+      det.append(sum, ul);
+      li.append(det);
+      out.push(li);
+    }
+    for (const f of n.files.sort((a, b) => a.name.localeCompare(b.name))) {
+      const li = document.createElement('li');
+      li.className = 'frow';
+      li.dataset.path = f.path;
+      const box = opts.check?.(f.path);
+      const left = document.createElement('span');
+      left.className = 'kit-row';
+      if (box) left.append(box);
+      left.append(extTag(f.name));
+      const name = document.createElement(opts.onOpen ? 'button' : 'span');
+      name.className = 'fname';
+      name.textContent = f.name + (f.enc ? ' (locked)' : '');
+      if (opts.onOpen) { (name as HTMLButtonElement).type = 'button'; name.addEventListener('click', () => opts.onOpen!(f.path)); }
+      const size = document.createElement('span');
+      size.className = 'num';
+      size.textContent = formatBytes(f.size);
+      const packed = document.createElement('span');
+      packed.className = 'num';
+      packed.textContent = f.csize !== undefined ? (f.size ? `${Math.max(0, Math.round((1 - f.csize / f.size) * 100))}% saved` : '') : '';
+      const act = document.createElement('span');
+      if (opts.onRemove) {
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'icon-btn sm';
+        x.textContent = '×';
+        x.setAttribute('aria-label', `Remove ${f.path}`);
+        x.addEventListener('click', () => opts.onRemove!(f.path));
+        act.append(x);
+      }
+      li.append(left, name, size, packed, act);
+      out.push(li);
+    }
+    return out;
+  }
+
+  /* ---------- Create ---------- */
+  let picked: Picked[] = [];
+  function renderMake() {
+    const items = picked.map((p) => ({ path: p.path, size: p.file.size }));
+    $('make-tree').replaceChildren(...renderTree(build(items), { onRemove: (path) => { picked = picked.filter((p) => p.path !== path); renderMake(); } }));
+    const total = picked.reduce((n, p) => n + p.file.size, 0);
+    $('make-sum').textContent = picked.length ? `${picked.length} files, ${formatBytes(total)}` : '';
+    $<HTMLButtonElement>('make').disabled = !picked.length;
+    $<HTMLButtonElement>('clear-make').disabled = !picked.length;
+  }
+  fileDrop($('make-drop'), (list) => {
+    const have = new Set(picked.map((p) => p.path));
+    for (const p of list) {
+      let path = p.path;
+      let n = 1;
+      while (have.has(path)) path = p.path.replace(/(\.[^./]*)?$/, `-${n++}$1`);
+      have.add(path);
+      picked.push({ file: p.file, path });
+    }
+    clearStatus(status);
+    renderMake();
+  });
+  $('clear-make').addEventListener('click', () => { picked = []; $('make-result').replaceChildren(); renderMake(); });
+  $('make').addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('make');
+    btn.disabled = true;
+    setStatus(status, 'info', 'Packing your files…');
+    try {
+      const lvl = Number(level.value) as 0 | 6 | 9;
+      const entries: Zippable = {};
+      for (const p of picked) {
+        const skip = /\.(jpe?g|png|webp|avif|heic|gif|mp4|mov|webm|mp3|m4a|zip|gz|7z|rar|pdf|docx|xlsx|pptx)$/i.test(p.path);
+        entries[p.path] = [new Uint8Array(await p.file.arrayBuffer()), { level: skip ? 0 : lvl }];
+      }
+      const zipped = await new Promise<Uint8Array>((res, rej) => zipAsync(entries, { level: lvl }, (err, data) => (err ? rej(err) : res(data))));
+      const base = $<HTMLInputElement>('zipname').value.trim().replace(/[\\/:*?"<>|]+/g, '') || 'archive';
+      downloadBlob(`${base}.zip`, new Blob([zipped as BlobPart], { type: 'application/zip' }));
+      const before = picked.reduce((n, p) => n + p.file.size, 0);
+      const box = $('make-result');
+      box.replaceChildren();
+      const pill = document.createElement('span');
+      pill.className = 'kpill ok';
+      pill.textContent = `${base}.zip: ${formatBytes(before)} → ${formatBytes(zipped.length)} (${Math.max(0, Math.round((1 - zipped.length / Math.max(1, before)) * 100))}% smaller)`;
+      box.append(pill);
+      clearStatus(status);
+    } catch {
+      setStatus(status, 'error', 'Could not create the ZIP. The files may be too large for this device.');
+    }
+    btn.disabled = !picked.length;
   });
 
-  /* Open */
-  const statusOpen = document.getElementById('status-open')!;
-  const entriesEl = document.getElementById('entries')!;
+  /* ---------- Open ---------- */
+  let zipBytes: Uint8Array | null = null;
+  let entries: ZipEntry[] = [];
+  const checks = new Map<string, HTMLInputElement>();
+  let current = '';
 
-  setupDropzone(
-    document.getElementById('zone-open')!,
-    async ([file]) => {
-      entriesEl.replaceChildren();
-      setStatus(statusOpen, 'info', 'Reading the ZIP...');
-      try {
-        const files = unzipSync(new Uint8Array(await file.arrayBuffer()));
-        const names = Object.keys(files).filter((n) => !n.endsWith('/'));
-        if (names.length === 0) return setStatus(statusOpen, 'info', 'This ZIP is empty.');
-        for (const name of names.slice(0, 500)) {
-          const data = files[name];
-          const row = document.createElement('li');
-          row.className = 'file-row';
-          const info = document.createElement('div');
-          info.className = 'file-info';
-          const b = document.createElement('b');
-          b.textContent = name;
-          const meta = document.createElement('span');
-          meta.className = 'muted';
-          meta.textContent = formatBytes(data.length);
-          info.append(b, meta);
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'btn btn-secondary btn-sm';
-          btn.textContent = 'Download';
-          btn.addEventListener('click', () => downloadBlob(name.split('/').pop() || name, new Blob([data as BlobPart])));
-          row.append(info, btn);
-          entriesEl.append(row);
-        }
-        setStatus(statusOpen, 'success', `${names.length} ${names.length === 1 ? 'file' : 'files'} inside${names.length > 500 ? ' (showing the first 500)' : ''}.`);
-      } catch {
-        setStatus(statusOpen, 'error', 'This does not look like a ZIP file, or it is damaged or protected with a password.');
+  function extract(paths: string[]): Record<string, Uint8Array> {
+    const want = new Set(paths);
+    return unzipSync(zipBytes!, { filter: (f) => want.has(f.name) });
+  }
+
+  async function openZip(file: File) {
+    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const t = detectType(head);
+    if (t && /rar|7z|gz|bz2|xz|tar/.test(t.ext)) {
+      setStatus(status, 'error', `This is a ${t.name}. Only ZIP files can be opened here for now. Most systems can open ${t.ext.toUpperCase()} files with a free app such as 7-Zip or The Unarchiver.`);
+      return;
+    }
+    try {
+      zipBytes = new Uint8Array(await file.arrayBuffer());
+      entries = zipEntries(zipBytes).filter((e) => !e.dir);
+    } catch (e) {
+      return setStatus(status, 'error', (e as Error).message);
+    }
+    const locked = entries.filter((e) => e.encrypted).length;
+    const size = entries.reduce((n, e) => n + e.size, 0);
+    const csize = entries.reduce((n, e) => n + e.csize, 0);
+    kpis($('zip-kpis'), [
+      ['Files', entries.length],
+      ['Unpacked', formatBytes(size)],
+      ['Packed', formatBytes(csize)],
+      ['Saved', size ? `${Math.max(0, Math.round((1 - csize / size) * 100))}%` : '0%'],
+      ...(locked ? [['Locked files', locked, 'bad'] as [string, number, string]] : []),
+    ]);
+    if (locked) setStatus(status, 'error', `${locked} file(s) are password protected. They are listed, but cannot be opened here.`);
+    else clearStatus(status);
+    checks.clear();
+    $('open-tree').replaceChildren(
+      ...renderTree(build(entries.map((e) => ({ path: e.name, size: e.size, csize: e.csize, enc: e.encrypted }))), {
+        check: (path) => {
+          const c = document.createElement('input');
+          c.type = 'checkbox';
+          c.checked = !entries.find((e) => e.name === path)?.encrypted;
+          c.disabled = !!entries.find((e) => e.name === path)?.encrypted;
+          c.setAttribute('aria-label', `Select ${path}`);
+          c.addEventListener('change', updateSel);
+          checks.set(path, c);
+          return c;
+        },
+        onOpen: preview,
+      }),
+    );
+    $('sel-bar').hidden = false;
+    updateSel();
+  }
+
+  function selected() { return [...checks].filter(([, c]) => c.checked).map(([p]) => p); }
+  function updateSel() {
+    const n = selected().length;
+    $('extract').querySelector('span')!.textContent = n === 1 ? 'Download 1 file' : `Download ${n} files as ZIP`;
+    $<HTMLButtonElement>('extract').disabled = !n;
+    $<HTMLInputElement>('all').checked = n === [...checks.values()].filter((c) => !c.disabled).length;
+  }
+  $('all').addEventListener('change', () => { checks.forEach((c) => { if (!c.disabled) c.checked = $<HTMLInputElement>('all').checked; }); updateSel(); });
+  $('extract').addEventListener('click', () => {
+    const paths = selected();
+    try {
+      const out = extract(paths);
+      if (paths.length === 1) {
+        const p = paths[0];
+        downloadBlob(p.split('/').pop()!, new Blob([out[p] as BlobPart], { type: mimeFor(p) }));
+      } else {
+        downloadBlob('selected-files.zip', new Blob([unzipToZip(out) as BlobPart], { type: 'application/zip' }));
       }
-    },
-    (f) => /\.zip$/i.test(f.name) || f.type.includes('zip'),
-  );
+    } catch {
+      setStatus(status, 'error', 'Could not unpack those files.');
+    }
+  });
+  const unzipToZip = (files: Record<string, Uint8Array>) => zipSync(files, { level: 6 });
+
+  let objUrl = '';
+  function preview(path: string) {
+    current = path;
+    document.querySelectorAll('#open-tree .frow').forEach((r) => r.setAttribute('aria-current', String((r as HTMLElement).dataset.path === path)));
+    const box = $('preview');
+    $('pv-title').textContent = path.split('/').pop() || 'Preview';
+    $('pv-save').hidden = false;
+    const e = entries.find((x) => x.name === path);
+    if (e?.encrypted) { box.textContent = 'This file is password protected inside the ZIP, so it cannot be previewed.'; return; }
+    const data = extract([path])[path];
+    if (objUrl) URL.revokeObjectURL(objUrl);
+    if (isPreviewImage(path)) {
+      objUrl = URL.createObjectURL(new Blob([data as BlobPart], { type: mimeFor(path) }));
+      const img = document.createElement('img');
+      img.src = objUrl;
+      img.alt = path;
+      box.replaceChildren(img);
+    } else if (isPreviewText(path) || /^[\x09\x0a\x0d\x20-\x7e -￿]*$/.test(new TextDecoder().decode(data.subarray(0, 512)))) {
+      const text = new TextDecoder().decode(data.subarray(0, 200_000));
+      box.textContent = text + (data.length > 200_000 ? '\n…' : '');
+    } else {
+      box.textContent = `No preview for this kind of file (${formatBytes(data.length)}). Use Save this file.`;
+    }
+  }
+  $('pv-save').addEventListener('click', () => {
+    if (!current) return;
+    const data = extract([current])[current];
+    downloadBlob(current.split('/').pop()!, new Blob([data as BlobPart], { type: mimeFor(current) }));
+  });
+  fileDrop($('open-drop'), ([p]) => openZip(p.file));
+
 </script>

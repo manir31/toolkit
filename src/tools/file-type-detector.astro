@@ -1,34 +1,131 @@
 ---
 import Icon from '../components/Icon.astro';
+import FileWorkbench from '../components/kit/FileWorkbench.astro';
+import '../styles/kit.css';
 ---
 
-<div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" multiple aria-label="Choose files" />
-  <Icon name="scan-search" size={32} />
-  <b>Drop files here or tap to choose</b>
-  <span class="muted">Find out what a file really is, whatever its name says. Nothing is uploaded.</span>
-</div>
-<div id="work" hidden>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Details table"><table class="data-table"><thead><tr><th scope="col">File</th><th scope="col">Real type</th><th scope="col">Name says</th><th scope="col">Match</th></tr></thead><tbody id="rows"></tbody></table></div>
+<FileWorkbench id="drop" title="Drop files or a folder here" folders hint="Find out what each file really is, whatever its name says. Nothing is uploaded." />
+
+<div id="work" class="fw-work" hidden>
+  <div id="alerts" style="display:grid;gap:var(--space-2)"></div>
+  <div class="dk-kpis" id="kpis"></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Results for each file">
+    <table class="data-table dk-table">
+      <thead><tr><th scope="col">File</th><th scope="col">Real type</th><th scope="col">Name says</th><th scope="col">Result</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="kit-card">
+    <div class="kit-row between">
+      <h2 class="kit-title" id="hex-title">Magic bytes</h2>
+      <span class="kit-hint" id="hex-name">Press Bytes on a row to see its first bytes.</span>
+    </div>
+    <pre class="hexdump" id="hex" tabindex="0" role="region" aria-labelledby="hex-title"></pre>
+    <p class="kit-hint" id="hex-note"></p>
+  </div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { setupDropzone, setStatus } from '../scripts/tool-utils';
-  import { headBytes, detectType, looksLikeText, ext } from '../scripts/file-utils';
+  import { fileDrop } from '../scripts/files-kit-ui';
+  import { deepDetect, extMatch, hexDump, type Detected, type Picked } from '../scripts/files-kit';
+  import { looksLikeText, ext } from '../scripts/file-utils';
+  import { kpis } from '../scripts/data-kit';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
+
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const same = (real: string, e: string) => real === e || (real === 'jpg' && e === 'jpeg') || (real === 'zip' && /^(docx|xlsx|pptx|jar|apk|epub|odt|ods)$/.test(e)) || (real === 'mp4' && /^(m4v|mov|m4a)$/.test(e)) || (real === 'html' && e === 'htm') || (real === 'tif' && e === 'tiff') || (real === 'doc' && /^(xls|ppt)$/.test(e));
-  setupDropzone($('zone'), async (files) => {
-    const tb = $('rows'); tb.replaceChildren();
-    for (const f of files) {
-      const head = await headBytes(f, 600), found = detectType(head), e = ext(f.name);
-      const real = found ? found.name : looksLikeText(head) ? 'Plain text' : 'Not recognised';
-      const match = found?.ext ? (e ? (same(found.ext, e) ? 'yes' : 'NO') : 'no extension') : looksLikeText(head) && !found ? 'text' : 'cannot tell';
-      const tr = document.createElement('tr');
-      [f.name, real, e ? '.' + e : 'none', match].forEach((v) => { const td = document.createElement('td'); td.style.wordBreak = 'break-all'; td.textContent = v; tr.append(td); });
-      tb.append(tr);
+  const status = $('status');
+  type Result = { p: Picked; type: Detected | null; head: Uint8Array; match: 'match' | 'mismatch' | 'unknown'; text: boolean };
+
+  const fixedName = (name: string, e: string) => (name.includes('.') ? name.replace(/\.[^.]*$/, `.${e}`) : `${name}.${e}`);
+  const saveFixed = (r: Result) => downloadBlob(fixedName(r.p.file.name, r.type!.ext), r.p.file);
+
+  function showHex(r: Result) {
+    $('hex-name').textContent = r.p.path;
+    $('hex').textContent = hexDump(r.head.subarray(0, 64));
+    const sig = [...r.head.subarray(0, 8)].map((b) => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    $('hex-note').textContent = r.type ? `Starts with ${sig}, which is the signature of ${r.type.name}.` : `Starts with ${sig}. ${r.text ? 'It reads as plain text.' : 'No known signature.'}`;
+  }
+
+  async function run(list: Picked[]) {
+    setStatus(status, 'info', `Checking ${list.length} file${list.length === 1 ? '' : 's'}…`);
+    const results: Result[] = [];
+    for (const p of list.slice(0, 2000)) {
+      const { type, head } = await deepDetect(p.file);
+      const text = looksLikeText(head);
+      let match = extMatch(p.file.name, type);
+      if (!type && text && /^(txt|md|csv|tsv|log|ini|cfg|conf|yml|yaml|toml|js|ts|css|py|rb|go|rs|java|c|h|cpp|sql|srt|vtt)$/.test(ext(p.file.name))) match = 'match';
+      results.push({ p, type, head, match, text });
     }
+    const bad = results.filter((r) => r.match === 'mismatch' && r.type?.ext);
+    kpis($('kpis'), [
+      ['Files', results.length],
+      ['Names match', results.filter((r) => r.match === 'match').length, 'good'],
+      ['Wrong names', bad.length, bad.length ? 'bad' : 'good'],
+      ['Cannot tell', results.filter((r) => r.match === 'unknown').length],
+    ]);
+    const alerts = $('alerts');
+    alerts.replaceChildren(
+      ...bad.slice(0, 5).map((r) => {
+        const d = document.createElement('div');
+        d.className = 'alert-banner';
+        const b = document.createElement('b');
+        b.textContent = `Named ${r.p.file.name}, but its bytes say ${r.type!.name}.`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary btn-sm';
+        btn.textContent = `Download as .${r.type!.ext}`;
+        btn.addEventListener('click', () => saveFixed(r));
+        d.append(b, btn);
+        return d;
+      }),
+    );
+    if (!bad.length && results.length) {
+      const d = document.createElement('div');
+      d.className = 'alert-banner ok';
+      d.innerHTML = '<b>Every file name matches what is inside, or the type cannot be told from its bytes.</b>';
+      alerts.append(d);
+    }
+    const tb = $('rows');
+    tb.replaceChildren(
+      ...results.map((r) => {
+        const tr = document.createElement('tr');
+        const e = ext(r.p.file.name);
+        const real = r.type ? `${r.type.name}${r.type.detail ? ` (${r.type.detail})` : ''}` : r.text ? 'Plain text' : 'Not recognised';
+        const cells = [r.p.path, real, e ? `.${e}` : 'none'];
+        for (const v of cells) { const td = document.createElement('td'); td.textContent = v; td.style.whiteSpace = 'normal'; td.style.wordBreak = 'break-word'; tr.append(td); }
+        const res = document.createElement('td');
+        const pill = document.createElement('span');
+        pill.className = `kpill ${r.match === 'match' ? 'ok' : r.match === 'mismatch' ? 'bad' : 'info'}`;
+        pill.textContent = r.match === 'match' ? 'Matches' : r.match === 'mismatch' ? (e ? 'Wrong name' : 'No extension') : 'Cannot tell';
+        res.append(pill);
+        const act = document.createElement('td');
+        const row = document.createElement('div');
+        row.className = 'kit-row';
+        const hb = document.createElement('button');
+        hb.type = 'button';
+        hb.className = 'btn btn-ghost btn-sm';
+        hb.textContent = 'Bytes';
+        hb.setAttribute('aria-label', `Show the first bytes of ${r.p.file.name}`);
+        hb.addEventListener('click', () => showHex(r));
+        row.append(hb);
+        if (r.match === 'mismatch' && r.type?.ext) {
+          const fb = document.createElement('button');
+          fb.type = 'button';
+          fb.className = 'btn btn-secondary btn-sm';
+          fb.textContent = `Save as .${r.type.ext}`;
+          fb.addEventListener('click', () => saveFixed(r));
+          row.append(fb);
+        }
+        act.append(row);
+        tr.append(res, act);
+        return tr;
+      }),
+    );
     $('work').hidden = false;
-    setStatus($('status'), 'success', `Checked ${files.length} file${files.length === 1 ? '' : 's'}.`);
-  });
+    if (results[0]) showHex(bad[0] ?? results[0]);
+    setStatus(status, 'success', `Checked ${results.length} file${results.length === 1 ? '' : 's'}${list.length > 2000 ? ' (the first 2,000)' : ''}.`);
+  }
+
+  fileDrop($('drop'), run);
 </script>

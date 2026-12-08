@@ -1,155 +1,99 @@
 ---
 import Icon from '../components/Icon.astro';
+import DataWorkspace from '../components/kit/DataWorkspace.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
 ---
 
 <div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">CSV</label>
-      <div class="panel-actions">
-        <label class="btn btn-secondary btn-sm file-btn">
-          <Icon name="file-up" size={16} />Open file
-          <input type="file" id="file" class="sr-only" accept=".csv,.tsv,.txt,text/csv,text/plain" />
-        </label>
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
-      </div>
-    </div>
-    <textarea id="input" class="textarea" placeholder="name,age&#10;Asha,31&#10;Ravi,28"></textarea>
-  </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">JSON</label>
-      <div class="panel-actions">
+  <div class="kit-card"><DataWorkspace title="CSV" /></div>
+  <div class="kit-card dk-out">
+    <div class="dk-bar">
+      <h2 class="kit-title" id="out-title">JSON</h2>
+      <div class="kit-row">
         <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
         <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
       </div>
     </div>
-    <textarea id="output" class="textarea" readonly placeholder="The JSON appears here"></textarea>
+    <div class="dk-bar dk-opts">
+      <span class="kit-hint">Shape</span>
+      <Seg id="shape" name="shape" label="JSON shape" options={[['objects', 'Array of objects'], ['keyed', 'Keyed by first column'], ['array', '2D array'], ['ndjson', 'NDJSON']]} />
+    </div>
+    <div class="dk-bar dk-opts">
+      <span class="kit-hint">Indent</span>
+      <Seg id="indent" name="indent" label="Indent" value="2" options={[['2', '2 spaces'], ['4', '4 spaces'], ['tab', 'Tab'], ['0', 'Minify']]} />
+      <label class="field check"><input type="checkbox" id="types" checked /> Real numbers, true and false</label>
+    </div>
+    <pre id="output" tabindex="0" role="region" aria-labelledby="out-title"><code id="code"></code></pre>
+    <p class="kit-hint" id="out-note"></p>
   </div>
-</div>
-
-<div class="controls">
-  <label class="muted" for="delimiter">Separator</label>
-  <select id="delimiter" class="select">
-    <option value="auto">Detect automatically</option>
-    <option value=",">Comma</option>
-    <option value=";">Semicolon</option>
-    <option value="&#9;">Tab</option>
-    <option value="|">Pipe</option>
-  </select>
-  <label class="check"><input type="checkbox" id="header" checked />First row is the header</label>
-  <label class="check"><input type="checkbox" id="types" checked />Turn numbers and true or false into real values</label>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { copyText, downloadText, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { dataWorkspace } from '../scripts/data-workspace';
+  import { cast, highlightJson, fileSize, type Table } from '../scripts/data-kit';
+  import { seg } from '../scripts/kit';
+  import { copyText, downloadText, setStatus } from '../scripts/tool-utils';
 
-  const input = document.getElementById('input') as HTMLTextAreaElement;
-  const output = document.getElementById('output') as HTMLTextAreaElement;
-  const delimiter = document.getElementById('delimiter') as HTMLSelectElement;
-  const header = document.getElementById('header') as HTMLInputElement;
-  const types = document.getElementById('types') as HTMLInputElement;
-  const status = document.getElementById('status')!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const shape = seg($('shape'), () => render());
+  const indent = seg($('indent'), () => render());
+  const types = $<HTMLInputElement>('types');
+  let out = '';
 
-  function detect(text: string): string {
-    const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
-    let best = ',';
-    let max = 0;
-    for (const d of [',', ';', '\t', '|']) {
-      let count = 0;
-      let quoted = false;
-      for (const ch of firstLine) {
-        if (ch === '"') quoted = !quoted;
-        else if (ch === d && !quoted) count++;
+  function convert(t: Table): string {
+    const v = (s: string) => (types.checked ? cast(s) : s);
+    const sp = indent.value === 'tab' ? '\t' : Number(indent.value);
+    const obj = (r: string[]) => Object.fromEntries(t.headers.map((h, i) => [h, v(r[i] ?? '')]));
+    switch (shape.value) {
+      case 'keyed': {
+        const o: Record<string, unknown> = {};
+        for (const r of t.rows) {
+          const key = r[0] ?? '';
+          o[key] = Object.fromEntries(t.headers.slice(1).map((h, i) => [h, v(r[i + 1] ?? '')]));
+        }
+        return JSON.stringify(o, null, sp);
       }
-      if (count > max) {
-        max = count;
-        best = d;
-      }
+      case 'array':
+        return JSON.stringify([t.headers, ...t.rows.map((r) => r.map(v))], null, sp);
+      case 'ndjson':
+        return t.rows.map((r) => JSON.stringify(obj(r))).join('\n');
+      default:
+        return JSON.stringify(t.rows.map(obj), null, sp);
     }
-    return best;
   }
 
-  /** Reads CSV text into rows, handling quoted fields, doubled quotes and line breaks inside quotes. */
-  function parse(text: string, sep: string): string[][] {
-    const rows: string[][] = [];
-    let row: string[] = [];
-    let field = '';
-    let quoted = false;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (quoted) {
-        if (ch === '"') {
-          if (text[i + 1] === '"') {
-            field += '"';
-            i++;
-          } else quoted = false;
-        } else field += ch;
-      } else if (ch === '"') quoted = true;
-      else if (ch === sep) {
-        row.push(field);
-        field = '';
-      } else if (ch === '\n' || ch === '\r') {
-        if (ch === '\r' && text[i + 1] === '\n') i++;
-        row.push(field);
-        rows.push(row);
-        row = [];
-        field = '';
-      } else field += ch;
-    }
-    if (field !== '' || row.length) {
-      row.push(field);
-      rows.push(row);
-    }
-    return rows.filter((r) => !(r.length === 1 && r[0].trim() === ''));
-  }
+  const ws = dataWorkspace({
+    status,
+    example: `id,name,city,joined,active,score\n1,Asha Rao,Chennai,2024-03-14,true,92.5\n2,Ravi Kumar,"Bengaluru, KA",2023-11-02,false,78\n3,Meera Nair,Kochi,2025-01-20,true,\n4,"Sam ""The Rock"" Lee",Singapore,2022-07-09,true,88\n5,Lena Fischer,Berlin,2024-09-30,false,69.25`,
+    onChange: () => render(),
+  });
 
-  function typed(value: string): unknown {
-    if (!types.checked) return value;
-    const v = value.trim();
-    if (v === '') return value;
-    if (/^(true|false)$/i.test(v)) return v.toLowerCase() === 'true';
-    if (/^-?(0|[1-9]\d*)(\.\d+)?$/.test(v)) return Number(v);
-    return value;
-  }
-
-  function convert() {
-    const text = input.value;
-    if (!text.trim()) {
-      output.value = '';
-      clearStatus(status);
+  function render() {
+    const s = ws.state;
+    if (!s.table.headers.length) {
+      out = '';
+      $('code').textContent = '';
+      $('out-note').textContent = 'The JSON appears here as soon as there is data.';
       return;
     }
-    const sep = delimiter.value === 'auto' ? detect(text) : delimiter.value;
-    const rows = parse(text, sep);
-    let result: unknown;
-    if (header.checked) {
-      const names = rows[0].map((n, i) => n.trim() || `column${i + 1}`);
-      result = rows.slice(1).map((r) => Object.fromEntries(names.map((n, i) => [n, typed(r[i] ?? '')])));
-    } else {
-      result = rows.map((r) => r.map(typed));
+    if (shape.value === 'keyed') {
+      const keys = new Set(s.table.rows.map((r) => r[0]));
+      if (keys.size < s.table.rows.length) setStatus(status, 'info', `The first column has ${s.table.rows.length - keys.size} repeated value(s), so later rows replace earlier ones.`);
     }
-    output.value = JSON.stringify(result, null, 2);
-    const n = (result as unknown[]).length;
-    setStatus(status, 'success', `Converted ${n} ${n === 1 ? 'row' : 'rows'}.`);
+    out = convert(s.table);
+    $('code').innerHTML = highlightJson(out);
+    $('out-note').textContent = `${s.table.rows.length.toLocaleString()} records, ${fileSize(new Blob([out]).size)}.`;
   }
 
-  [input, delimiter, header, types].forEach((el) => el.addEventListener('input', convert));
-  document.getElementById('file')!.addEventListener('change', async (e) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    if (!f) return;
-    input.value = await f.text();
-    convert();
+  types.addEventListener('change', render);
+  $('copy').addEventListener('click', () => copyText(out, status));
+  $('download').addEventListener('click', () => {
+    if (!out) return setStatus(status, 'error', 'There is nothing to download yet.');
+    const nd = shape.value === 'ndjson';
+    downloadText(`${ws.name}.${nd ? 'ndjson' : 'json'}`, out, nd ? 'application/x-ndjson' : 'application/json');
   });
-  document.getElementById('copy')!.addEventListener('click', () => copyText(output.value, status));
-  document.getElementById('download')!.addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'Convert some CSV first.');
-    downloadText('data.json', output.value, 'application/json');
-  });
-  document.getElementById('clear')!.addEventListener('click', () => {
-    input.value = '';
-    convert();
-    input.focus();
-  });
+  render();
 </script>

@@ -1,104 +1,214 @@
 ---
 import Icon from '../components/Icon.astro';
+import SocialPreviewShell from '../components/kit/SocialPreviewShell.astro';
+import '../styles/kit.css';
+const tabs: [string, string][] = [['all', 'All'], ['fav', 'Pinned'], ['Clean', 'Clean'], ['Script', 'Script'], ['Gothic', 'Gothic'], ['Bubble', 'Bubble'], ['Decorative', 'Decorative']];
 ---
 
-<div class="panel">
-  <div class="panel-head">
-    <label for="text">Your text</label>
-    <div class="panel-actions">
-      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+<SocialPreviewShell>
+  <div class="studio">
+    <div class="studio-side">
+      <div class="kit-card">
+        <div class="kit-row between">
+          <label class="kit-title" for="text">Your post or bio</label>
+          <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+        </div>
+        <div class="fmt-bar" role="toolbar" aria-label="Format the selected text">
+          <button type="button" class="btn btn-secondary btn-sm" data-fmt="sansbold" title="Bold the selected text" aria-label="Bold"><b>B</b></button>
+          <button type="button" class="btn btn-secondary btn-sm" data-fmt="sansitalic" title="Italic for the selected text" aria-label="Italic"><i>I</i></button>
+          <button type="button" class="btn btn-secondary btn-sm" data-fmt="underline" title="Underline the selected text" aria-label="Underline"><u>U</u></button>
+          <button type="button" class="btn btn-secondary btn-sm" data-fmt="strike" title="Strike through the selected text" aria-label="Strikethrough"><s>S</s></button>
+          <button type="button" class="btn btn-secondary btn-sm" data-fmt="mono" title="Monospace for the selected text" aria-label="Monospace"><code>M</code></button>
+          <button type="button" class="btn btn-secondary btn-sm" id="strip" title="Turn styled letters back into plain text"><Icon name="remove-formatting" size={16} />Plain text</button>
+        </div>
+        <textarea id="text" class="textarea prose" style="min-height: 150px" placeholder="Type your caption, then select words and press B or I">Big news: our new tools are live.
+Free, private and fast, right in your browser.</textarea>
+        <p class="kit-hint">Select a few words, then press B, I, U, S or M. Only the selection changes. Press again to undo it.</p>
+        <div class="kit-row">
+          <button type="button" class="btn" id="copy-post"><Icon name="copy" size={16} />Copy post</button>
+          <span class="kit-hint" id="count"></span>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="kit-card">
+        <h2 class="kit-title">Live preview</h2>
+        <div class="feed" id="feed">
+          <div class="post-mock bio" id="bio-mock">
+            <div class="av" aria-hidden="true"></div>
+            <div class="who"><b id="bio-name"></b><small>@yourname</small></div>
+            <div class="body" id="bio-body"></div>
+          </div>
+          <div class="post-mock" id="post-mock">
+            <div class="ph"><div class="av" aria-hidden="true"></div><div class="who"><b>Your Name</b><small>@yourname · now</small></div></div>
+            <div class="body" id="post-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="studio-view">
+      <div class="kit-card">
+        <div class="kit-row between">
+          <h2 class="kit-title">Styles</h2>
+          <span class="kit-hint" id="style-count"></span>
+        </div>
+        <div class="style-tabs seg" role="radiogroup" aria-label="Style group">
+          {tabs.map(([v, t], i) => <label><input type="radio" name="sgroup" value={v} checked={i === 0} /><span>{t}</span></label>)}
+        </div>
+        <label class="field">Search styles<input id="search" class="input" type="search" placeholder="bold, script, bubble" autocomplete="off" /></label>
+        <p class="kit-hint">Shown with your selected text, or the whole box when nothing is selected. Star a style to pin it.</p>
+        <div class="style-list" id="styles"></div>
+      </div>
+      <p class="kit-hint">These are Unicode letters, so they paste into bios, captions and chats. Screen readers may read them letter by letter, so keep key words plain.</p>
     </div>
   </div>
-  <textarea id="text" class="textarea prose" style="min-height: 110px" placeholder="Type your name or caption">Hello world</textarea>
-  <p class="status" id="status" role="status" aria-live="polite"></p>
-</div>
-
-<div class="hash-list" id="styles" style="margin-top: var(--space-4)"></div>
-<p class="muted" style="margin-top: var(--space-4)">
-  These are Unicode characters, so they paste into bios, captions and chats. Some apps and screen readers cannot read them well, so keep important words in plain text.
-</p>
+</SocialPreviewShell>
 
 <script>
-  import { copyText, clearStatus } from '../scripts/tool-utils';
+  import { copyText, setStatus } from '../scripts/tool-utils';
+  import { STYLES, stripStyles, TEXT_SPECS, countFor } from '../scripts/social-kit';
 
-  type Style = { name: string; fn: (s: string) => string };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const text = $<HTMLTextAreaElement>('text');
+  const list = $('styles');
+  const search = $<HTMLInputElement>('search');
+  const status = $('status');
+  const shell = $('social-shell');
+  const FAV_KEY = 'pebblebox:fancy-pins';
+  const pins = new Set<string>(JSON.parse(localStorage.getItem(FAV_KEY) || '[]'));
+  const byId = new Map(STYLES.map((s) => [s.id, s]));
+  let lastSel: [number, number] = [0, 0];
 
-  const cp = (n: number) => String.fromCodePoint(n);
-  /** Maps A to Z, a to z and 0 to 9 onto Unicode blocks, with exceptions for letters that live elsewhere. */
-  function blocks(upper: number, lower: number, digit?: number, exceptions: Record<string, string> = {}) {
-    return (s: string) =>
-      [...s]
-        .map((ch) => {
-          if (exceptions[ch]) return exceptions[ch];
-          const c = ch.codePointAt(0)!;
-          if (c >= 65 && c <= 90) return cp(upper + c - 65);
-          if (c >= 97 && c <= 122) return cp(lower + c - 97);
-          if (digit !== undefined && c >= 48 && c <= 57) return cp(digit + c - 48);
-          return ch;
-        })
-        .join('');
-  }
-  const table = (from: string, to: string) => {
-    const map = new Map([...from].map((c, i) => [c, [...to][i]]));
-    return (s: string) => [...s].map((c) => map.get(c) ?? c).join('');
+  // Variant pages (bold or italic text generator) put their styles first.
+  const lead = location.pathname.includes('bold') ? 'bold' : location.pathname.includes('italic') ? 'italic' : '';
+  const ordered = lead ? [...STYLES].sort((a, b) => Number(b.id.includes(lead)) - Number(a.id.includes(lead))) : STYLES;
+
+  const group = () => document.querySelector<HTMLInputElement>('input[name="sgroup"]:checked')?.value ?? 'all';
+  const source = () => {
+    const [a, b] = lastSel;
+    const sel = a !== b ? text.value.slice(a, b) : text.value;
+    return stripStyles(sel) || 'Your text';
   };
-  const combine = (mark: string) => (s: string) => [...s].map((c) => (c === ' ' ? c : c + mark)).join('');
 
-  const flip = table(
-    'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,?!\'"_;',
-    'ɐqɔpǝɟƃɥᴉɾʞlɯuodbɹsʇnʌʍxʎz∀ᗺƆᗡƎℲ⅁HIſʞ˥WNOԀΌᴚS⊥∩ΛMX⅄Z0ƖᄅƐㄣϛ9ㄥ86˙\'¿¡,„‾؛',
-  );
+  /** Replaces the selection (or the whole text) with a styled copy, toggling off when already styled that way. */
+  function apply(id: string) {
+    const st = byId.get(id)!;
+    let [a, b] = [text.selectionStart, text.selectionEnd];
+    if (a === b) [a, b] = [0, text.value.length];
+    const part = text.value.slice(a, b);
+    const plain = stripStyles(part);
+    const next = st.fn(plain) === part ? plain : st.fn(plain);
+    text.setRangeText(next, a, b, 'select');
+    lastSel = [text.selectionStart, text.selectionEnd];
+    text.focus();
+    update();
+  }
 
-  const styles: Style[] = [
-    { name: 'Bold', fn: blocks(0x1d400, 0x1d41a, 0x1d7ce) },
-    { name: 'Italic', fn: blocks(0x1d434, 0x1d44e, undefined, { h: '\u210e' }) },
-    { name: 'Bold italic', fn: blocks(0x1d468, 0x1d482) },
-    { name: 'Script', fn: blocks(0x1d49c, 0x1d4b6, undefined, { B: 'ℬ', E: 'ℰ', F: 'ℱ', H: 'ℋ', I: 'ℐ', L: 'ℒ', M: 'ℳ', R: 'ℛ', e: 'ℯ', g: 'ℊ', o: 'ℴ' }) },
-    { name: 'Bold script', fn: blocks(0x1d4d0, 0x1d4ea) },
-    { name: 'Gothic', fn: blocks(0x1d504, 0x1d51e, undefined, { C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ' }) },
-    { name: 'Double struck', fn: blocks(0x1d538, 0x1d552, 0x1d7d8, { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' }) },
-    { name: 'Monospace', fn: blocks(0x1d670, 0x1d68a, 0x1d7f6) },
-    { name: 'Sans bold', fn: blocks(0x1d5d4, 0x1d5ee, 0x1d7ec) },
-    { name: 'Circled', fn: (s) => [...s].map((ch) => { const c = ch.codePointAt(0)!; if (c >= 65 && c <= 90) return cp(0x24b6 + c - 65); if (c >= 97 && c <= 122) return cp(0x24d0 + c - 97); if (c >= 49 && c <= 57) return cp(0x2460 + c - 49); if (c === 48) return '⓪'; return ch; }).join('') },
-    { name: 'Wide', fn: (s) => [...s].map((ch) => { const c = ch.codePointAt(0)!; if (c === 32) return '\u3000'; if (c >= 33 && c <= 126) return cp(0xff01 + c - 33); return ch; }).join('') },
-    { name: 'Small caps', fn: table('abcdefghijklmnopqrstuvwxyz', 'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ') },
-    { name: 'Upside down', fn: (s) => [...flip(s)].reverse().join('') },
-    { name: 'Underline', fn: combine('\u0332') },
-    { name: 'Strikethrough', fn: combine('\u0336') },
-  ];
-
-  const text = document.getElementById('text') as HTMLTextAreaElement;
-  const list = document.getElementById('styles')!;
-  const status = document.getElementById('status')!;
-  const outs: { el: HTMLElement; fn: Style['fn'] }[] = [];
-
-  for (const style of styles) {
-    const row = document.createElement('div');
-    row.className = 'hash-row';
-    const label = document.createElement('b');
-    label.textContent = style.name;
-    const out = document.createElement('span');
-    out.className = 'fancy-out';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn btn-secondary btn-sm';
-    btn.textContent = 'Copy';
-    btn.addEventListener('click', () => copyText(out.textContent || '', status));
-    row.append(label, out, btn);
-    list.append(row);
-    outs.push({ el: out, fn: style.fn });
+  function renderStyles() {
+    const q = search.value.trim().toLowerCase();
+    const g = group();
+    const sample = source();
+    list.replaceChildren();
+    let shown = 0;
+    for (const st of ordered) {
+      if (g === 'fav' && !pins.has(st.id)) continue;
+      if (g !== 'all' && g !== 'fav' && st.group !== g) continue;
+      if (q && !`${st.name} ${st.group}`.toLowerCase().includes(q)) continue;
+      shown++;
+      const row = document.createElement('div');
+      row.className = 'style-row';
+      const star = document.createElement('button');
+      star.type = 'button';
+      star.className = 'icon-btn sm star';
+      star.setAttribute('aria-pressed', String(pins.has(st.id)));
+      star.setAttribute('aria-label', `Pin ${st.name}`);
+      star.innerHTML = pins.has(st.id) ? '★' : '☆';
+      star.addEventListener('click', () => {
+        if (pins.has(st.id)) pins.delete(st.id);
+        else pins.add(st.id);
+        localStorage.setItem(FAV_KEY, JSON.stringify([...pins]));
+        renderStyles();
+      });
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = st.name;
+      const out = document.createElement('output');
+      out.textContent = st.fn(sample);
+      const wrap = document.createElement('div');
+      wrap.style.minWidth = '0';
+      wrap.append(name, document.createElement('br'), out);
+      const use = document.createElement('button');
+      use.type = 'button';
+      use.className = 'btn btn-ghost btn-sm';
+      use.textContent = 'Apply';
+      use.setAttribute('aria-label', `Apply ${st.name} to the text`);
+      use.addEventListener('click', () => {
+        text.setSelectionRange(...lastSel);
+        apply(st.id);
+      });
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'btn btn-secondary btn-sm';
+      copy.textContent = 'Copy';
+      copy.setAttribute('aria-label', `Copy ${st.name}`);
+      copy.addEventListener('click', () => copyText(out.textContent || '', status));
+      row.append(star, wrap, use, copy);
+      list.append(row);
+    }
+    if (!shown) list.innerHTML = `<p class="kit-hint">${g === 'fav' ? 'No pinned styles yet. Press the star next to a style.' : 'No style matches that search.'}</p>`;
+    $('style-count').textContent = `${shown} of ${STYLES.length} styles`;
   }
 
   function update() {
-    const value = text.value || 'Your text';
-    for (const o of outs) o.el.textContent = o.fn(value);
-    clearStatus(status);
+    const v = text.value;
+    const lines = v.split('\n');
+    $('bio-name').textContent = stripStyles(lines[0] || 'Your Name').slice(0, 30) || 'Your Name';
+    $('bio-body').textContent = v || 'Your bio';
+    $('post-body').textContent = v || 'Your post';
+    const ig = TEXT_SPECS.find((s) => s.id === 'instagram')!;
+    const x = TEXT_SPECS.find((s) => s.id === 'x')!;
+    $('count').textContent = `${countFor(x, v).count} of 280 on X, ${countFor(ig, v).count} of 150 for an Instagram bio`;
+    renderStyles();
   }
-  text.addEventListener('input', update);
-  document.getElementById('clear')!.addEventListener('click', () => {
-    text.value = '';
-    update();
-    text.focus();
+
+  const syncSel = () => {
+    lastSel = [text.selectionStart, text.selectionEnd];
+    renderStyles();
+  };
+  text.addEventListener('input', () => { lastSel = [text.selectionStart, text.selectionEnd]; update(); });
+  text.addEventListener('select', syncSel);
+  text.addEventListener('keyup', syncSel);
+  text.addEventListener('mouseup', syncSel);
+  document.querySelectorAll<HTMLButtonElement>('[data-fmt]').forEach((b) =>
+    b.addEventListener('mousedown', (e) => e.preventDefault()),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-fmt]').forEach((b) => b.addEventListener('click', () => apply(b.dataset.fmt!)));
+  text.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'b' || k === 'i') {
+      e.preventDefault();
+      apply(k === 'b' ? 'sansbold' : 'sansitalic');
+    }
   });
+  $('strip').addEventListener('click', () => {
+    let [a, b] = [text.selectionStart, text.selectionEnd];
+    if (a === b) [a, b] = [0, text.value.length];
+    text.setRangeText(stripStyles(text.value.slice(a, b)), a, b, 'select');
+    update();
+    setStatus(status, 'info', 'Turned styled letters back into plain text.');
+  });
+  $('copy-post').addEventListener('click', () => copyText(text.value, status));
+  $('clear').addEventListener('click', () => { text.value = ''; lastSel = [0, 0]; update(); text.focus(); });
+  search.addEventListener('input', renderStyles);
+  document.querySelectorAll<HTMLInputElement>('input[name="sgroup"]').forEach((r) => r.addEventListener('change', renderStyles));
+  const applyDevice = () => {
+    const d = shell.dataset.device ?? 'mobile';
+    $('feed').className = `feed ${d === 'desktop' ? 'feed-desktop' : 'feed-phone'}`;
+    $('feed').style.justifySelf = 'center';
+  };
+  shell.addEventListener('social-filter', applyDevice);
+  applyDevice();
   update();
 </script>

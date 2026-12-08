@@ -1,108 +1,111 @@
 ---
 import Icon from '../components/Icon.astro';
+import DataWorkspace from '../components/kit/DataWorkspace.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
 ---
 
-<div class="field-grid">
-  <label class="field">Table name
-    <input id="tn" class="input" type="text" value="people" placeholder="" autocomplete="off" spellcheck="false" />
-  </label>
-  <label class="field">Separator
-    <select id="d" class="select"><option value=",">Comma</option><option value=";">Semicolon</option><option value="t">Tab</option></select>
-  </label>
-</div>
 <div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">CSV</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
-      </div>
-    </div>
-    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
-  </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">SQL</label>
-      <div class="panel-actions">
+  <div class="kit-card"><DataWorkspace title="CSV" /></div>
+  <div class="kit-card dk-out">
+    <div class="dk-bar">
+      <h2 class="kit-title" id="out-title">SQL</h2>
+      <div class="kit-row">
         <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download .sql</button>
       </div>
     </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+    <div class="dk-bar dk-opts">
+      <span class="kit-hint">Database</span>
+      <Seg id="dialect" name="dialect" label="Database" options={[['mysql', 'MySQL'], ['postgres', 'PostgreSQL'], ['sqlite', 'SQLite'], ['mssql', 'SQL Server']]} />
+    </div>
+    <div class="kit-grid2">
+      <label class="field">Table name<input id="tn" class="input mono" type="text" value="people" autocomplete="off" spellcheck="false" /></label>
+      <label class="field">Rows per INSERT<input id="batch" class="input" type="number" min="1" max="1000" value="100" inputmode="numeric" /></label>
+    </div>
+    <div class="kit-row">
+      <label class="field check"><input id="ddl" type="checkbox" checked /> Add CREATE TABLE</label>
+      <label class="field check"><input id="multi" type="checkbox" checked /> Batch rows into one INSERT</label>
+      <label class="field check"><input id="tx" type="checkbox" /> Wrap in a transaction</label>
+    </div>
+    <pre id="output" tabindex="0" role="region" aria-labelledby="out-title"><code id="code"></code></pre>
   </div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { dataWorkspace } from '../scripts/data-workspace';
+  import { columnType, isNumber, type ColType } from '../scripts/data-kit';
+  import { seg } from '../scripts/kit';
+  import { copyText, downloadText, setStatus } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = $<HTMLTextAreaElement>('input');
-  const output = $<HTMLTextAreaElement>('output');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
-  function parseCsv(text: string, d: string): string[][] {
-    const rows: string[][] = []; let row: string[] = [], cur = '', q = false;
-    for (let i = 0; i < text.length; i++) {
-      const c = text[i];
-      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-      else if (c === '"') q = true;
-      else if (c === d) { row.push(cur); cur = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
-      else cur += c;
+  const dialect = seg($('dialect'), () => render());
+  let sql = '';
+
+  const quoteId = (name: string) => {
+    const d = dialect.value;
+    if (d === 'mysql') return '`' + name.replace(/`/g, '``') + '`';
+    if (d === 'mssql') return '[' + name.replace(/]/g, ']]') + ']';
+    return '"' + name.replace(/"/g, '""') + '"';
+  };
+  const sqlType = (t: ColType, values: string[]) => {
+    const d = dialect.value;
+    if (t === 'number') {
+      const ints = values.filter((v) => v.trim()).every((v) => /^[-+]?\d+$/.test(v.trim()));
+      if (ints) return d === 'sqlite' ? 'INTEGER' : 'BIGINT';
+      return d === 'sqlite' ? 'REAL' : d === 'postgres' ? 'NUMERIC' : 'DECIMAL(18,6)';
     }
-    if (cur || row.length) { row.push(cur); rows.push(row); }
-    return rows.filter((r) => r.some((x) => x.trim() !== ''));
-  }
-  const sqlv = (v: any) => (v === null || v === undefined || v === '' ? 'NULL' : typeof v === 'number' || typeof v === 'boolean' ? String(v) : /^-?\d+(\.\d+)?$/.test(String(v)) ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
-  async function transform(text: string): Promise<string> {
-    const r = parseCsv(text, val('d') === 't' ? '\t' : val('d'));
-    if (r.length < 2) return '';
-    const h = r[0].map((x) => x.trim());
-    return r.slice(1).map((row) => `INSERT INTO ${val('tn') || 'my_table'} (${h.join(', ')}) VALUES (${h.map((_, i) => sqlv(row[i] === undefined ? '' : row[i].trim())).join(', ')});`).join('\n');
+    if (t === 'boolean') return d === 'mysql' ? 'TINYINT(1)' : d === 'mssql' ? 'BIT' : d === 'sqlite' ? 'INTEGER' : 'BOOLEAN';
+    if (t === 'date') return d === 'sqlite' ? 'TEXT' : values.some((v) => /\d{2}:\d{2}/.test(v)) ? (d === 'mssql' ? 'DATETIME2' : 'TIMESTAMP') : 'DATE';
+    const max = Math.max(1, ...values.map((v) => v.length));
+    if (d === 'sqlite') return 'TEXT';
+    if (max > 255) return d === 'mssql' ? 'NVARCHAR(MAX)' : 'TEXT';
+    return d === 'mssql' ? `NVARCHAR(${Math.max(50, max)})` : `VARCHAR(${Math.max(50, max)})`;
+  };
+  const lit = (v: string, t: ColType) => {
+    const s = v.trim();
+    if (s === '' || /^null$/i.test(s)) return 'NULL';
+    if (t === 'number' && isNumber(s)) return s.replace(/,/g, '');
+    if (t === 'boolean') {
+      const yes = /^(true|yes)$/i.test(s);
+      return dialect.value === 'postgres' ? (yes ? 'TRUE' : 'FALSE') : yes ? '1' : '0';
+    }
+    const q = `'${v.replace(/'/g, "''")}'`;
+    return dialect.value === 'mssql' ? 'N' + q : q;
+  };
+
+  function render() {
+    const t = ws.state.table;
+    if (!t.headers.length) { sql = ''; $('code').textContent = ''; return; }
+    const name = quoteId($<HTMLInputElement>('tn').value.trim() || 'my_table');
+    const types = t.headers.map((_, i) => columnType(t.rows.map((r) => r[i] ?? '')));
+    const cols = t.headers.map(quoteId).join(', ');
+    const parts: string[] = [];
+    if ($<HTMLInputElement>('tx').checked) parts.push(dialect.value === 'mssql' ? 'BEGIN TRANSACTION;' : dialect.value === 'mysql' ? 'START TRANSACTION;' : 'BEGIN;');
+    if ($<HTMLInputElement>('ddl').checked) {
+      parts.push(`CREATE TABLE ${name} (\n${t.headers.map((h, i) => `  ${quoteId(h)} ${sqlType(types[i], t.rows.map((r) => r[i] ?? ''))}`).join(',\n')}\n);`);
+    }
+    const values = t.rows.map((r) => `(${t.headers.map((_, i) => lit(r[i] ?? '', types[i])).join(', ')})`);
+    if ($<HTMLInputElement>('multi').checked) {
+      const size = Math.max(1, Math.min(dialect.value === 'mssql' ? 1000 : 10000, Number($<HTMLInputElement>('batch').value) || 100));
+      for (let i = 0; i < values.length; i += size) parts.push(`INSERT INTO ${name} (${cols}) VALUES\n  ${values.slice(i, i + size).join(',\n  ')};`);
+    } else parts.push(values.map((v) => `INSERT INTO ${name} (${cols}) VALUES ${v};`).join('\n'));
+    if ($<HTMLInputElement>('tx').checked) parts.push('COMMIT;');
+    sql = parts.join('\n\n');
+    $('code').textContent = sql.length > 150_000 ? sql.slice(0, 150_000) + '\n…' : sql;
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
-    }
-  }
-
-  input.addEventListener('input', update);
-  ['tn', 'd'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
+  const ws = dataWorkspace({
+    status,
+    example: `id,name,email,signed_up,active,balance\n1,Asha Rao,asha@example.com,2024-03-14,true,120.5\n2,Ravi O'Neil,ravi@example.com,2023-11-02,false,0\n3,Meera Nair,,2025-01-20,true,42`,
+    onChange: () => render(),
   });
-  $('example')!.addEventListener('click', () => {
-    input.value = "id,name,city\n1,Ada,London\n2,Grace,\"New York, NY\"";
-    update();
-  });
-  $('copy').addEventListener('click', () => copyText(output.value, status));
+  ['tn', 'batch', 'ddl', 'multi', 'tx'].forEach((id) => $(id).addEventListener('input', render));
+  $('copy').addEventListener('click', () => copyText(sql, status));
   $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('insert.sql', output.value);
+    if (!sql) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText(`${ws.name}.sql`, sql, 'application/sql');
   });
-  $('clear').addEventListener('click', () => {
-    input.value = '';
-    update();
-    input.focus();
-  });
-  update();
 </script>

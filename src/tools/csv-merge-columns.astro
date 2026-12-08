@@ -1,126 +1,151 @@
 ---
 import Icon from '../components/Icon.astro';
+import DataWorkspace from '../components/kit/DataWorkspace.astro';
+import '../styles/kit.css';
 ---
 
-<div class="field-grid">
-  <label class="field">CSV separator
-    <select id="del" class="select"><option value="comma">Comma ( , )</option><option value="semi">Semicolon ( ; )</option><option value="tab">Tab</option><option value="pipe">Pipe ( | )</option></select>
-  </label>
-  <label class="field">Column numbers to join
-    <input id="cols" class="input" type="text" value="1,2" />
-  </label>
-  <label class="field">Put between them
-    <input id="sep" class="input" type="text" value=" " />
-  </label>
-  <label class="field check"><input id="hdr" type="checkbox" checked /> First row is a header</label>
-  <label class="field check"><input id="drop" type="checkbox" checked /> Remove the original columns</label>
-</div>
 <div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">CSV</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
-      </div>
+  <div class="kit-card"><DataWorkspace title="CSV" /></div>
+  <div class="kit-card">
+    <div class="kit-row between">
+      <h2 class="kit-title" id="pick-title">Columns to merge</h2>
+      <span class="kit-hint">Click in the order you want. Drag, or Alt + arrows, to reorder.</span>
     </div>
-    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
-  </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">Result</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
-      </div>
+    <div class="col-chips" id="cols" role="group" aria-labelledby="pick-title"><span class="kit-hint">Add data to see its columns.</span></div>
+    <div class="kit-grid2">
+      <label class="field">Put between them
+        <input id="sep" class="input mono" type="text" value=" " autocomplete="off" spellcheck="false" />
+      </label>
+      <label class="field">New column name
+        <input id="name" class="input" type="text" placeholder="Made from the merged names" autocomplete="off" />
+      </label>
     </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+    <div class="kit-row">
+      <label class="field check"><input id="drop" type="checkbox" checked /> Remove the merged columns</label>
+      <label class="field check"><input id="skip" type="checkbox" checked /> Skip empty cells</label>
+    </div>
   </div>
+</div>
+
+<div class="kit-card" style="margin-top: var(--space-5)">
+  <div class="dk-bar">
+    <h2 class="kit-title">Result <span class="kpill warn">source</span> <span class="kpill ok">new</span></h2>
+    <div class="kit-row">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy CSV</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download CSV</button>
+    </div>
+  </div>
+  <div id="result" class="dk-table-box"></div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { dataWorkspace } from '../scripts/data-workspace';
+  import { renderTable, toCsv, type Table } from '../scripts/data-kit';
+  import { copyText, downloadText, setStatus, clearStatus } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = $<HTMLTextAreaElement>('input');
-  const output = $<HTMLTextAreaElement>('output');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
-  function parseCsv(text: string, d = ','): string[][] {
-    const rows: string[][] = []; let row: string[] = [], cur = '', q = false;
-    for (let i = 0; i < text.length; i++) {
-      const c = text[i];
-      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-      else if (c === '"') q = true;
-      else if (c === d) { row.push(cur); cur = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
-      else cur += c;
-    }
-    if (cur || row.length) { row.push(cur); rows.push(row); }
-    return rows.filter((r) => r.some((x) => x.trim() !== ''));
-  }
-  const q = (c: string, d = ',') => (c.includes(d) || /["\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
-  const toCsv = (rows: string[][], d = ',') => rows.map((r) => r.map((c) => q(c, d)).join(d)).join('\n');
-  const delim = (v: string) => (v === 'tab' ? '\t' : v === 'semi' ? ';' : v === 'pipe' ? '|' : v === 'space' ? ' ' : ',');
-  async function transform(text: string): Promise<string> {
-    const d = delim(val('del')), rows = parseCsv(text, d);
-    const idx = val('cols').split(',').map((x) => Number(x.trim()) - 1).filter((n) => n >= 0);
-    if (idx.length < 2) throw new Error('Type at least two column numbers, like 1,2.');
-    const first = Math.min(...idx);
-    const out = rows.map((r, i) => {
-      const joined = idx.map((n) => r[n] ?? '').join(val('sep'));
-      const merged = chk('hdr') && i === 0 ? idx.map((n) => r[n] ?? '').join(val('sep').trim() || ' ') : joined;
-      const rest = r.filter((_, k) => !chk('drop') || !idx.includes(k));
-      const at = chk('drop') ? r.slice(0, first).filter((_, k) => !idx.includes(k)).length : r.length;
-      return chk('drop') ? [...rest.slice(0, at), merged, ...rest.slice(at)] : [...r, merged];
-    });
-    return toCsv(out, d);
+  let picked: number[] = [];
+  let headers: string[] = [];
+  let csv = '';
+
+  function chips() {
+    const box = $('cols');
+    if (!headers.length) return;
+    // Chosen columns first (in merge order), then the rest.
+    const orderList = [...picked, ...headers.map((_, i) => i).filter((i) => !picked.includes(i))];
+    box.replaceChildren(
+      ...orderList.map((i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'col-chip';
+        const n = picked.indexOf(i);
+        b.setAttribute('aria-pressed', String(n >= 0));
+        b.draggable = n >= 0;
+        b.dataset.i = String(i);
+        b.innerHTML = n >= 0 ? `<span class="ord" aria-hidden="true">${n + 1}</span><span></span>` : '<span></span>';
+        b.lastElementChild!.textContent = headers[i];
+        const refocus = () => (box.querySelector(`[data-i="${i}"]`) as HTMLElement)?.focus();
+        b.addEventListener('click', () => {
+          picked = n >= 0 ? picked.filter((x) => x !== i) : [...picked, i];
+          chips(); run(); refocus();
+        });
+        b.addEventListener('keydown', (e) => {
+          if (!e.altKey || n < 0 || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+          e.preventDefault();
+          const j = n + (e.key === 'ArrowRight' ? 1 : -1);
+          if (j < 0 || j >= picked.length) return;
+          [picked[n], picked[j]] = [picked[j], picked[n]];
+          chips(); run(); refocus();
+        });
+        b.addEventListener('dragstart', (e) => e.dataTransfer!.setData('text/x-i', String(i)));
+        b.addEventListener('dragover', (e) => e.preventDefault());
+        b.addEventListener('drop', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const from = Number(e.dataTransfer!.getData('text/x-i'));
+          if (!picked.includes(from) || n < 0 || from === i) return;
+          picked.splice(picked.indexOf(from), 1);
+          picked.splice(picked.indexOf(i), 0, from);
+          chips(); run();
+        });
+        return b;
+      }),
+    );
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+  function run() {
+    const t = ws.state.table;
+    if (!t.headers.length) { $('result').replaceChildren(); csv = ''; return; }
+    if (picked.length < 2) {
+      csv = '';
+      $('result').innerHTML = '<p class="kit-hint">Pick at least two columns above.</p>';
+      return;
     }
+    clearStatus(status);
+    const sep = $<HTMLInputElement>('sep').value;
+    const skip = $<HTMLInputElement>('skip').checked;
+    const drop = $<HTMLInputElement>('drop').checked;
+    const name = $<HTMLInputElement>('name').value.trim() || picked.map((i) => t.headers[i]).join(' ');
+    const first = Math.min(...picked);
+    const merged = t.rows.map((r) => picked.map((i) => r[i] ?? '').filter((v) => !skip || v.trim() !== '').join(sep));
+    let out: Table;
+    const mark: Record<number, string> = {};
+    if (drop) {
+      const keepIdx = t.headers.map((_, i) => i).filter((i) => !picked.includes(i));
+      const at = keepIdx.filter((i) => i < first).length;
+      const heads = keepIdx.map((i) => t.headers[i]);
+      heads.splice(at, 0, name);
+      out = { headers: heads, rows: t.rows.map((r, ri) => { const row = keepIdx.map((i) => r[i] ?? ''); row.splice(at, 0, merged[ri]); return row; }) };
+      mark[at] = 'new';
+    } else {
+      out = { headers: [...t.headers, name], rows: t.rows.map((r, ri) => [...r, merged[ri]]) };
+      picked.forEach((i) => (mark[i] = 'src'));
+      mark[t.headers.length] = 'new';
+    }
+    renderTable($('result'), out, { mark, caption: 'Result after merging' });
+    csv = toCsv([out.headers, ...out.rows], ws.state.delimiter);
   }
 
-  input.addEventListener('input', update);
-  ['del', 'cols', 'sep', 'hdr', 'drop'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
+  const ws = dataWorkspace({
+    status,
+    example: `first,middle,last,city\nAda,,Lovelace,London\nAlan,Mathison,Turing,Wilmslow\nGrace,Brewster,Hopper,New York`,
+    tableOpts: () => Object.fromEntries([['mark', Object.fromEntries(picked.map((i) => [i, 'src']))]]),
+    onChange: (s) => {
+      if (s.table.headers.join('\u0001') !== headers.join('\u0001')) {
+        headers = s.table.headers;
+        picked = headers.length >= 2 && s.name === 'example' ? [0, 1, 2] : picked.filter((i) => i < headers.length);
+      }
+      chips();
+      run();
+    },
   });
-  $('example')!.addEventListener('click', () => {
-    input.value = `first,last,city
-Ada,Lovelace,London
-Alan,Turing,Wilmslow
-`;
-    update();
-  });
-  $('copy').addEventListener('click', () => copyText(output.value, status));
+
+  ['sep', 'name', 'drop', 'skip'].forEach((id) => $(id).addEventListener('input', run));
+  $('copy').addEventListener('click', () => copyText(csv, status));
   $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('csv-merged.csv', output.value);
+    if (!csv) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText(`${ws.name}-merged.csv`, csv, 'text/csv');
   });
-  $('clear').addEventListener('click', () => {
-    input.value = '';
-    update();
-    input.focus();
-  });
-  update();
 </script>

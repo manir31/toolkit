@@ -1,6 +1,7 @@
 // Search friendly pages for tools that already exist under another name.
-// Each row: slug, page name, short description, slug of the tool whose screen it reuses.
-export const aliasDefs: [string, string, string, string][] = [
+// Each row: slug, page name, short description, slug of the tool whose screen it reuses,
+// and optionally a category to list it in (to cross list a tool in a second category).
+export const aliasDefs: [string, string, string, string, string?][] = [
   // Images
   ['add-caption', 'Add Caption to Image', 'Put a caption on a photo, in the font and colour you pick.', 'add-text-to-image'],
   ['batch-compress', 'Batch Image Compressor', 'Make many pictures smaller at once and download them together.', 'image-compressor'],
@@ -116,7 +117,7 @@ export const aliasDefs: [string, string, string, string][] = [
   // Developer
   ['unix-timestamp', 'Unix Timestamp Converter', 'Change a Unix time to a date and back.', 'timestamp-converter'],
   ['sql-insert-generator', 'SQL Insert Generator', 'Make SQL insert lines from a table of data.', 'csv-to-sql-insert'],
-  ['csv-to-sql', 'CSV to SQL', 'Turn CSV rows into SQL.', 'csv-to-sql-insert'],
+  ['csv-to-sql', 'CSV to SQL', 'Turn CSV rows into CREATE TABLE and INSERT statements.', 'csv-to-sql-insert', 'data'],
   ['json-to-sql', 'JSON to SQL', 'Turn JSON records into SQL insert lines.', 'json-to-sql-insert'],
   ['json-sort-keys', 'JSON Sort Keys', 'Put the keys of a JSON file in order.', 'json-sorter'],
   ['json-viewer', 'JSON Viewer', 'Read JSON in a clean, indented layout.', 'json-formatter'],
@@ -174,4 +175,8 @@ export const aliasDefs: [string, string, string, string][] = [
   ['receipt-generator', 'Receipt Generator', 'Create a payment receipt and download it as a PDF.', 'invoice-generator'],
   ['quote-generator', 'Quote Generator', 'Make a price quote for a client and download it as a PDF.', 'invoice-generator'],
   ['purchase-order-generator', 'Purchase Order Generator', 'Create a purchase order and download it as a PDF.', 'invoice-generator'],
+  ['instagram-profile-picture-maker', 'Instagram Profile Picture Maker', 'Crop a photo into a round profile picture that fits Instagram, X and LinkedIn.', 'profile-picture-maker', 'social'],
+  ['circle-profile-picture', 'Circle Profile Picture', 'Cut any photo into a clean circle for your social profile.', 'circle-crop', 'social'],
+  ['instagram-grid-maker', 'Instagram Grid Maker', 'Split one picture into tiles for a seamless Instagram profile grid.', 'instagram-grid-splitter', 'social'],
+  ['instagram-carousel-maker', 'Instagram Carousel Maker', 'Cut a wide picture into swipeable carousel slides.', 'instagram-carousel-splitter', 'social'],
 ];

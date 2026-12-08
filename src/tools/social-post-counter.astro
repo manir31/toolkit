@@ -1,64 +1,190 @@
 ---
+import Icon from '../components/Icon.astro';
+import SocialPreviewShell from '../components/kit/SocialPreviewShell.astro';
+import { TEXT_SPECS } from '../scripts/social-kit';
+import '../styles/kit.css';
 ---
 
-<div class="split">
-  <div class="panel">
-    <label class="field">Your post<textarea id="t" class="textarea" rows="5" spellcheck="false">Launching something new today. Free tools that run right in your browser. #buildinpublic</textarea></label>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+<SocialPreviewShell platforms={TEXT_SPECS.map((s) => s.name)} platformLabel="Networks">
+  <div class="studio">
+    <div class="studio-side">
+      <div class="kit-card">
+        <div class="kit-row between">
+          <label class="kit-title" for="t">Your post</label>
+          <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+        </div>
+        <textarea id="t" class="textarea prose" style="min-height: 170px" spellcheck="true">Launching something new today 🚀 Free tools that run right in your browser, with no sign up and no uploads. Try it at pebblebox.site and tell me what to build next. #buildinpublic</textarea>
+        <div class="kit-row" id="stats"></div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="ring-grid" id="rings" aria-live="polite"></div>
+      <p class="kit-hint" id="note"></p>
+    </div>
+
+    <div class="studio-view">
+      <div class="kit-card">
+        <div class="kit-row between">
+          <h2 class="kit-title">Feed preview</h2>
+          <label class="field">Network <select id="pf" class="select">{TEXT_SPECS.map((s) => <option value={s.id}>{s.name}</option>)}</select></label>
+        </div>
+        <div class="feed" id="feed">
+          <div class="post-mock" id="mock-feed">
+            <div class="ph"><div class="av" aria-hidden="true"></div><div class="who"><b>Your Name</b><small>@yourname · In the feed</small></div></div>
+            <div class="body" id="feed-body"></div>
+          </div>
+          <div class="post-mock" id="mock-open">
+            <div class="ph"><div class="av" aria-hidden="true"></div><div class="who"><b>Your Name</b><small>@yourname · Opened</small></div></div>
+            <div class="body" id="open-body"></div>
+          </div>
+        </div>
+        <p class="kit-hint">Red text is past the limit. "see more" marks where the post folds on this device.</p>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-row between">
+          <h2 class="kit-title">Split into a thread</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="copy-all"><Icon name="copy" size={16} />Copy all</button>
+        </div>
+        <p class="kit-hint" id="thread-hint"></p>
+        <ol class="thread-list" id="thread"></ol>
+      </div>
+    </div>
   </div>
-  <div class="panel">
-    <div class="stat-grid two" id="results" aria-live="polite"></div>
-  </div>
-</div>
+</SocialPreviewShell>
 
 <script>
-  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { copyText, clearStatus } from '../scripts/tool-utils';
+  import { TEXT_SPECS, countFor, splitThread, graphemes, type TextSpec } from '../scripts/social-kit';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const t = $<HTMLTextAreaElement>('t');
+  const pf = $<HTMLSelectElement>('pf');
+  const shell = $('social-shell');
   const status = $('status');
-  const ids = ["t"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
+  const fmt = (n: number) => n.toLocaleString('en-US');
+  const spec = () => TEXT_SPECS.find((s) => s.id === pf.value)!;
+  const mobile = () => (shell.dataset.device ?? 'mobile') === 'mobile';
+  let thread: string[] = [];
 
-  function compute(v: Record<string, any>): Row[] {
-    const n = [...String(v.t)].length;
-    const left = (max: number) => (max - n >= 0 ? `${fmt(max - n, 0)} left` : `${fmt(n - max, 0)} too long`);
-    return [['Characters', fmt(n, 0), true], ['X post (280)', left(280)], ['Threads (500)', left(500)], ['Bluesky (300)', left(300)], ['LinkedIn post (3,000)', left(3000)], ['Instagram caption (2,200)', left(2200)], ['Facebook post (63,206)', left(63206)], ['Words', fmt(String(v.t).trim() ? String(v.t).trim().split(/\s+/).length : 0, 0)]];
-  }
-
-  function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
-        const s = document.createElement('span');
-        s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+  function rings() {
+    const pick = shell.dataset.platform ?? 'all';
+    const box = $('rings');
+    box.replaceChildren();
+    for (const s of TEXT_SPECS) {
+      if (pick !== 'all' && s.name !== pick) continue;
+      const { count } = countFor(s, t.value);
+      const left = s.limit - count;
+      const pct = Math.min(100, (count / s.limit) * 100);
+      const fold = mobile() ? s.foldMobile : s.fold;
+      const state = left < 0 ? 'bad' : pct > 90 ? 'warn' : 'ok';
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'ring-card';
+      card.dataset.state = state;
+      card.innerHTML = `<span class="ring" style="--p:${pct.toFixed(1)};--c:${state === 'bad' ? '#d11a3a' : state === 'warn' ? '#c98a00' : '#3f8f4f'}" aria-hidden="true"></span>
+        <span><b>${s.name}</b><small>${fmt(count)} / ${fmt(s.limit)}</small><small>${left < 0 ? `${fmt(-left)} too long` : `${fmt(left)} left`}</small>${fold && count > fold ? `<small>Folds at ${fold}</small>` : ''}</span>`;
+      card.addEventListener('click', () => { pf.value = s.id; preview(); });
+      box.append(card);
     }
   }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
+
+  /** String index where the count first passes n (or the text length). */
+  const cutAt = (s: TextSpec, n: number, v: string) => countFor({ ...s, limit: n }, v).cut;
+
+  function preview() {
+    const s = spec();
+    const v = t.value || 'Your post';
+    const { cut } = countFor(s, v);
+    const fold = mobile() ? s.foldMobile : s.fold;
+    const feed = $('feed-body');
+    const open = $('open-body');
+    feed.replaceChildren();
+    open.replaceChildren();
+    // In the feed: text up to the fold, then "see more".
+    const foldAt = fold ? cutAt(s, fold, v) : v.length;
+    const shown = v.slice(0, Math.min(foldAt, cut));
+    feed.append(shown);
+    if (foldAt < v.length) {
+      const more = document.createElement('span');
+      more.className = 'more';
+      more.textContent = '... see more';
+      feed.append(more);
+    } else if (cut < v.length) {
+      const over = document.createElement('mark');
+      over.className = 'over';
+      over.textContent = v.slice(cut);
+      feed.append(over);
+    }
+    // Opened: whole post, with the part past the limit in red.
+    open.append(v.slice(0, cut));
+    if (cut < v.length) {
+      const over = document.createElement('mark');
+      over.className = 'over';
+      over.textContent = v.slice(cut);
+      open.append(over);
+    }
+    const dark = s.id === 'x' || s.id === 'threads';
+    $('mock-feed').classList.toggle('dark', dark);
+    $('mock-open').classList.toggle('dark', dark);
+    $('feed').className = `feed ${mobile() ? 'feed-phone' : 'feed-desktop'}`;
+    $('note').textContent = `${s.name}: ${s.note}`;
+    threadView();
+  }
+
+  function threadView() {
+    const s = spec();
+    const list = $('thread');
+    list.replaceChildren();
+    const { count } = countFor(s, t.value);
+    thread = t.value.trim() ? (count > s.limit ? splitThread(t.value, s) : [t.value.trim()]) : [];
+    $('thread-hint').textContent = count > s.limit
+      ? `Too long for one ${s.name} post, so here it is as ${thread.length} posts that each fit.`
+      : `Fits in one ${s.name} post. Longer text splits here at word ends, numbered 1/3, 2/3 and so on.`;
+    thread.forEach((p, i) => {
+      const li = document.createElement('li');
+      const body = document.createElement('div');
+      const para = document.createElement('p');
+      para.textContent = p;
+      const meta = document.createElement('small');
+      meta.textContent = `${fmt(countFor(s, p).count)} / ${fmt(s.limit)}`;
+      body.append(para, meta);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary btn-sm';
+      btn.textContent = 'Copy';
+      btn.setAttribute('aria-label', `Copy post ${i + 1}`);
+      btn.addEventListener('click', () => copyText(p, status));
+      li.append(body, btn);
+      list.append(li);
     });
-    el.addEventListener('change', render);
+  }
+
+  function update() {
+    const v = t.value;
+    const words = v.trim() ? v.trim().split(/\s+/).length : 0;
+    const tags = (v.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
+    const mentions = (v.match(/@[\w.]+/g) ?? []).length;
+    $('stats').innerHTML = [
+      `${fmt(graphemes(v).length)} characters`,
+      `${fmt(words)} words`,
+      `${tags} hashtag${tags === 1 ? '' : 's'}`,
+      `${mentions} mention${mentions === 1 ? '' : 's'}`,
+      `${v ? v.split('\n').length : 0} lines`,
+    ].map((x) => `<span class="kpill info">${x}</span>`).join('');
+    clearStatus(status);
+    rings();
+    preview();
+  }
+
+  t.addEventListener('input', update);
+  pf.addEventListener('change', preview);
+  shell.addEventListener('social-filter', () => {
+    const pick = TEXT_SPECS.find((s) => s.name === shell.dataset.platform);
+    if (pick) pf.value = pick.id;
+    rings();
+    preview();
   });
-  render();
+  $('clear').addEventListener('click', () => { t.value = ''; update(); t.focus(); });
+  $('copy-all').addEventListener('click', () => copyText(thread.join('\n\n'), status));
+  update();
 </script>

@@ -1,0 +1,36 @@
+---
+// InteractivePreviewStage: a preview box with Light, Dark and Checkerboard backdrops, a size readout and Fullscreen.
+import '../../styles/kit.css';
+import Icon from '../Icon.astro';
+import Seg from './Seg.astro';
+interface Props { id: string; label?: string; bg?: 'light' | 'dark' | 'checker'; minHeight?: number }
+const { id, label = 'Preview', bg = 'light', minHeight } = Astro.props;
+---
+<div class="pstage" id={id} data-bg={bg} data-pstage>
+  <div class="pstage-bar">
+    <Seg name={`${id}-bg`} label={`${label} backdrop`} value={bg} options={[['light', 'Light'], ['dark', 'Dark'], ['checker', 'Checker']]} />
+    <span class="pstage-size" data-size aria-live="off"></span>
+    <span class="grow"></span>
+    <slot name="actions" />
+    <button type="button" class="icon-btn sm" data-full aria-label="Show the preview full screen" title="Full screen"><Icon name="maximize-2" size={16} /></button>
+  </div>
+  <div class="pstage-canvas" data-canvas style={minHeight ? `min-height:${minHeight}px` : undefined}>
+    <slot />
+  </div>
+</div>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-pstage]').forEach((stage) => {
+    if (stage.dataset.ready) return;
+    stage.dataset.ready = '1';
+    stage.querySelectorAll<HTMLInputElement>('.pstage-bar .seg input').forEach((r) =>
+      r.addEventListener('change', () => {
+        stage.dataset.bg = r.value;
+        stage.dispatchEvent(new CustomEvent('backdrop', { detail: r.value }));
+      }),
+    );
+    stage.querySelector('[data-full]')?.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else stage.requestFullscreen?.().catch(() => {});
+    });
+  });
+</script>

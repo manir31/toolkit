@@ -1,137 +1,346 @@
 ---
 import Icon from '../components/Icon.astro';
+import PreviewStage from '../components/kit/PreviewStage.astro';
+import CodeExport from '../components/kit/CodeExport.astro';
+import PresetStrip from '../components/kit/PresetStrip.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
 ---
 
-<div class="gradient-preview" id="preview" role="img" aria-label="Gradient preview"></div>
-
-<div class="split" style="margin-top: var(--space-5)">
-  <div class="panel">
-    <div class="field-grid">
-      <label class="field">Type
-        <select id="type" class="select" style="width: 100%">
-          <option value="linear">Linear</option>
-          <option value="radial">Radial</option>
-          <option value="conic">Conic</option>
-        </select>
-      </label>
-      <label class="field" id="angle-field">Angle: <b id="angle-label">90</b> degrees
-        <input id="angle" class="range" type="range" min="0" max="360" value="90" />
-      </label>
-    </div>
-    <div class="panel-head"><h2>Colors</h2>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="add"><Icon name="plus" size={16} />Add color</button>
+<div class="studio">
+  <div class="studio-view">
+    <PreviewStage id="stage" label="Gradient preview" bg="checker">
+      <div id="preview" role="img" aria-label="Gradient preview" style="width:100%;height:300px;border:2px solid #0a0a0a;border-radius:4px"></div>
+    </PreviewStage>
+    <div class="kit-card">
+      <div class="kit-row between">
+        <h2 class="kit-title" id="bar-title">Colour stops</h2>
+        <span class="kit-hint">Click the bar to add. Drag to move. Delete removes.</span>
+      </div>
+      <div class="gbar" id="bar" aria-labelledby="bar-title"></div>
+      <div class="kit-grid3" id="stop-editor">
+        <label class="field">Colour
+          <span class="kit-row"><input id="s-color" class="color-input small" type="color" aria-label="Stop colour" /><input id="s-hex" class="input mono" type="text" spellcheck="false" autocomplete="off" aria-label="Stop colour as HEX" /></span>
+        </label>
+        <label class="kit-range"><span>Position <output id="s-pos-out">0%</output></span><input id="s-pos" class="range" type="range" min="0" max="100" /></label>
+        <label class="kit-range"><span>Opacity <output id="s-alpha-out">100%</output></span><input id="s-alpha" class="range" type="range" min="0" max="100" /></label>
+      </div>
+      <div class="kit-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="del"><Icon name="trash-2" size={16} />Remove stop</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="reverse"><Icon name="arrow-left-right" size={16} />Reverse</button>
         <button type="button" class="btn btn-secondary btn-sm" id="random"><Icon name="shuffle" size={16} />Surprise me</button>
       </div>
     </div>
-    <ul class="stop-list" id="stops"></ul>
   </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="css">CSS</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy CSS</button>
+
+  <div class="studio-side">
+    <div class="kit-card">
+      <h2 class="kit-title">Shape</h2>
+      <Seg id="type" name="gtype" label="Gradient type" options={[['linear', 'Linear'], ['radial', 'Radial'], ['conic', 'Conic']]} />
+      <div class="kit-row" id="angle-wrap" style="gap: var(--space-4)">
+        <div class="dial" id="dial" tabindex="0" role="slider" aria-label="Angle" aria-valuemin="0" aria-valuemax="360" aria-valuenow="90"><i id="dial-hand"></i></div>
+        <label class="field" style="flex:1">Angle in degrees
+          <input id="angle" class="input" type="number" min="0" max="360" value="90" inputmode="numeric" />
+        </label>
+      </div>
+      <div id="radial-wrap" hidden>
+        <Seg id="rshape" name="rshape" label="Radial shape" options={[['circle', 'Circle'], ['ellipse', 'Ellipse']]} />
+      </div>
+      <h2 class="kit-title">Blend colours in</h2>
+      <Seg id="space" name="gspace" label="Colour space for blending" options={[['srgb', 'sRGB'], ['oklch', 'OKLCH (smoother)']]} />
+      <p class="kit-hint">OKLCH keeps the middle of the gradient bright instead of grey. Older browsers get the sRGB line as a fallback.</p>
+    </div>
+    <PresetStrip id="presets" label="Presets" />
+    <div class="kit-card">
+      <h2 class="kit-title">PNG wallpaper</h2>
+      <div class="kit-row">
+        <label class="sr-only" for="wall">Wallpaper size</label>
+        <select id="wall" class="select">
+          <option value="1920x1080">Desktop 1920 × 1080</option>
+          <option value="2560x1440">Desktop 2560 × 1440</option>
+          <option value="1080x1920">Phone 1080 × 1920</option>
+          <option value="1290x2796">iPhone 1290 × 2796</option>
+          <option value="1080x1080">Square 1080 × 1080</option>
+          <option value="1500x500">X header 1500 × 500</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="png"><Icon name="image-down" size={16} />Download PNG</button>
       </div>
     </div>
-    <textarea id="css" class="textarea" style="min-height: 120px" readonly></textarea>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
 </div>
 
+<div style="margin-top: var(--space-5)">
+  <CodeExport id="export" title="Code" file="gradient" formats={[['css', 'CSS', 'css'], ['tailwind', 'Tailwind', 'txt'], ['scss', 'SCSS', 'scss'], ['vars', 'CSS variable', 'css']]} />
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
 <script>
-  import { copyText } from '../scripts/tool-utils';
+  import { codeExport, presetStrip, readParams, writeParams, seg, parseHex, toHex, toOklch, fromOklch, twArb, watchSize, type RGB } from '../scripts/kit';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
 
-  type Stop = { color: string; pos: number };
+  type Stop = { color: string; pos: number; alpha: number };
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const exp = codeExport($('export'), status);
+  const bar = $('bar');
+  const preview = $('preview');
+  const angle = $<HTMLInputElement>('angle');
+  const type = seg($('type'), () => update());
+  const rshape = seg($('rshape'), () => update());
+  const space = seg($('space'), () => update());
+  watchSize($('stage'), preview);
+
   let stops: Stop[] = [
-    { color: '#7c5cff', pos: 0 },
-    { color: '#ff7ab6', pos: 100 },
+    { color: '#7c5cff', pos: 0, alpha: 100 },
+    { color: '#ff7ab6', pos: 100, alpha: 100 },
   ];
+  let sel = 0;
 
-  const type = document.getElementById('type') as HTMLSelectElement;
-  const angle = document.getElementById('angle') as HTMLInputElement;
-  const angleLabel = document.getElementById('angle-label')!;
-  const angleField = document.getElementById('angle-field')!;
-  const preview = document.getElementById('preview')!;
-  const css = document.getElementById('css') as HTMLTextAreaElement;
-  const list = document.getElementById('stops')!;
-  const status = document.getElementById('status')!;
+  // Read settings from the address so shared links open the same gradient.
+  const q = readParams();
+  if (q.get('s')) {
+    const parsed = q.get('s')!.split('_').map((p) => {
+      const [c, pos, a] = p.split('-');
+      return { color: '#' + c, pos: +pos, alpha: a ? +a : 100 };
+    }).filter((s) => parseHex(s.color) && Number.isFinite(s.pos));
+    if (parsed.length >= 2) stops = parsed;
+  }
+  if (q.get('t')) type.value = q.get('t')!;
+  if (q.get('a')) angle.value = q.get('a')!;
+  if (q.get('i')) space.value = q.get('i')!;
 
-  function value() {
-    const parts = [...stops].sort((a, b) => a.pos - b.pos).map((s) => `${s.color} ${s.pos}%`).join(', ');
-    if (type.value === 'radial') return `radial-gradient(circle, ${parts})`;
-    if (type.value === 'conic') return `conic-gradient(from ${angle.value}deg, ${parts})`;
-    return `linear-gradient(${angle.value}deg, ${parts})`;
+  const sorted = () => [...stops].sort((a, b) => a.pos - b.pos);
+  const colorOf = (s: Stop) => {
+    if (s.alpha >= 100) return s.color;
+    const c = parseHex(s.color)!;
+    return `rgb(${c.r} ${c.g} ${c.b} / ${s.alpha}%)`;
+  };
+  const stopList = () => sorted().map((s) => `${colorOf(s)} ${s.pos}%`).join(', ');
+
+  function head(withSpace: boolean) {
+    const sp = withSpace && space.value === 'oklch' ? ' in oklch' : '';
+    if (type.value === 'radial') return `radial-gradient(${rshape.value}${sp}, `;
+    if (type.value === 'conic') return `conic-gradient(from ${angle.value}deg${sp}, `;
+    return `linear-gradient(${angle.value}deg${sp}, `;
+  }
+  const value = (withSpace = true) => `${head(withSpace)}${stopList()})`;
+
+  function renderBar() {
+    bar.style.background = `linear-gradient(90deg${space.value === 'oklch' ? ' in oklch' : ''}, ${stopList()})`;
+    bar.replaceChildren(
+      ...stops.map((s, i) => {
+        const h = document.createElement('button');
+        h.type = 'button';
+        h.className = 'gbar-handle';
+        h.style.left = `${s.pos}%`;
+        h.style.background = s.color;
+        h.setAttribute('aria-pressed', String(i === sel));
+        h.setAttribute('aria-label', `Stop ${i + 1}, ${s.color} at ${s.pos}%. Arrow keys move it, Delete removes it.`);
+        h.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          sel = i;
+          h.setPointerCapture(e.pointerId);
+          const move = (ev: PointerEvent) => {
+            const r = bar.getBoundingClientRect();
+            s.pos = Math.round(Math.min(100, Math.max(0, ((ev.clientX - r.left) / r.width) * 100)));
+            h.style.left = `${s.pos}%`;
+            update(false);
+          };
+          h.addEventListener('pointermove', move);
+          h.addEventListener('pointerup', () => { h.removeEventListener('pointermove', move); update(); h.focus(); }, { once: true });
+          update(false);
+        });
+        h.addEventListener('keydown', (e) => {
+          const step = e.shiftKey ? 10 : 1;
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            s.pos = Math.min(100, Math.max(0, s.pos + (e.key === 'ArrowRight' ? step : -step)));
+            sel = i;
+            update();
+            (bar.children[i] as HTMLElement)?.focus();
+          } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            remove(i);
+          }
+        });
+        h.addEventListener('click', () => { sel = i; update(); (bar.children[i] as HTMLElement)?.focus(); });
+        return h;
+      }),
+    );
   }
 
-  function update() {
-    angleLabel.textContent = angle.value;
-    angleField.hidden = type.value === 'radial';
-    const v = value();
-    preview.style.background = v;
-    css.value = `background: ${v};`;
+  function renderEditor() {
+    const s = stops[sel];
+    $<HTMLInputElement>('s-color').value = s.color;
+    if (document.activeElement !== $('s-hex')) $<HTMLInputElement>('s-hex').value = s.color;
+    $<HTMLInputElement>('s-pos').value = String(s.pos);
+    $('s-pos-out').textContent = `${s.pos}%`;
+    $<HTMLInputElement>('s-alpha').value = String(s.alpha);
+    $('s-alpha-out').textContent = `${s.alpha}%`;
+    $<HTMLButtonElement>('del').disabled = stops.length <= 2;
   }
 
-  function renderStops() {
-    list.replaceChildren();
-    stops.forEach((s, i) => {
-      const li = document.createElement('li');
-      li.className = 'stop-row';
-      const color = document.createElement('input');
-      color.type = 'color';
-      color.className = 'color-input small';
-      color.value = s.color;
-      color.setAttribute('aria-label', `Color ${i + 1}`);
-      color.addEventListener('input', () => {
-        s.color = color.value;
-        update();
-      });
-      const pos = document.createElement('input');
-      pos.type = 'range';
-      pos.className = 'range';
-      pos.min = '0';
-      pos.max = '100';
-      pos.value = String(s.pos);
-      pos.setAttribute('aria-label', `Position of color ${i + 1}`);
-      const num = document.createElement('span');
-      num.className = 'muted stop-pos';
-      num.textContent = `${s.pos}%`;
-      pos.addEventListener('input', () => {
-        s.pos = Number(pos.value);
-        num.textContent = `${s.pos}%`;
-        update();
-      });
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'icon-btn sm';
-      del.textContent = '×';
-      del.setAttribute('aria-label', `Remove color ${i + 1}`);
-      del.disabled = stops.length <= 2;
-      del.addEventListener('click', () => {
-        stops.splice(i, 1);
-        renderStops();
-        update();
-      });
-      li.append(color, pos, num, del);
-      list.append(li);
+  function update(full = true) {
+    const t = type.value;
+    $('angle-wrap').hidden = t === 'radial';
+    $('radial-wrap').hidden = t !== 'radial';
+    const a = Number(angle.value) || 0;
+    $('dial-hand').style.transform = `rotate(${a}deg)`;
+    $('dial').setAttribute('aria-valuenow', String(a));
+    const css = value();
+    preview.style.background = value(false);
+    preview.style.background = css;
+    if (full) renderBar();
+    else bar.style.background = `linear-gradient(90deg, ${stopList()})`;
+    renderEditor();
+    const fallback = value(false);
+    const oklch = space.value === 'oklch';
+    exp.set({
+      css: oklch ? `background: ${fallback};\nbackground: ${css};` : `background: ${css};`,
+      tailwind: `${twArb('bg', css)}\n\n<!-- Example -->\n<div class="${twArb('bg', css)} h-64 rounded-xl"></div>`,
+      scss: `$gradient: ${css};\n\n.element {\n${oklch ? `  background: ${fallback};\n` : ''}  background: $gradient;\n}`,
+      vars: `:root {\n  --gradient: ${css};\n}\n\n.element {\n  background: var(--gradient);\n}`,
     });
+    writeParams({ t, a, i: space.value, s: stops.map((s) => `${s.color.slice(1)}-${s.pos}${s.alpha < 100 ? '-' + s.alpha : ''}`).join('_') });
   }
 
-  const rand = () => '#' + [0, 0, 0].map(() => Math.floor(Math.random() * 200 + 30).toString(16).padStart(2, '0')).join('');
-  document.getElementById('add')!.addEventListener('click', () => {
-    if (stops.length >= 6) return;
-    stops.push({ color: rand(), pos: 100 });
-    renderStops();
+  function remove(i: number) {
+    if (stops.length <= 2) return setStatus(status, 'error', 'A gradient needs at least two colours.');
+    stops.splice(i, 1);
+    sel = Math.max(0, Math.min(sel, stops.length - 1));
     update();
+  }
+
+  function colorAt(pos: number): string {
+    const s = sorted();
+    let a = s[0], b = s[s.length - 1];
+    for (let i = 0; i < s.length - 1; i++) if (pos >= s[i].pos && pos <= s[i + 1].pos) { a = s[i]; b = s[i + 1]; break; }
+    const t = b.pos === a.pos ? 0 : (pos - a.pos) / (b.pos - a.pos);
+    const ca = parseHex(a.color)!, cb = parseHex(b.color)!;
+    return toHex({ r: ca.r + (cb.r - ca.r) * t, g: ca.g + (cb.g - ca.g) * t, b: ca.b + (cb.b - ca.b) * t });
+  }
+
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.target !== bar) return;
+    if (stops.length >= 10) return setStatus(status, 'error', 'Ten colours is the most for one gradient.');
+    const r = bar.getBoundingClientRect();
+    const pos = Math.round(((e.clientX - r.left) / r.width) * 100);
+    stops.push({ color: colorAt(pos), pos, alpha: 100 });
+    sel = stops.length - 1;
+    update();
+    (bar.children[sel] as HTMLElement)?.focus();
   });
-  document.getElementById('random')!.addEventListener('click', () => {
+
+  $('s-color').addEventListener('input', (e) => { stops[sel].color = (e.target as HTMLInputElement).value; update(); });
+  $('s-hex').addEventListener('input', (e) => {
+    const c = parseHex((e.target as HTMLInputElement).value);
+    if (c) { stops[sel].color = toHex(c); update(); }
+  });
+  $('s-pos').addEventListener('input', (e) => { stops[sel].pos = +(e.target as HTMLInputElement).value; update(); });
+  $('s-alpha').addEventListener('input', (e) => { stops[sel].alpha = +(e.target as HTMLInputElement).value; update(); });
+  $('del').addEventListener('click', () => remove(sel));
+  $('reverse').addEventListener('click', () => { stops.forEach((s) => (s.pos = 100 - s.pos)); update(); });
+  angle.addEventListener('input', () => update());
+
+  // Angle dial: drag around it or use the arrow keys.
+  const dial = $('dial');
+  const setAngle = (v: number) => { angle.value = String(((Math.round(v) % 360) + 360) % 360); update(); };
+  dial.addEventListener('pointerdown', (e) => {
+    dial.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const r = dial.getBoundingClientRect();
+      const deg = (Math.atan2(ev.clientX - (r.left + r.width / 2), -(ev.clientY - (r.top + r.height / 2))) * 180) / Math.PI;
+      setAngle(ev.shiftKey ? Math.round(deg / 15) * 15 : deg);
+    };
+    move(e);
+    dial.addEventListener('pointermove', move);
+    dial.addEventListener('pointerup', () => dial.removeEventListener('pointermove', move), { once: true });
+  });
+  dial.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 15 : 1;
+    if (['ArrowRight', 'ArrowUp'].includes(e.key)) { e.preventDefault(); setAngle(+angle.value + step); }
+    if (['ArrowLeft', 'ArrowDown'].includes(e.key)) { e.preventDefault(); setAngle(+angle.value - step); }
+  });
+
+  const rand = () => toHex(fromOklch(0.55 + Math.random() * 0.3, 0.12 + Math.random() * 0.12, Math.random() * 360));
+  $('random').addEventListener('click', () => {
     const n = 2 + Math.floor(Math.random() * 3);
-    stops = Array.from({ length: n }, (_, i) => ({ color: rand(), pos: Math.round((i / (n - 1)) * 100) }));
-    angle.value = String(Math.floor(Math.random() * 360));
-    renderStops();
+    stops = Array.from({ length: n }, (_, i) => ({ color: rand(), pos: Math.round((i / (n - 1)) * 100), alpha: 100 }));
+    angle.value = String(Math.floor(Math.random() * 24) * 15);
+    sel = 0;
+    strip.clear();
     update();
   });
-  document.getElementById('copy')!.addEventListener('click', () => copyText(css.value, status));
-  [type, angle].forEach((el) => el.addEventListener('input', update));
-  renderStops();
+
+  const P = (label: string, a: number, cols: string[], t = 'linear'): [string, number, string[], string] => [label, a, cols, t];
+  const presets = [
+    P('Lilac', 135, ['#a78bfa', '#f0abfc']), P('Sunset', 90, ['#ff7e5f', '#feb47b']), P('Ocean', 160, ['#2193b0', '#6dd5ed']),
+    P('Mint', 120, ['#84fab0', '#8fd3f4']), P('Peach', 45, ['#ffecd2', '#fcb69f']), P('Night', 180, ['#0f2027', '#203a43', '#2c5364']),
+    P('Candy', 90, ['#f093fb', '#f5576c']), P('Aurora', 135, ['#00c9ff', '#92fe9d']), P('Fire', 0, ['#f12711', '#f5af19']),
+    P('Grape', 135, ['#5f2c82', '#49a09d']), P('Lime', 90, ['#d4fc79', '#96e6a1']), P('Rainbow', 0, ['#ff5f6d', '#ffc371', '#47e891', '#3fa7ff', '#a259ff', '#ff5f6d'], 'conic'),
+    P('Spotlight', 0, ['#fdfbfb', '#a78bfa'], 'radial'), P('Steel', 90, ['#bdc3c7', '#2c3e50']),
+  ];
+  const strip = presetStrip(
+    $('presets'),
+    presets.map(([label, a, cols, t]) => ({
+      label,
+      swatch: `background:${t === 'conic' ? `conic-gradient(${cols.join(',')})` : t === 'radial' ? `radial-gradient(${cols.join(',')})` : `linear-gradient(${a}deg,${cols.join(',')})`}`,
+      apply: () => {
+        stops = cols.map((c, i) => ({ color: c, pos: Math.round((i / (cols.length - 1)) * 100), alpha: 100 }));
+        angle.value = String(a);
+        type.value = t;
+        sel = 0;
+        update();
+      },
+    })),
+  );
+
+  // PNG: draw the gradient on a canvas. OKLCH blending is sampled into many small steps.
+  function canvasStops(): { pos: number; css: string }[] {
+    const s = sorted();
+    if (space.value !== 'oklch') return s.map((x) => ({ pos: x.pos / 100, css: colorOf(x) }));
+    const out: { pos: number; css: string }[] = [];
+    for (let i = 0; i < s.length - 1; i++) {
+      const a = toOklch(parseHex(s[i].color)!), b = toOklch(parseHex(s[i + 1].color)!);
+      let dh = b.h - a.h;
+      if (dh > 180) dh -= 360;
+      if (dh < -180) dh += 360;
+      for (let k = 0; k <= 16; k++) {
+        const t = k / 16;
+        const c: RGB = fromOklch(a.l + (b.l - a.l) * t, a.c + (b.c - a.c) * t, a.h + dh * t);
+        const alpha = (s[i].alpha + (s[i + 1].alpha - s[i].alpha) * t) / 100;
+        out.push({ pos: (s[i].pos + (s[i + 1].pos - s[i].pos) * t) / 100, css: `rgba(${c.r},${c.g},${c.b},${alpha})` });
+      }
+    }
+    return out;
+  }
+  $('png').addEventListener('click', () => {
+    const [w, h] = $<HTMLSelectElement>('wall').value.split('x').map(Number);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d')!;
+    let g: CanvasGradient;
+    const rad = ((Number(angle.value) || 0) * Math.PI) / 180;
+    if (type.value === 'radial') {
+      const r = rshape.value === 'circle' ? Math.hypot(w, h) / 2 : Math.max(w, h) / 2;
+      g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r);
+    } else if (type.value === 'conic') {
+      g = ctx.createConicGradient(rad - Math.PI / 2, w / 2, h / 2);
+    } else {
+      const len = Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad));
+      const dx = (Math.sin(rad) * len) / 2, dy = (-Math.cos(rad) * len) / 2;
+      g = ctx.createLinearGradient(w / 2 - dx, h / 2 - dy, w / 2 + dx, h / 2 + dy);
+    }
+    for (const s of canvasStops()) g.addColorStop(Math.min(1, Math.max(0, s.pos)), s.css);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    c.toBlob((b) => {
+      if (!b) return setStatus(status, 'error', 'Could not make the picture.');
+      downloadBlob(`gradient-${w}x${h}.png`, b);
+      setStatus(status, 'success', `gradient-${w}x${h}.png is downloading.`);
+    }, 'image/png');
+  });
+
   update();
 </script>

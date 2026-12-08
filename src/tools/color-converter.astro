@@ -1,158 +1,246 @@
 ---
 import Icon from '../components/Icon.astro';
+import CodeExport from '../components/kit/CodeExport.astro';
+import '../styles/kit.css';
 ---
 
-<div class="color-layout">
-  <div class="color-preview" id="swatch" aria-hidden="true"></div>
-  <div class="panel">
-    <div class="field-grid">
-      <label class="field">Pick a color
-        <input id="picker" class="color-input" type="color" value="#7c5cff" />
-      </label>
-      <label class="field">HEX
-        <input id="hex" class="input mono" type="text" spellcheck="false" autocomplete="off" maxlength="7" />
-      </label>
+<div class="studio">
+  <div class="studio-view">
+    <div class="color-preview" id="swatch" role="img" aria-label="The chosen colour"></div>
+    <div class="kit-card">
+      <div class="kit-row between">
+        <h2 class="kit-title">Contrast check</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="swap"><Icon name="arrow-left-right" size={16} />Swap</button>
+      </div>
+      <div class="kit-grid2">
+        <label class="field">Text colour
+          <span class="kit-row"><input id="fg-pick" class="color-input small" type="color" aria-label="Pick the text colour" /><input id="fg" class="input mono" type="text" spellcheck="false" autocomplete="off" /></span>
+        </label>
+        <label class="field">Background
+          <span class="kit-row"><input id="bg-pick" class="color-input small" type="color" aria-label="Pick the background colour" /><input id="bg" class="input mono" type="text" spellcheck="false" autocomplete="off" /></span>
+        </label>
+      </div>
+      <div class="contrast-sample" id="sample">
+        <span class="big">Large heading text</span>
+        <span>Normal body text should be easy to read for everyone.</span>
+        <span class="demo-btn">Button</span>
+      </div>
+      <div class="kit-row between">
+        <span class="ratio-big" id="ratio">0 : 1</span>
+        <button type="button" class="btn btn-sm" id="autofix"><Icon name="wand-sparkles" size={16} />Auto fix to AA</button>
+      </div>
+      <div class="kit-row" id="badges" aria-live="polite"></div>
     </div>
-    <div class="field-grid three">
-      <label class="field">Red<input id="r" class="input" type="number" min="0" max="255" inputmode="numeric" /></label>
-      <label class="field">Green<input id="g" class="input" type="number" min="0" max="255" inputmode="numeric" /></label>
-      <label class="field">Blue<input id="b" class="input" type="number" min="0" max="255" inputmode="numeric" /></label>
+  </div>
+
+  <div class="studio-side">
+    <div class="kit-card">
+      <div class="kit-row between">
+        <h2 class="kit-title">Your colour</h2>
+        <div class="kit-row">
+          <input id="picker" class="color-input small" type="color" value="#7c5cff" aria-label="Pick a colour" />
+          <button type="button" class="btn btn-secondary btn-sm" id="drop" hidden><Icon name="pipette" size={16} />Pick from screen</button>
+        </div>
+      </div>
+      <div class="val-list" id="values"></div>
+      <div class="kit-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="as-fg">Use as text colour</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="as-bg">Use as background</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="link"><Icon name="link" size={16} />Copy link</button>
+      </div>
+      <p class="kit-hint">Type in any box: HEX, RGB, HSL, HSB, OKLCH, CMYK or a colour name.</p>
     </div>
-    <div class="field-grid three">
-      <label class="field">Hue (0 to 360)<input id="h" class="input" type="number" min="0" max="360" inputmode="numeric" /></label>
-      <label class="field">Saturation %<input id="s" class="input" type="number" min="0" max="100" inputmode="numeric" /></label>
-      <label class="field">Lightness %<input id="l" class="input" type="number" min="0" max="100" inputmode="numeric" /></label>
-    </div>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
 </div>
 
-<div class="hash-list" id="outputs" style="margin-top: var(--space-5)"></div>
-<div class="stat-grid">
-  <div class="stat"><b id="on-white">0</b><span>Contrast on white</span></div>
-  <div class="stat"><b id="on-black">0</b><span>Contrast on black</span></div>
+<div class="kit-card" style="margin-top: var(--space-5)">
+  <div class="kit-row between">
+    <h2 class="kit-title">Shades 50 to 950</h2>
+    <span class="kit-hint">Click a shade to use it.</span>
+  </div>
+  <div class="ramp" id="ramp"></div>
 </div>
+<div style="margin-top: var(--space-5)">
+  <CodeExport id="export" title="Export shades" file="colors" formats={[['vars', 'CSS variables', 'css'], ['tailwind', 'Tailwind', 'js'], ['scss', 'SCSS', 'scss'], ['json', 'JSON', 'json']]} />
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { copyText, setStatus } from '../scripts/tool-utils';
+  import {
+    codeExport, contrast, copyLink, cssHsl, cssOklch, cssRgb, eyeDropper, fixContrast, fmt, fromCmyk, fromHsl, hasEyeDropper,
+    parseAnyColor, parseHex, readParams, shadeRamp, toCmyk, toHex, toHsb, writeParams, type RGB,
+  } from '../scripts/kit';
+  import { copyText, setStatus, clearStatus } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const picker = $<HTMLInputElement>('picker');
-  const hex = $<HTMLInputElement>('hex');
-  const ids = ['r', 'g', 'b', 'h', 's', 'l'] as const;
-  const fields = Object.fromEntries(ids.map((id) => [id, $<HTMLInputElement>(id)])) as Record<(typeof ids)[number], HTMLInputElement>;
   const status = $('status');
-  const swatch = $('swatch');
+  const exp = codeExport($('export'), status);
+  const q = readParams();
+  let rgb: RGB = parseHex(q.get('c') || '') || { r: 124, g: 92, b: 255 };
+  let fg: RGB = parseHex(q.get('fg') || '') || { r: 10, g: 10, b: 10 };
+  let bg: RGB = parseHex(q.get('bg') || '') || rgb;
 
-  let rgb = { r: 124, g: 92, b: 255 };
-
-  const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n) || 0));
-  const toHex = ({ r, g, b }: typeof rgb) => '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
-
-  function toHsl({ r, g, b }: typeof rgb) {
-    const [R, G, B] = [r, g, b].map((v) => v / 255);
-    const max = Math.max(R, G, B);
-    const min = Math.min(R, G, B);
-    const l = (max + min) / 2;
-    const d = max - min;
-    let h = 0;
-    let s = 0;
-    if (d) {
-      s = d / (1 - Math.abs(2 * l - 1));
-      if (max === R) h = ((G - B) / d) % 6;
-      else if (max === G) h = (B - R) / d + 2;
-      else h = (R - G) / d + 4;
-      h = (h * 60 + 360) % 360;
-    }
-    return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
-  }
-
-  function fromHsl(h: number, s: number, l: number) {
-    s /= 100;
-    l /= 100;
-    const k = (n: number) => (n + h / 30) % 12;
-    const a = s * Math.min(l, 1 - l);
-    const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return { r: Math.round(f(0) * 255), g: Math.round(f(8) * 255), b: Math.round(f(4) * 255) };
-  }
-
-  const lum = ({ r, g, b }: typeof rgb) => {
-    const [R, G, B] = [r, g, b].map((v) => {
-      const c = v / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+  type Row = { key: string; label: string; get: (c: RGB) => string; parse: (t: string) => RGB | null };
+  const hsbParse = (t: string) => {
+    const m = /^(?:hs[bv]a?\()?\s*([\d.]+)(?:deg)?[\s,]+([\d.]+)%?[\s,]+([\d.]+)%?\s*\)?$/i.exec(t.trim());
+    if (!m) return null;
+    const [h, s, v] = [+m[1], +m[2] / 100, +m[3] / 100];
+    const l = v * (1 - s / 2);
+    const sl = l === 0 || l === 1 ? 0 : (v - l) / Math.min(l, 1 - l);
+    return fromHsl(h, sl * 100, l * 100);
   };
-  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const rows: Row[] = [
+    { key: 'hex', label: 'HEX', get: toHex, parse: parseHex },
+    { key: 'rgb', label: 'RGB', get: cssRgb, parse: parseAnyColor },
+    { key: 'hsl', label: 'HSL', get: cssHsl, parse: parseAnyColor },
+    { key: 'hsb', label: 'HSB', get: (c) => { const v = toHsb(c); return `hsb(${fmt(v.h)} ${fmt(v.s)}% ${fmt(v.b)}%)`; }, parse: hsbParse },
+    { key: 'oklch', label: 'OKLCH', get: cssOklch, parse: parseAnyColor },
+    { key: 'cmyk', label: 'CMYK', get: (c) => { const v = toCmyk(c); return `cmyk(${fmt(v.c)}% ${fmt(v.m)}% ${fmt(v.y)}% ${fmt(v.k)}%)`; }, parse: (t) => { const m = /([\d.]+)%?[\s,]+([\d.]+)%?[\s,]+([\d.]+)%?[\s,]+([\d.]+)/.exec(t); return m ? fromCmyk(+m[1], +m[2], +m[3], +m[4]) : null; } },
+  ];
 
-  const rows: { label: string; el: HTMLElement; fn: () => string }[] = [];
-  for (const [label, fn] of [
-    ['HEX', () => toHex(rgb)],
-    ['RGB', () => `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`],
-    ['HSL', () => { const c = toHsl(rgb); return `hsl(${c.h}, ${c.s}%, ${c.l}%)`; }],
-  ] as [string, () => string][]) {
-    const row = document.createElement('div');
-    row.className = 'hash-row';
-    const b = document.createElement('b');
-    b.textContent = label;
-    const out = document.createElement('code');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn btn-secondary btn-sm';
-    btn.textContent = 'Copy';
-    btn.addEventListener('click', () => copyText(out.textContent || '', status));
-    row.append(b, out, btn);
-    $('outputs').append(row);
-    rows.push({ label, el: out, fn });
+  // Variant pages (HEX to RGB, HSL to RGB and so on) put their two formats first.
+  const variant = /\/tools\/(hex|rgb|hsl)-to-(hex|rgb|hsl)-converter/.exec(location.pathname);
+  if (variant) {
+    const order = [variant[1], variant[2]];
+    const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : 9);
+    rows.sort((a, b) => rank(a.key) - rank(b.key));
+  }
+
+  const inputs = new Map<string, HTMLInputElement>();
+  for (const row of rows) {
+    const wrap = document.createElement('div');
+    wrap.className = 'val-row';
+    const id = `val-${row.key}`;
+    const b = document.createElement('label');
+    b.htmlFor = id;
+    b.innerHTML = `<b>${row.label}</b>`;
+    const input = document.createElement('input');
+    input.id = id;
+    input.className = 'input';
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.addEventListener('input', () => {
+      const c = row.parse(input.value);
+      if (c) {
+        rgb = c;
+        clearStatus(status);
+        render(row.key);
+      } else setStatus(status, 'error', `That does not look like a ${row.label} colour yet.`);
+    });
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'btn btn-secondary btn-sm';
+    copy.textContent = 'Copy';
+    copy.setAttribute('aria-label', `Copy ${row.label}`);
+    copy.addEventListener('click', () => copyText(input.value, status));
+    wrap.append(b, input, copy);
+    $('values').append(wrap);
+    inputs.set(row.key, input);
+  }
+  if (variant) setTimeout(() => inputs.get(variant[1])?.focus({ preventScroll: true }), 50);
+
+  function renderContrast() {
+    const r = contrast(fg, bg);
+    $('ratio').textContent = `${r.toFixed(2)} : 1`;
+    const sample = $('sample');
+    sample.style.color = toHex(fg);
+    sample.style.background = toHex(bg);
+    $<HTMLInputElement>('fg-pick').value = toHex(fg);
+    $<HTMLInputElement>('bg-pick').value = toHex(bg);
+    if (document.activeElement !== $('fg')) $<HTMLInputElement>('fg').value = toHex(fg);
+    if (document.activeElement !== $('bg')) $<HTMLInputElement>('bg').value = toHex(bg);
+    const checks: [string, number][] = [
+      ['Normal text AA', 4.5], ['Normal text AAA', 7], ['Large text AA', 3], ['Large text AAA', 4.5], ['UI parts AA', 3],
+    ];
+    $('badges').replaceChildren(
+      ...checks.map(([name, need]) => {
+        const s = document.createElement('span');
+        const ok = r >= need;
+        s.className = `kpill ${ok ? 'ok' : 'bad'}`;
+        s.textContent = `${ok ? 'Pass' : 'Fail'} · ${name}`;
+        s.title = `Needs ${need} : 1`;
+        return s;
+      }),
+    );
+    $<HTMLButtonElement>('autofix').disabled = r >= 4.5;
+  }
+
+  function renderRamp() {
+    const ramp = shadeRamp(rgb);
+    const box = $('ramp');
+    box.replaceChildren(
+      ...ramp.map(({ step, rgb: c }) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const hex = toHex(c);
+        b.style.background = hex;
+        b.style.color = contrast(c, { r: 10, g: 10, b: 10 }) >= contrast(c, { r: 255, g: 255, b: 255 }) ? '#0a0a0a' : '#ffffff';
+        b.innerHTML = `<b>${step}</b><span>${hex}</span>`;
+        b.setAttribute('aria-label', `Use shade ${step}, ${hex}`);
+        b.addEventListener('click', () => {
+          rgb = c;
+          render();
+        });
+        return b;
+      }),
+    );
+    const name = 'brand';
+    exp.set({
+      vars: `:root {\n${ramp.map((s) => `  --${name}-${s.step}: ${toHex(s.rgb)};`).join('\n')}\n}`,
+      tailwind: `// tailwind.config.js (v3) or @theme in v4\ncolors: {\n  ${name}: {\n${ramp.map((s) => `    ${s.step}: '${toHex(s.rgb)}',`).join('\n')}\n  },\n},\n\n/* Tailwind v4 */\n@theme {\n${ramp.map((s) => `  --color-${name}-${s.step}: ${toHex(s.rgb)};`).join('\n')}\n}`,
+      scss: `$${name}: (\n${ramp.map((s) => `  ${s.step}: ${toHex(s.rgb)},`).join('\n')}\n);`,
+      json: JSON.stringify({ [name]: Object.fromEntries(ramp.map((s) => [s.step, toHex(s.rgb)])) }, null, 2),
+    });
   }
 
   function render(skip?: string) {
-    const hsl = toHsl(rgb);
-    const h = toHex(rgb);
-    if (skip !== 'hex') hex.value = h;
-    picker.value = h;
-    if (skip !== 'rgb') {
-      fields.r.value = String(rgb.r);
-      fields.g.value = String(rgb.g);
-      fields.b.value = String(rgb.b);
-    }
-    if (skip !== 'hsl') {
-      fields.h.value = String(hsl.h);
-      fields.s.value = String(hsl.s);
-      fields.l.value = String(hsl.l);
-    }
-    swatch.style.background = h;
-    rows.forEach((r) => (r.el.textContent = r.fn()));
-    const L = lum(rgb);
-    $('on-white').textContent = ratio(L, 1).toFixed(2) + ' : 1';
-    $('on-black').textContent = ratio(L, 0).toFixed(2) + ' : 1';
+    const hex = toHex(rgb);
+    $<HTMLInputElement>('picker').value = hex;
+    $('swatch').style.background = hex;
+    $('swatch').setAttribute('aria-label', `The chosen colour, ${hex}`);
+    for (const row of rows) if (row.key !== skip) inputs.get(row.key)!.value = row.get(rgb);
+    renderRamp();
+    renderContrast();
+    writeParams({ c: hex.slice(1), fg: toHex(fg).slice(1), bg: toHex(bg).slice(1) });
   }
 
-  picker.addEventListener('input', () => {
-    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(picker.value)!;
-    rgb = { r: parseInt(m[1], 16), g: parseInt(m[2], 16), b: parseInt(m[3], 16) };
+  $<HTMLInputElement>('picker').addEventListener('input', (e) => {
+    rgb = parseHex((e.target as HTMLInputElement).value)!;
     render();
   });
-  hex.addEventListener('input', () => {
-    let v = hex.value.trim().replace(/^#/, '');
-    if (/^[0-9a-f]{3}$/i.test(v)) v = [...v].map((c) => c + c).join('');
-    if (/^[0-9a-f]{6}$/i.test(v)) {
-      rgb = { r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16) };
-      setStatus(status, 'info', '');
-      render('hex');
-    } else setStatus(status, 'error', 'Enter a HEX color such as #7c5cff or #fff.');
+  const pair = (key: 'fg' | 'bg') => {
+    $<HTMLInputElement>(`${key}-pick`).addEventListener('input', (e) => {
+      const c = parseHex((e.target as HTMLInputElement).value)!;
+      if (key === 'fg') fg = c; else bg = c;
+      render();
+    });
+    $<HTMLInputElement>(key).addEventListener('input', (e) => {
+      const c = parseAnyColor((e.target as HTMLInputElement).value);
+      if (!c) return;
+      if (key === 'fg') fg = c; else bg = c;
+      render();
+    });
+  };
+  pair('fg');
+  pair('bg');
+  $('swap').addEventListener('click', () => {
+    [fg, bg] = [bg, fg];
+    render();
   });
-  (['r', 'g', 'b'] as const).forEach((k) =>
-    fields[k].addEventListener('input', () => {
-      rgb = { r: clamp(+fields.r.value, 0, 255), g: clamp(+fields.g.value, 0, 255), b: clamp(+fields.b.value, 0, 255) };
-      render('rgb');
-    }),
-  );
-  (['h', 's', 'l'] as const).forEach((k) =>
-    fields[k].addEventListener('input', () => {
-      rgb = fromHsl(clamp(+fields.h.value, 0, 360), clamp(+fields.s.value, 0, 100), clamp(+fields.l.value, 0, 100));
-      render('hsl');
-    }),
-  );
+  $('autofix').addEventListener('click', () => {
+    fg = fixContrast(fg, bg, 4.5);
+    render();
+    setStatus(status, 'success', `Text colour changed to ${toHex(fg)} so it passes AA.`);
+  });
+  $('as-fg').addEventListener('click', () => { fg = rgb; render(); });
+  $('as-bg').addEventListener('click', () => { bg = rgb; render(); });
+  $('link').addEventListener('click', () => copyLink(status));
+  if (hasEyeDropper()) {
+    $('drop').hidden = false;
+    $('drop').addEventListener('click', async () => {
+      const c = await eyeDropper();
+      if (c) { rgb = c; render(); }
+    });
+  }
   render();
 </script>

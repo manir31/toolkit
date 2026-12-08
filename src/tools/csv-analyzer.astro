@@ -1,123 +1,172 @@
 ---
 import Icon from '../components/Icon.astro';
+import DataWorkspace from '../components/kit/DataWorkspace.astro';
+import '../styles/kit.css';
 ---
 
-<div class="field-grid">
-  <label class="field">Separator
-    <select id="del" class="select"><option value="comma">Comma ( , )</option><option value="semi">Semicolon ( ; )</option><option value="tab">Tab</option><option value="pipe">Pipe ( | )</option></select>
-  </label>
-</div>
-<div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">CSV</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
-      </div>
+<div class="kit-card"><DataWorkspace title="CSV" /></div>
+
+<div class="kit-card" style="margin-top: var(--space-5)">
+  <div class="dk-bar">
+    <h2 class="kit-title">Column profiles</h2>
+    <div class="kit-row">
+      <button type="button" class="btn btn-secondary btn-sm" id="chart"><Icon name="chart-column" size={16} />Open in CSV Chart Maker</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy report</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download report</button>
     </div>
-    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
   </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">Report</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
-      </div>
-    </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
-  </div>
+  <div class="profile-grid" id="profiles"><p class="kit-hint">Profiles for each column appear here: type, how complete it is, unique values, ranges and the most common values.</p></div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { dataWorkspace, type DataState } from '../scripts/data-workspace';
+  import { columnType, isNumber, toNumber, DELIMS, type ColType } from '../scripts/data-kit';
+  import { putHandoff } from '../scripts/handoff';
+  import { copyText, downloadText, setStatus } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = $<HTMLTextAreaElement>('input');
-  const output = $<HTMLTextAreaElement>('output');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
-  function parseCsv(text: string, d = ','): string[][] {
-    const rows: string[][] = []; let row: string[] = [], cur = '', q = false;
-    for (let i = 0; i < text.length; i++) {
-      const c = text[i];
-      if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-      else if (c === '"') q = true;
-      else if (c === d) { row.push(cur); cur = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
-      else cur += c;
+  let report = '';
+
+  type Profile = { name: string; type: ColType; filled: number; total: number; unique: number; top: [string, number][]; min?: number; max?: number; mean?: number; median?: number; minLen?: number; maxLen?: number; hist?: number[] };
+
+  function profile(name: string, values: string[]): Profile {
+    const type = columnType(values);
+    const filled = values.filter((v) => v.trim() !== '');
+    const counts = new Map<string, number>();
+    for (const v of filled) counts.set(v, (counts.get(v) ?? 0) + 1);
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const p: Profile = { name, type, filled: filled.length, total: values.length, unique: counts.size, top };
+    if (type === 'number') {
+      const nums = filled.filter(isNumber).map(toNumber).sort((a, b) => a - b);
+      p.min = nums[0];
+      p.max = nums[nums.length - 1];
+      p.mean = nums.reduce((s, n) => s + n, 0) / nums.length;
+      p.median = nums.length % 2 ? nums[(nums.length - 1) / 2] : (nums[nums.length / 2 - 1] + nums[nums.length / 2]) / 2;
+      const bins = 12;
+      const span = p.max - p.min || 1;
+      p.hist = Array(bins).fill(0);
+      for (const n of nums) p.hist[Math.min(bins - 1, Math.floor(((n - p.min) / span) * bins))]++;
+    } else {
+      const lens = filled.map((v) => v.length);
+      p.minLen = Math.min(...lens);
+      p.maxLen = Math.max(...lens);
     }
-    if (cur || row.length) { row.push(cur); rows.push(row); }
-    return rows.filter((r) => r.some((x) => x.trim() !== ''));
-  }
-  const q = (c: string, d = ',') => (c.includes(d) || /["\n\r]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
-  const toCsv = (rows: string[][], d = ',') => rows.map((r) => r.map((c) => q(c, d)).join(d)).join('\n');
-  const delim = (v: string) => (v === 'tab' ? '\t' : v === 'semi' ? ';' : v === 'pipe' ? '|' : v === 'space' ? ' ' : ',');
-  async function transform(text: string): Promise<string> {
-    const rows = parseCsv(text, delim(val('del')));
-    if (!rows.length) return '';
-    const head = rows[0], data = rows.slice(1), out = [`Rows (without the header): ${data.length}`, `Columns: ${head.length}`, ''];
-    head.forEach((h, c) => {
-      const vals = data.map((r) => (r[c] ?? '').trim());
-      const filled = vals.filter(Boolean), uniq = new Set(filled);
-      const nums = filled.filter((v) => v !== '' && !isNaN(Number(v)));
-      const type = !filled.length ? 'empty' : nums.length === filled.length ? 'number' : filled.every((v) => /^\d{4}-\d{2}-\d{2}/.test(v)) ? 'date' : filled.every((v) => /^(true|false)$/i.test(v)) ? 'yes or no' : 'text';
-      let line = `${c + 1}. ${h || '(no name)'}: ${type}, ${filled.length} filled, ${vals.length - filled.length} empty, ${uniq.size} different values`;
-      if (type === 'number') { const n = nums.map(Number); line += `, smallest ${Math.min(...n)}, largest ${Math.max(...n)}, average ${+(n.reduce((a, b) => a + b, 0) / n.length).toFixed(3)}`; }
-      out.push(line);
-    });
-    const odd = data.filter((r) => r.length !== head.length).length;
-    if (odd) out.push('', `Warning: ${odd} row(s) have a different number of columns than the header.`);
-    return out.join('\n');
+    return p;
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+  const fmt = (n?: number) => (n === undefined || !Number.isFinite(n) ? '' : Math.abs(n) >= 1e6 || Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 3 }));
+  const TYPE_NAME: Record<ColType, string> = { number: 'Number', boolean: 'Yes or no', date: 'Date', empty: 'Empty', text: 'Text' };
+
+  function card(p: Profile): HTMLElement {
+    const el = document.createElement('article');
+    el.className = 'profile';
+    const h = document.createElement('h3');
+    const nm = document.createElement('span');
+    nm.textContent = p.name;
+    const badge = document.createElement('span');
+    badge.className = 'dk-type';
+    badge.dataset.type = p.type;
+    badge.textContent = TYPE_NAME[p.type];
+    h.append(nm, badge);
+    const pct = p.total ? (p.filled / p.total) * 100 : 0;
+    const meter = document.createElement('div');
+    meter.className = 'kmeter';
+    meter.setAttribute('role', 'img');
+    meter.setAttribute('aria-label', `${pct.toFixed(0)}% filled`);
+    meter.innerHTML = `<i style="width:${pct}%"></i>`;
+    const dl = document.createElement('dl');
+    const rows: [string, string][] = [
+      ['Filled', `${p.filled.toLocaleString()} of ${p.total.toLocaleString()} (${pct.toFixed(0)}%)`],
+      ['Unique', p.unique.toLocaleString()],
+    ];
+    if (p.type === 'number') rows.push(['Min', fmt(p.min)], ['Max', fmt(p.max)], ['Mean', fmt(p.mean)], ['Median', fmt(p.median)]);
+    else if (p.filled) rows.push(['Length', p.minLen === p.maxLen ? `${p.minLen}` : `${p.minLen} to ${p.maxLen}`]);
+    for (const [k, v] of rows) {
+      const dt = document.createElement('dt');
+      dt.textContent = k;
+      const dd = document.createElement('dd');
+      dd.textContent = v;
+      dl.append(dt, dd);
     }
+    el.append(h, meter, dl);
+    if (p.hist) {
+      const hist = document.createElement('div');
+      hist.className = 'hist';
+      hist.setAttribute('role', 'img');
+      hist.setAttribute('aria-label', `Spread of values from ${fmt(p.min)} to ${fmt(p.max)}`);
+      const peak = Math.max(...p.hist, 1);
+      hist.innerHTML = p.hist.map((c) => `<i style="height:${(c / peak) * 100}%"></i>`).join('');
+      el.append(hist);
+    }
+    if (p.top.length && p.unique < p.filled) {
+      const t = document.createElement('div');
+      t.innerHTML = '<b style="font-size:var(--text-caption)">Most common</b>';
+      const ol = document.createElement('ol');
+      for (const [v, n] of p.top) {
+        const li = document.createElement('li');
+        li.textContent = v.length > 40 ? v.slice(0, 40) + '…' : v;
+        const s = document.createElement('span');
+        s.textContent = ` × ${n}`;
+        li.append(s);
+        ol.append(li);
+      }
+      t.append(ol);
+      el.append(t);
+    }
+    return el;
   }
 
-  input.addEventListener('input', update);
-  ['del'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
+  function dupes(s: DataState) {
+    const seen = new Set<string>();
+    let d = 0;
+    for (const r of s.table.rows) { const k = r.join('\u0001'); if (seen.has(k)) d++; else seen.add(k); }
+    return d;
+  }
+
+  const ws = dataWorkspace({
+    status,
+    example: `order_id,date,region,product,units,unit_price,paid\n1001,2026-01-04,South,Notebook,12,3.5,true\n1002,2026-01-05,North,Pen,40,0.8,true\n1003,2026-01-05,South,Backpack,3,24.99,false\n1004,2026-01-06,East,Notebook,7,3.5,true\n1005,2026-01-07,West,,15,1.2,true\n1006,2026-01-07,North,Pen,40,0.8,true\n1002,2026-01-05,North,Pen,40,0.8,true\n1007,2026-01-08,East,Stapler,2,9.75,\n1008,2026-01-09,South,Notebook,25,3.5,true`,
+    extraKpis: (s) => {
+      const d = dupes(s);
+      return [['Duplicate rows', d, d ? 'bad' : 'good'], ['Separator', DELIMS[s.delimiter] ?? 'Comma']];
+    },
+    onChange: (s) => {
+      const box = $('profiles');
+      if (!s.table.headers.length) { report = ''; box.innerHTML = '<p class="kit-hint">Profiles for each column appear here.</p>'; return; }
+      const profiles = s.table.headers.map((h, i) => profile(h, s.table.rows.map((r) => r[i] ?? '')));
+      box.replaceChildren(...profiles.map(card));
+      const cells = s.table.rows.length * s.table.headers.length;
+      const empty = profiles.reduce((n, p) => n + (p.total - p.filled), 0);
+      report = [
+        `# CSV report`,
+        `Rows: ${s.table.rows.length}`,
+        `Columns: ${s.table.headers.length}`,
+        `Empty cells: ${empty} of ${cells}`,
+        `Duplicate rows: ${dupes(s)}`,
+        `Separator: ${DELIMS[s.delimiter] ?? 'Comma'}`,
+        '',
+        ...profiles.map((p) => [
+          `## ${p.name} (${TYPE_NAME[p.type]})`,
+          `Filled: ${p.filled} of ${p.total}, unique: ${p.unique}`,
+          p.type === 'number' ? `Min ${fmt(p.min)}, max ${fmt(p.max)}, mean ${fmt(p.mean)}, median ${fmt(p.median)}` : '',
+          p.top.length ? `Most common: ${p.top.map(([v, n]) => `${v} (${n})`).join(', ')}` : '',
+          '',
+        ].filter(Boolean).join('\n')),
+      ].join('\n');
+    },
   });
-  $('example')!.addEventListener('click', () => {
-    input.value = `name,age,city
-Ada,36,London
-Bob,,Paris
-Ada,36,London
-Cy,29,
-`;
-    update();
-  });
-  $('copy').addEventListener('click', () => copyText(output.value, status));
+
+  $('copy').addEventListener('click', () => copyText(report, status));
   $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('csv-report.txt', output.value);
+    if (!report) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText(`${ws.name}-report.md`, report, 'text/markdown');
   });
-  $('clear').addEventListener('click', () => {
-    input.value = '';
-    update();
-    input.focus();
+  $('chart').addEventListener('click', async () => {
+    const text = ws.state.text;
+    if (!text.trim()) return setStatus(status, 'error', 'Add some data first.');
+    await putHandoff({ text });
+    location.href = '/tools/csv-chart/?drop=1';
   });
-  update();
 </script>

@@ -1,0 +1,38 @@
+---
+// SocialPreviewShell: a "2026 verified specs" badge, platform filter pills and a Mobile or Desktop toggle.
+// Tools listen for the "social-filter" event on #social-shell (detail: { platform, device }).
+import '../../styles/kit.css';
+import Icon from '../Icon.astro';
+import Seg from './Seg.astro';
+import { SPECS_CHECKED } from '../../scripts/social-kit';
+interface Props { platforms?: string[]; device?: boolean; platformLabel?: string }
+const { platforms = [], device = true, platformLabel = 'Platform' } = Astro.props;
+---
+<div class="soc-shell" id="social-shell" data-platform="all" data-device="mobile">
+  <div class="soc-bar">
+    <span class="soc-badge"><Icon name="badge-check" size={18} /><span><b>2026 verified specs</b><small>Checked {SPECS_CHECKED} against each network's help pages</small></span></span>
+    <span class="grow"></span>
+    {device && <Seg name="soc-device" label="Preview device" options={[['mobile', 'Mobile'], ['desktop', 'Desktop']]} />}
+  </div>
+  {platforms.length > 0 && (
+    <div class="soc-filter">
+      <span class="kit-hint">{platformLabel}</span>
+      <Seg name="soc-platform" label={platformLabel} options={[['all', 'All'], ...platforms.map((p) => [p, p] as [string, string])]} />
+    </div>
+  )}
+  <slot />
+</div>
+<script>
+  const shell = document.getElementById('social-shell');
+  if (shell && !shell.dataset.ready) {
+    shell.dataset.ready = '1';
+    const fire = () =>
+      shell.dispatchEvent(new CustomEvent('social-filter', { detail: { platform: shell.dataset.platform, device: shell.dataset.device } }));
+    shell.querySelectorAll<HTMLInputElement>('input[name="soc-platform"]').forEach((r) =>
+      r.addEventListener('change', () => { shell.dataset.platform = r.value; fire(); }),
+    );
+    shell.querySelectorAll<HTMLInputElement>('input[name="soc-device"]').forEach((r) =>
+      r.addEventListener('change', () => { shell.dataset.device = r.value; fire(); }),
+    );
+  }
+</script>

@@ -1,97 +1,195 @@
 ---
 import Icon from '../components/Icon.astro';
+import SecurityShell from '../components/kit/SecurityShell.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
 ---
 
-<div class="panel">
-  <div class="panel-head">
-    <label for="text">Text to hash</label>
-    <div class="panel-actions">
-      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+<SecurityShell api="Web Crypto API" step="hash">
+  <div class="split">
+    <div class="kit-card">
+      <div class="kit-row between">
+        <Seg id="src" name="src" label="What to hash" options={[['text', 'Text'], ['file', 'File']]} />
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+      <div id="text-box">
+        <label class="sr-only" for="text">Text to hash</label>
+        <textarea id="text" class="textarea mono" style="min-height: 160px" placeholder="Type or paste text. Every hash updates as you type." spellcheck="false"></textarea>
+      </div>
+      <div id="file-box" hidden>
+        <div class="dropzone" id="zone">
+          <input type="file" id="file" class="dz-input" aria-label="Choose a file to hash" />
+          <Icon name="file-check" size={28} />
+          <b>Drop any file here or tap to choose</b>
+          <span class="muted">It is read on this device in small pieces. Big files are fine.</span>
+        </div>
+        <progress class="progress" id="prog" max="100" value="0" hidden></progress>
+        <p class="kit-hint" id="file-info"></p>
+      </div>
+      <label class="field">HMAC secret key (optional)
+        <input id="key" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="Leave empty for a plain hash" />
+      </label>
+      <label class="field check"><input type="checkbox" id="upper" /> Uppercase letters</label>
+    </div>
+    <div class="kit-card">
+      <label class="field">Verify a checksum
+        <input id="verify" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="Paste the expected hash from the download page" />
+      </label>
+      <div id="verdict" aria-live="polite"></div>
+      <div class="hash-dash" id="results"></div>
+      <p class="kit-hint">MD5 and SHA 1 are fine for checking downloads, but not for passwords or signatures. Use SHA 256 or stronger for anything that needs to be secure.</p>
     </div>
   </div>
-  <textarea id="text" class="textarea" style="min-height: 140px" placeholder="Type or paste text. Hashes update as you type."></textarea>
-  <div class="controls">
-    <label class="btn btn-secondary btn-sm file-btn">
-      <Icon name="file-up" size={16} />Hash a file instead
-      <input type="file" id="file" class="sr-only" />
-    </label>
-    <label class="check"><input type="checkbox" id="upper" />Uppercase letters</label>
-    <span class="muted" id="source">Hashing the text above.</span>
-  </div>
-  <p class="status" id="status" role="status" aria-live="polite"></p>
-</div>
-
-<div class="hash-list" id="results"></div>
-<p class="muted" style="margin-top: var(--space-4)">
-  MD5 is left out because browsers no longer include it. The SHA family below is the safe choice today.
-</p>
+</SecurityShell>
+<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { seg } from '../scripts/kit';
+  import { md5, receive, toHexStr } from '../scripts/sec-kit';
+  import { copyText, formatBytes, setStatus, clearStatus, setupDropzone } from '../scripts/tool-utils';
 
-  const algos = ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'] as const;
-  const text = document.getElementById('text') as HTMLTextAreaElement;
-  const file = document.getElementById('file') as HTMLInputElement;
-  const upper = document.getElementById('upper') as HTMLInputElement;
-  const results = document.getElementById('results')!;
-  const status = document.getElementById('status')!;
-  const sourceLabel = document.getElementById('source')!;
-  let data: ArrayBuffer = new ArrayBuffer(0);
-  let digests: Record<string, string> = {};
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const text = $<HTMLTextAreaElement>('text');
+  const verify = $<HTMLInputElement>('verify');
+  const src = seg($('src'), () => { $('text-box').hidden = src.value !== 'text'; $('file-box').hidden = src.value !== 'file'; run(); });
 
+  type Algo = { name: string; subtle?: string; legacy?: boolean };
+  let algos: Algo[] = [
+    { name: 'MD5', legacy: true },
+    { name: 'SHA-1', subtle: 'SHA-1', legacy: true },
+    { name: 'SHA-256', subtle: 'SHA-256' },
+    { name: 'SHA-384', subtle: 'SHA-384' },
+    { name: 'SHA-512', subtle: 'SHA-512' },
+  ];
+  // Variant pages (SHA 256 Generator and so on) show their own algorithm first.
+  const v = /sha(1|256|512)-generator/.exec(location.pathname);
+  if (v) { const name = `SHA-${v[1]}`; algos = [...algos.filter((a) => a.name === name), ...algos.filter((a) => a.name !== name)]; }
+
+  const values = new Map<string, string>();
   const rows = new Map<string, HTMLElement>();
-  for (const algo of algos) {
+  for (const a of algos) {
     const row = document.createElement('div');
     row.className = 'hash-row';
-    const label = document.createElement('b');
-    label.textContent = algo;
-    const out = document.createElement('code');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'btn btn-secondary btn-sm';
-    btn.textContent = 'Copy';
-    btn.addEventListener('click', () => copyText(out.textContent || '', status));
-    row.append(label, out, btn);
-    results.append(row);
-    rows.set(algo, out);
+    const b = document.createElement('b');
+    b.textContent = a.name;
+    const code = document.createElement('code');
+    const tag = document.createElement('span');
+    tag.className = a.legacy ? 'kpill warn' : 'kpill ok';
+    tag.textContent = a.legacy ? 'Legacy' : 'Secure';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'btn btn-secondary btn-sm';
+    copy.textContent = 'Copy';
+    copy.setAttribute('aria-label', `Copy ${a.name}`);
+    copy.addEventListener('click', () => copyText(code.textContent || '', status));
+    row.append(b, code, tag, copy);
+    $('results').append(row);
+    rows.set(a.name, row);
   }
 
-  const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  let file: File | null = null;
+  let fileBytes: Uint8Array | null = null;
+  let fileMd5 = '';
+  let token = 0;
 
-  function show() {
-    for (const algo of algos) {
-      const value = digests[algo] ?? '';
-      rows.get(algo)!.textContent = upper.checked ? value.toUpperCase() : value;
+  async function digest(bytes: Uint8Array, a: Algo, key: string): Promise<string> {
+    if (!a.subtle) {
+      if (key) return 'HMAC is not offered for MD5';
+      if (bytes === fileBytes && fileMd5) return fileMd5;
+      const h = md5();
+      h.update(bytes);
+      return h.hex();
+    }
+    if (key) {
+      const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: a.subtle }, false, ['sign']);
+      return toHexStr(await crypto.subtle.sign('HMAC', k, bytes as BufferSource));
+    }
+    return toHexStr(await crypto.subtle.digest(a.subtle, bytes as BufferSource));
+  }
+
+  async function run() {
+    const t = ++token;
+    const key = $<HTMLInputElement>('key').value;
+    const bytes = src.value === 'file' ? fileBytes : new TextEncoder().encode(text.value);
+    if (!bytes) { values.clear(); paint(); return; }
+    for (const a of algos) {
+      const h = await digest(bytes, a, key);
+      if (t !== token) return;
+      values.set(a.name, h);
+    }
+    paint();
+  }
+
+  function paint() {
+    const up = $<HTMLInputElement>('upper').checked;
+    const want = verify.value.trim().toLowerCase().replace(/^.*?([0-9a-f]{32,128}).*$/i, '$1');
+    let match = '';
+    for (const a of algos) {
+      const h = values.get(a.name) ?? '';
+      const row = rows.get(a.name)!;
+      row.querySelector('code')!.textContent = /^[0-9a-f]+$/.test(h) && up ? h.toUpperCase() : h;
+      const hit = !!want && h === want;
+      row.dataset.match = hit ? 'yes' : '';
+      if (hit) match = a.name;
+    }
+    const box = $('verdict');
+    box.replaceChildren();
+    if (want) {
+      const p = document.createElement('span');
+      p.className = `kpill ${match ? 'ok' : 'bad'}`;
+      p.textContent = match ? `Match: ${match}. The file or text is exactly what was expected.` : 'No match. Check you pasted the whole hash, or the file may be different or damaged.';
+      box.append(p);
     }
   }
 
-  async function compute() {
-    for (const algo of algos) digests[algo] = hex(await crypto.subtle.digest(algo, data));
-    show();
+  async function readFile(f: File) {
+    file = f;
+    fileBytes = null;
+    const prog = $<HTMLProgressElement>('prog');
+    prog.hidden = false;
+    prog.value = 0;
+    $('file-info').textContent = `Reading ${f.name} (${formatBytes(f.size)})…`;
+    try {
+      const h = md5();
+      const out = new Uint8Array(f.size);
+      let at = 0;
+      const reader = f.stream().getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        h.update(value);
+        out.set(value, at);
+        at += value.length;
+        prog.value = (at / f.size) * 100;
+      }
+      fileMd5 = h.hex();
+      fileBytes = out;
+      prog.hidden = true;
+      $('file-info').textContent = `${f.name}, ${formatBytes(f.size)}`;
+      clearStatus(status);
+      run();
+    } catch {
+      prog.hidden = true;
+      setStatus(status, 'error', 'That file is too big for this browser to hold in memory. Try a file under 1 GB.');
+    }
   }
 
-  text.addEventListener('input', () => {
-    data = new TextEncoder().encode(text.value).buffer as ArrayBuffer;
-    sourceLabel.textContent = 'Hashing the text above.';
-    clearStatus(status);
-    compute();
-  });
-  file.addEventListener('change', async () => {
-    const f = file.files?.[0];
-    if (!f) return;
-    data = await f.arrayBuffer();
-    sourceLabel.textContent = `Hashing the file ${f.name}.`;
-    setStatus(status, 'success', 'File hashed on your device.');
-    compute();
-  });
-  upper.addEventListener('change', show);
-  document.getElementById('clear')!.addEventListener('click', () => {
+  setupDropzone($('zone'), ([f]) => readFile(f));
+  text.addEventListener('input', run);
+  $('key').addEventListener('input', run);
+  $('upper').addEventListener('change', paint);
+  verify.addEventListener('input', paint);
+  $('clear').addEventListener('click', () => {
     text.value = '';
-    file.value = '';
-    data = new ArrayBuffer(0);
-    sourceLabel.textContent = 'Hashing the text above.';
-    clearStatus(status);
-    compute();
+    file = null;
+    fileBytes = null;
+    $('file-info').textContent = '';
+    verify.value = '';
+    run();
   });
-  compute();
+
+  const handed = receive();
+  if (handed) { text.value = handed; setStatus(status, 'info', 'Your password came from the previous tool in this tab.'); }
+  run();
 </script>
