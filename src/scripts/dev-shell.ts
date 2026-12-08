@@ -27,7 +27,7 @@ function init(ws: HTMLElement) {
     ${input ? '<button type="button" class="btn btn-secondary btn-sm" data-act="paste">Paste</button>' : ''}
     ${single ? '<label class="dev-auto"><input type="checkbox" data-act="auto" /> Auto run</label>' : ''}
     ${output && !ws.querySelector('#download') ? '<button type="button" class="btn btn-secondary btn-sm" data-act="download">Download</button>' : ''}
-    <span class="dev-keys muted" aria-hidden="true">${modName}+Enter run · ${modName}+Shift+C copy</span>`;
+    ${single ? `<span class="dev-keys muted" aria-hidden="true">${modName}+Enter run · ${modName}+Shift+C copy</span>` : ''}`;
   ws.prepend(bar);
 
   const live = document.createElement('p');
