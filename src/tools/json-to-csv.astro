@@ -1,100 +1,220 @@
 ---
 import Icon from '../components/Icon.astro';
+import DataWorkspace from '../components/kit/DataWorkspace.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
 ---
 
-<div class="field-grid">
-  <label class="field">Separator
-    <select id="sep" class="select"><option value=",">Comma</option><option value=";">Semicolon</option><option value="\t">Tab</option></select>
-  </label>
-</div>
 <div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">JSON</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
-      </div>
-    </div>
-    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+  <div class="kit-card">
+    <DataWorkspace title="JSON" json view="raw" placeholder='Paste JSON here, for example [{"name":"Asha","age":31}]' />
+    <div class="err-box" id="err" hidden role="alert"></div>
   </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">Output</label>
-      <div class="panel-actions">
+  <div class="kit-card dk-out">
+    <div class="dk-bar">
+      <h2 class="kit-title" id="out-title">CSV</h2>
+      <div class="kit-row">
         <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />CSV</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="xlsx"><Icon name="sheet" size={16} />Excel .xlsx</button>
       </div>
     </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+    <div class="dk-bar dk-opts">
+      <span class="kit-hint">Nested data</span>
+      <Seg id="nest" name="nest" label="Nested data" options={[['dot', 'Flatten (a.b)'], ['json', 'Keep as JSON text'], ['unwind', 'One row per array item']]} />
+    </div>
+    <div class="dk-bar dk-opts">
+      <span class="kit-hint">Separator</span>
+      <Seg id="delim" name="delim" label="Separator" options={[[',', 'Comma'], [';', 'Semicolon'], ['\t', 'Tab'], ['|', 'Pipe']]} />
+    </div>
+    <div class="kit-row">
+      <label class="field check"><input type="checkbox" id="quote" /> Quote every field</label>
+      <label class="field check"><input type="checkbox" id="bom" checked /> Excel friendly (UTF 8 BOM)</label>
+    </div>
+    <div>
+      <div class="kit-row between"><h3 class="kit-title" id="cols-title">Columns</h3><span class="kit-hint">Click to include. Drag, or Alt + arrows, to reorder.</span></div>
+      <div class="col-chips" id="cols" role="group" aria-labelledby="cols-title"></div>
+    </div>
+    <pre id="output" tabindex="0" role="region" aria-labelledby="out-title"><code id="code"></code></pre>
   </div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { dataWorkspace } from '../scripts/data-workspace';
+  import { jsonErrorAt, toCsv, writeXlsx, type Table } from '../scripts/data-kit';
+  import { seg } from '../scripts/kit';
+  import { copyText, downloadBlob, downloadText, setStatus, clearStatus } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = $<HTMLTextAreaElement>('input');
-  const output = $<HTMLTextAreaElement>('output');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const nest = seg($('nest'), () => ws.refresh());
+  const delim = seg($('delim'), () => render());
+  let order: string[] = [];
+  const off = new Set<string>();
+  let full: Table = { headers: [], rows: [] };
+  let csv = '';
 
-  async function transform(text: string): Promise<string> {
-    if (!text.trim()) return '';
-    let data: unknown;
-    try { data = JSON.parse(text); } catch { throw new Error('This is not valid JSON.'); }
-    const rows = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[];
-    if (!rows.every((r) => r && typeof r === 'object' && !Array.isArray(r))) throw new Error('Use a list of objects, such as [{"a":1}].');
-    const sep = val('sep').replace('\\t', '\t');
-    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
-    const cell = (v: unknown) => {
-      const s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
-      return /[",\n;\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    return [cols.map(cell).join(sep), ...rows.map((r) => cols.map((c) => cell(r[c])).join(sep))].join('\n');
+  type Rec = Record<string, string>;
+  const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  const str = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+  function flatten(v: unknown, prefix: string, out: Rec, mode: string) {
+    if (isObj(v) && mode !== 'json') {
+      const keys = Object.keys(v);
+      if (!keys.length && prefix) out[prefix] = '';
+      for (const k of keys) flatten(v[k], prefix ? `${prefix}.${k}` : k, out, mode);
+    } else if (Array.isArray(v) && mode === 'dot') {
+      if (!v.length) return;
+      if (v.every((x) => !isObj(x) && !Array.isArray(x))) out[prefix] = v.map(str).join('; ');
+      else v.forEach((x, i) => flatten(x, `${prefix}.${i}`, out, mode));
+    } else out[prefix || 'value'] = str(v);
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+  const LIMIT = 100_000;
+  /** Expands every array into its own rows, repeating the parent fields. */
+  function unwind(v: unknown, prefix = ''): Rec[] {
+    if (Array.isArray(v)) {
+      if (!v.length) return [{}];
+      return v.flatMap((x) => unwind(x, prefix)).slice(0, LIMIT);
     }
+    if (!isObj(v)) return [{ [prefix || 'value']: str(v) }];
+    let rows: Rec[] = [{}];
+    for (const [k, x] of Object.entries(v)) {
+      const key = prefix ? `${prefix}.${k}` : k;
+      const sub = unwind(x, key);
+      const next: Rec[] = [];
+      for (const r of rows) for (const s of sub) { next.push({ ...r, ...s }); if (next.length >= LIMIT) break; }
+      rows = next;
+    }
+    return rows;
   }
 
-  input.addEventListener('input', update);
-  ['sep'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
+  function toTableFromJson(text: string): Table {
+    let data: unknown;
+    const t = text.trim();
+    try {
+      data = JSON.parse(t);
+    } catch (e) {
+      // NDJSON: one JSON value per line.
+      const lines = t.split(/\r?\n/).filter((l) => l.trim());
+      if (lines.length > 1) {
+        try { data = lines.map((l) => JSON.parse(l)); } catch { throw e; }
+      } else throw e;
+    }
+    let note = '';
+    if (isObj(data)) {
+      const arrKey = Object.keys(data).find((k) => Array.isArray(data[k]) && (data[k] as unknown[]).some(isObj));
+      if (arrKey && nest.value !== 'unwind') { note = `Using the "${arrKey}" list inside your object.`; data = data[arrKey]; }
+      else data = [data];
+    }
+    if (!Array.isArray(data)) data = [data];
+    const list = data as unknown[];
+    const recs: Rec[] = nest.value === 'unwind' ? list.flatMap((x) => unwind(x)).slice(0, LIMIT) : list.map((x) => { const o: Rec = {}; flatten(x, '', o, nest.value); return o; });
+    const headers: string[] = [];
+    const seen = new Set<string>();
+    for (const r of recs) for (const k of Object.keys(r)) if (!seen.has(k)) { seen.add(k); headers.push(k); }
+    if (note) setStatus(status, 'info', note);
+    return { headers, rows: recs.map((r) => headers.map((h) => r[h] ?? '')) };
+  }
+
+  const ws = dataWorkspace({
+    status,
+    example: JSON.stringify([
+      { id: 1, name: 'Asha Rao', contact: { email: 'asha@example.com', city: 'Chennai' }, tags: ['admin', 'beta'], orders: [{ sku: 'A1', qty: 2 }, { sku: 'B7', qty: 1 }] },
+      { id: 2, name: 'Ravi Kumar', contact: { email: 'ravi@example.com', city: 'Bengaluru' }, tags: ['beta'], orders: [{ sku: 'C3', qty: 5 }] },
+      { id: 3, name: 'Meera, Nair', contact: { email: null, city: 'Kochi' }, tags: [], orders: [] },
+    ], null, 2),
+    jsonTable: (text) => toTableFromJson(text),
+    onChange: (s) => {
+      const err = $('err');
+      if (s.text.trim() && !s.table.headers.length) {
+        try { toTableFromJson(s.text); } catch (e) {
+          const at = jsonErrorAt(s.text, e as Error);
+          err.hidden = false;
+          if (at) {
+            const line = s.text.split('\n')[at.line - 1] ?? '';
+            err.innerHTML = `<b>This JSON has a mistake on line ${at.line}, column ${at.col}.</b>`;
+            const code = document.createElement('code');
+            code.textContent = `${line.slice(0, 200)}\n${' '.repeat(Math.max(0, at.col - 1))}^`;
+            err.append(code);
+          } else err.textContent = `This is not valid JSON yet: ${(e as Error).message}`;
+        }
+      } else err.hidden = true;
+      full = s.table;
+      const known = new Set(order);
+      order = [...order.filter((h) => full.headers.includes(h)), ...full.headers.filter((h) => !known.has(h))];
+      renderChips();
+      render();
+    },
   });
-  $('example')!.addEventListener('click', () => {
-    input.value = "[{\"name\":\"Ann\",\"age\":31},{\"name\":\"Bo\",\"age\":28,\"city\":\"Oslo\"}]";
-    update();
-  });
-  $('copy').addEventListener('click', () => copyText(output.value, status));
+
+  function renderChips() {
+    const box = $('cols');
+    box.replaceChildren(
+      ...order.map((h, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'col-chip';
+        b.draggable = true;
+        b.dataset.col = h;
+        b.setAttribute('aria-pressed', String(!off.has(h)));
+        b.innerHTML = `<span class="ord" aria-hidden="true">${i + 1}</span><span></span>`;
+        b.lastElementChild!.textContent = h;
+        b.addEventListener('click', () => { off.has(h) ? off.delete(h) : off.add(h); renderChips(); render(); (box.querySelector(`[data-col="${CSS.escape(h)}"]`) as HTMLElement)?.focus(); });
+        b.addEventListener('keydown', (e) => {
+          if (!e.altKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+          e.preventDefault();
+          const j = i + (e.key === 'ArrowRight' ? 1 : -1);
+          if (j < 0 || j >= order.length) return;
+          [order[i], order[j]] = [order[j], order[i]];
+          renderChips();
+          render();
+          (box.querySelector(`[data-col="${CSS.escape(h)}"]`) as HTMLElement)?.focus();
+        });
+        b.addEventListener('dragstart', (e) => { e.dataTransfer!.setData('text/x-col', h); b.classList.add('dragging'); });
+        b.addEventListener('dragend', () => b.classList.remove('dragging'));
+        b.addEventListener('dragover', (e) => e.preventDefault());
+        b.addEventListener('drop', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const from = e.dataTransfer!.getData('text/x-col');
+          if (!from || from === h) return;
+          order.splice(order.indexOf(from), 1);
+          order.splice(order.indexOf(h), 0, from);
+          renderChips();
+          render();
+        });
+        return b;
+      }),
+    );
+  }
+
+  function selected(): string[][] {
+    const cols = order.filter((h) => !off.has(h));
+    const idx = cols.map((h) => full.headers.indexOf(h));
+    return [cols, ...full.rows.map((r) => idx.map((i) => r[i] ?? ''))];
+  }
+
+  function render() {
+    if (!full.headers.length) { csv = ''; $('code').textContent = ''; return; }
+    csv = toCsv(selected(), delim.value, $<HTMLInputElement>('quote').checked);
+    const shown = csv.length > 100_000 ? csv.slice(0, 100_000) + '\n…' : csv;
+    $('code').textContent = shown;
+    if (!$('err').hidden) return;
+    clearStatus(status);
+  }
+
+  ['quote', 'bom'].forEach((id) => $(id).addEventListener('change', render));
+  $('copy').addEventListener('click', () => copyText(csv, status));
   $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('data.csv', output.value);
+    if (!csv) return setStatus(status, 'error', 'There is nothing to download yet.');
+    const ext = delim.value === '\t' ? 'tsv' : 'csv';
+    downloadText(`${ws.name}.${ext}`, ($<HTMLInputElement>('bom').checked ? '﻿' : '') + csv, ext === 'tsv' ? 'text/tab-separated-values' : 'text/csv');
   });
-  $('clear').addEventListener('click', () => {
-    input.value = '';
-    update();
-    input.focus();
+  $('xlsx').addEventListener('click', () => {
+    if (!csv) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadBlob(`${ws.name}.xlsx`, writeXlsx(selected()));
+    setStatus(status, 'success', `${ws.name}.xlsx is downloading.`);
   });
-  update();
 </script>

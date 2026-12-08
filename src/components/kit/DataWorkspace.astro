@@ -1,0 +1,40 @@
+---
+// DataWorkspace: Open file or drop (.csv .tsv .json .xlsx), Example, separator auto detect, a dataset summary
+// and a Raw / Table view. Wire it from the tool script with dataWorkspace({...}) from scripts/data-workspace.ts.
+import '../../styles/kit.css';
+import Icon from '../Icon.astro';
+import Seg from './Seg.astro';
+interface Props { title?: string; placeholder?: string; json?: boolean; noHeaderToggle?: boolean; view?: 'table' | 'raw' }
+const { title = 'Your data', placeholder = 'Paste CSV here, drop a file, or press Example', json = false, noHeaderToggle = false, view = 'table' } = Astro.props;
+---
+<div class="dk" id="dk" data-json={json ? '1' : undefined}>
+  <div class="dk-bar">
+    <h2 class="kit-title" id="dk-title">{title}</h2>
+    <div class="kit-row">
+      <label class="btn btn-secondary btn-sm file-btn">
+        <Icon name="file-up" size={16} />Open file
+        <input type="file" id="dk-file" class="sr-only" accept={json ? '.json,.ndjson,application/json,.txt' : '.csv,.tsv,.txt,.json,.xlsx,text/csv,text/plain,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'} />
+      </label>
+      <button type="button" class="btn btn-secondary btn-sm" id="dk-example"><Icon name="sparkles" size={16} />Example</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="dk-clear"><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+  </div>
+  {!json && (
+    <div class="dk-bar dk-opts">
+      <span class="kit-hint" id="dk-sep-label">Separator</span>
+      <Seg id="dk-delim" name="dk-delim" label="Separator" options={[['auto', 'Auto'], [',', 'Comma'], [';', 'Semicolon'], ['\t', 'Tab'], ['|', 'Pipe']]} />
+      <span class="pill info" id="dk-detected" hidden></span>
+      {!noHeaderToggle && <label class="field check"><input type="checkbox" id="dk-header" checked /> First row is the header</label>}
+    </div>
+  )}
+  <div class="dk-kpis" id="dk-kpis" aria-live="polite"></div>
+  <div class="dk-bar">
+    <Seg id="dk-view" name="dk-view" label="View" value={view} options={[['table', 'Table'], ['raw', json ? 'Raw JSON' : 'Raw text']]} />
+    <label class="dk-filter" id="dk-filter-wrap"><span class="sr-only">Filter rows</span><input id="dk-filter" class="input" type="search" placeholder="Filter rows" autocomplete="off" /></label>
+  </div>
+  <div class="dk-drop" id="dk-drop">
+    <textarea id="dk-input" class="textarea mono dk-raw" spellcheck="false" placeholder={placeholder} aria-labelledby="dk-title"></textarea>
+    <div id="dk-table" class="dk-table-box"></div>
+    <div class="dk-dropmsg" aria-hidden="true"><Icon name="file-down" size={28} />Drop the file to open it</div>
+  </div>
+</div>

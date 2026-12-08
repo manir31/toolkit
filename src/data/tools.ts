@@ -109,10 +109,10 @@ const baseTools: Tool[] = [
     icon: 'table',
     status: 'ready',
     howTo: [
-      'Paste your CSV into the left box, or press Open file to load one.',
-      'The separator is detected for you. Change it if the result looks wrong.',
-      'Choose whether the first row is a header and whether numbers become real numbers.',
-      'Copy the JSON or download it as data.json.',
+      "Paste CSV, drop a CSV, TSV or Excel .xlsx file, or press Example.",
+      "The separator is detected for you. Check the table view, sort columns and read each column type.",
+      "Choose the JSON shape: array of objects, keyed by first column, 2D array or NDJSON.",
+      "Pick the indent, then copy or download the JSON.",
     ],
   },
   {
@@ -193,10 +193,10 @@ const baseTools: Tool[] = [
     icon: 'pipette',
     status: 'ready',
     howTo: [
-      'Pick a color with the color box, or type a HEX, RGB or HSL value.',
-      'The other fields update straight away.',
-      'Copy the HEX, RGB or HSL text for your CSS.',
-      'Check the contrast numbers to see whether text on that color is easy to read.',
+      "Pick a colour, use Pick from screen, or type it as HEX, RGB, HSL, HSB, OKLCH or CMYK.",
+      "Every other format updates straight away. Copy the one you need.",
+      "Set a text colour and a background to see AA and AAA pass or fail, then press Auto fix to AA if it fails.",
+      "Click a shade from 50 to 950 and export the whole ramp for CSS, Tailwind, SCSS or JSON.",
     ],
   },
   {
@@ -207,10 +207,10 @@ const baseTools: Tool[] = [
     icon: 'blend',
     status: 'ready',
     howTo: [
-      'Choose linear, radial or conic.',
-      'Set the angle, then change the colors and move their positions with the sliders.',
-      'Press Add color for more colors, or Surprise me for a random gradient.',
-      'Copy the CSS and paste it into your project.',
+      "Choose linear, radial or conic and turn the angle dial.",
+      "Click the colour bar to add a stop, drag stops to move them, and press Delete to remove one.",
+      "Pick a preset or switch blending to OKLCH for smoother colours.",
+      "Copy the CSS, Tailwind or SCSS code, or download a PNG wallpaper.",
     ],
   },
   {
@@ -517,10 +517,10 @@ const baseTools: Tool[] = [
     icon: 'badge',
     status: 'ready',
     howTo: [
-      'Choose a letter or emoji, or switch to a picture.',
-      'Pick the colours and shape and watch the previews.',
-      'Press Download all as ZIP, or just favicon.ico.',
-      'Put the files in your site and paste the code into your page head.',
+      "Choose letters or an emoji, or switch to a picture and crop it with zoom and padding.",
+      "Pick the font, colours and shape and watch the browser tab, home screen and Google previews.",
+      "Download every size as a ZIP, or just favicon.ico.",
+      "Copy the HTML head code, the web manifest and the dark mode SVG icon.",
     ],
   },
   {
@@ -955,9 +955,10 @@ const baseTools: Tool[] = [
     icon: 'table',
     status: 'ready',
     howTo: [
-      "Paste a JSON list, for example [{\"name\":\"Ann\"}].",
-      "Choose the separator.",
-      "Copy the CSV or download it.",
+      "Paste JSON, drop a .json file, or press Example. Mistakes are shown with the line and column.",
+      "Choose how nested data is handled: flatten, keep as JSON text, or one row per array item.",
+      "Click columns to include them and drag to reorder.",
+      "Copy the CSV or download it as CSV or Excel .xlsx.",
     ],
   },
   {
@@ -1304,9 +1305,10 @@ const baseTools: Tool[] = [
     icon: 'square',
     status: 'ready',
     howTo: [
-      "Move the sliders and watch the box.",
-      "Pick the shadow colour.",
-      "Copy the CSS.",
+      "Pick a preset or move the sliders for the first layer.",
+      "Press Add layer for depth, or Make smooth shadow for a soft eased stack.",
+      "Check it on a light or dark backdrop and on a card, button or circle.",
+      "Copy the CSS, Tailwind or SCSS code.",
     ],
   },
   {
@@ -1317,9 +1319,10 @@ const baseTools: Tool[] = [
     icon: 'square-round-corner',
     status: 'ready',
     howTo: [
-      "Move a slider for each corner.",
-      "Watch the box change.",
-      "Copy the CSS.",
+      "Use Simple mode for four corners, or Organic blob for eight values.",
+      "Drag the yellow dots on the shape, or move the sliders. Lock all corners to move them together.",
+      "Pick a shape preset and set the width and height.",
+      "Copy the CSS, Tailwind or SCSS code.",
     ],
   },
   {
@@ -4667,9 +4670,10 @@ const baseTools: Tool[] = [
     icon: 'database',
     status: 'ready',
     howTo: [
-      "Paste your CSV with a header row.",
-      "Type the table name.",
-      "Copy the INSERT statements.",
+      "Paste CSV with a header row, drop a file, or press Example.",
+      "Pick your database: MySQL, PostgreSQL, SQLite or SQL Server.",
+      "Type the table name and choose CREATE TABLE, batched INSERT and transaction options.",
+      "Copy the SQL or download it as a .sql file.",
     ],
   },
   {
@@ -5812,9 +5816,10 @@ const baseTools: Tool[] = [
     icon: 'badge',
     status: 'ready',
     howTo: [
-      "Type your brand name.",
-      "Pick colours, shape and font style.",
-      "Copy or download the SVG.",
+      "Type your brand name and pick a font, weight and letter spacing.",
+      "Choose an icon or the first letter as the mark, and set its shape, size and gap.",
+      "Check it in the light and dark header previews, or start from a brand preset.",
+      "Copy the SVG or React code, or download a transparent PNG at 1x, 2x or 4x.",
     ],
   },
   {
@@ -7101,10 +7106,10 @@ const baseTools: Tool[] = [
     icon: 'table',
     status: 'ready',
     howTo: [
-      "Paste your CSV on the left.",
-      "Pick the separator.",
-      "Read the report on the right.",
-      "Copy or download it.",
+      "Paste CSV, drop a CSV or Excel .xlsx file, or press Example.",
+      "Read the summary: rows, columns, empty cells, duplicate rows and separator.",
+      "Check each column profile for type, completeness, unique values, ranges and common values.",
+      "Sort or filter the table, download the report, or open the data in CSV Chart Maker.",
     ],
   },
   {
@@ -7141,8 +7146,9 @@ const baseTools: Tool[] = [
     icon: 'split',
     status: 'ready',
     howTo: [
-      "Paste your CSV on the left.",
-      "Type the column number and what to split on.",
+      "Paste CSV, drop a file, or press Example.",
+      "Click the column to split and type what to split on. Turn on regex for patterns.",
+      "Watch the result table: the source column is amber and the new columns are green.",
       "Copy or download the new CSV.",
     ],
   },
@@ -7154,9 +7160,9 @@ const baseTools: Tool[] = [
     icon: 'merge',
     status: 'ready',
     howTo: [
-      "Paste your CSV on the left.",
-      "Type the column numbers to join, like 1,2.",
-      "Choose what goes between them.",
+      "Paste CSV, drop a file, or press Example.",
+      "Click the columns to merge in the order you want. Drag to reorder.",
+      "Choose what goes between them and name the new column.",
       "Copy or download the new CSV.",
     ],
   },
@@ -8402,10 +8408,10 @@ const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
   ],
 }));
 
-const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent]) => {
+const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent, category]) => {
   const p = baseTools.find((t) => t.slug === parent);
   if (!p) throw new Error('Alias parent missing: ' + parent);
-  return { ...p, slug, name, description, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
+  return { ...p, slug, name, description, category: category ?? p.category, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
 });
 
 export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools, ...aliasTools];
