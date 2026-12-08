@@ -38,6 +38,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
       <span class="nav-title label">Categories</span>
       {
         categories.map((c) => {
+          const total = readyIn(c.slug).length;
           const ready = readyIn(c.slug).filter((t) => !t.variantOf);
           const first = ready.slice(0, SHOWN);
           const current = ready.find((t) => t.slug === currentTool);
@@ -47,14 +48,14 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
               <summary data-href={`/${c.slug}/`} title={c.name}>
                 <span class="cat-icon sm" data-category={c.slug}><ArtIcon name={`cat-${c.slug}`} size={18} /></span>
                 <span class="label">{c.name}</span>
-                <span class="nav-count label" aria-label={`${ready.length} live tools`}>{ready.length}</span>
+                <span class="nav-count label" aria-label={`${total} live tools`}>{total}</span>
                 <Icon name="chevron-down" size={16} />
               </summary>
               <div class="nav-sub">
                 {shown.map((t) => (
                   <a href={`/tools/${t.slug}/`} aria-current={currentTool === t.slug ? 'page' : undefined}>{t.name}</a>
                 ))}
-                <a class="show-all" href={`/${c.slug}/`} aria-current={here(`/${c.slug}/`)}>Show all {ready.length} tools →</a>
+                <a class="show-all" href={`/${c.slug}/`} aria-current={here(`/${c.slug}/`)}>Show all {total} tools →</a>
               </div>
             </details>
           );
