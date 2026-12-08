@@ -1366,3 +1366,14 @@ body.cmdk-open { overflow: hidden; }
 
 /* Shortcut hints need a keyboard, so hide them on touch only devices. */
 html.no-kbd [data-kbd-hint] { display: none !important; }
+
+/* Tool page actions and focus mode */
+.tool-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.tool-actions .btn { min-height: 40px; }
+.tool-actions .btn[hidden] { display: none; }
+#focus-btn .icon { margin-right: 4px; }
+html[data-focus="on"] .sidebar,
+html[data-focus="on"] .app-header,
+html[data-focus="on"] .scrim { display: none; }
+html[data-focus="on"] .app-shell { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 900px) { #focus-btn { display: none; } }

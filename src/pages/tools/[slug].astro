@@ -56,6 +56,8 @@ const ld = [
 
 const modules = import.meta.glob('../../tools/*.astro', { eager: true }) as Record<string, any>;
 const ToolUI = tool.convert ? FormatConverter : tool.preset ? ResizePreset : modules[`../../tools/${tool.ui ?? tool.slug}.astro`].default;
+const sources = import.meta.glob('../../tools/*.astro', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="[^"]*image/.test(sources[`../../tools/${tool.ui ?? tool.slug}.astro`] ?? '') || !!tool.convert || !!tool.preset;
 ---
 
 <Base
@@ -80,8 +82,13 @@ const ToolUI = tool.convert ? FormatConverter : tool.preset ? ResizePreset : mod
         <p>{tool.description}</p>
       </div>
     </div>
-    <FavButton slug={tool.slug} name={tool.name} />
+    <div class="tool-actions">
+      <button type="button" class="btn btn-secondary" id="sample-btn" hidden={!hasImageInput}>Try with sample picture</button>
+      <button type="button" class="btn btn-secondary" id="focus-btn" aria-pressed="false" title="Hide the side panel for a bigger workspace (Esc to exit)"><Icon name="maximize" size={16} /><span class="label">Focus</span></button>
+      <FavButton slug={tool.slug} name={tool.name} />
+    </div>
   </div>
+  <p class="sr-only" id="tool-live" role="status" aria-live="polite"></p>
 
   <section class="workspace" aria-label={`${tool.name} workspace`}>
     <ToolUI convert={tool.convert} preset={tool.preset} />
@@ -126,5 +133,6 @@ const ToolUI = tool.convert ? FormatConverter : tool.preset ? ResizePreset : mod
       </section>
     )
   }
+  <script>import '../../scripts/tool-page';</script>
   <script type="application/ld+json" set:html={JSON.stringify(ld)} />
 </Base>
