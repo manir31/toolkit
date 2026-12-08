@@ -1,81 +1,136 @@
 ---
+import SliderField from '../components/SliderField.astro';
+import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <label class="field">Starting amount<input id="p" class="input" type="number" min="0" step="any" inputmode="decimal" value="10000" /></label>
-    <label class="field">Interest rate per year (%)<input id="r" class="input" type="number" min="0" max="100" step="any" inputmode="decimal" value="7" /></label>
-    <label class="field">Years<input id="t" class="input" type="number" min="0" max="100" step="any" inputmode="decimal" value="10" /></label>
-    <label class="field">Interest added<select id="n" class="select" style="width: 100%"><option value="12">Monthly</option><option value="1">Yearly</option><option value="4">Every 3 months</option><option value="365">Daily</option></select></label>
-    <label class="field">Deposit each month<input id="m" class="input" type="number" min="0" step="any" inputmode="decimal" value="200" /></label>
-    <label class="field">Currency<select id="cur" class="select" style="width: 100%"><option value="USD">US dollar</option><option value="EUR">Euro</option><option value="GBP">British pound</option><option value="INR">Indian rupee</option><option value="CAD">Canadian dollar</option><option value="AUD">Australian dollar</option><option value="JPY">Japanese yen</option></select></label>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="fin">
+  <div class="fin-controls">
+    <div class="fin-top">
+      <label class="cur-switch">Currency <select id="currency" class="select"></select></label>
+    </div>
+    <SliderField id="principal" label="Starting amount" value={10000} max={1000000} step={500} />
+    <SliderField id="monthly" label="Added every month" value={250} max={10000} step={10} />
+    <SliderField id="rate" label="Yearly interest rate (%)" value={7} max={30} step={0.1} />
+    <SliderField id="years" label="Years to grow" value={20} min={1} max={60} step={1} />
+    <div class="uw-section">
+      <span class="uw-h" id="freq-label">Compounding</span>
+      <div class="pill-row" role="group" aria-labelledby="freq-label">
+        <button type="button" class="pill" data-freq="365" aria-pressed="false">Daily</button>
+        <button type="button" class="pill" data-freq="12" aria-pressed="true">Monthly</button>
+        <button type="button" class="pill" data-freq="4" aria-pressed="false">Quarterly</button>
+        <button type="button" class="pill" data-freq="1" aria-pressed="false">Yearly</button>
+      </div>
+    </div>
+    <details class="acc">
+      <summary>Inflation</summary>
+      <div>
+        <label class="check"><input type="checkbox" id="infl-on" />Show the value in today's money</label>
+        <label class="field">Inflation per year (%)<input id="infl" class="input" type="number" min="0" step="any" inputmode="decimal" value="3" /></label>
+      </div>
+    </details>
   </div>
-  <div class="panel">
-    <div class="stat-grid two" id="results" aria-live="polite"></div>
+
+  <div class="fin-result" aria-live="polite">
+    <div class="fin-hero">
+      <span class="label">Balance after <span id="yrs-label">20 years</span></span>
+      <span class="big" id="fv">0</span>
+      <span class="sub" id="real"></span>
+    </div>
+    <div class="kv">
+      <div><b id="k-start">0</b><span>Starting amount</span></div>
+      <div><b id="k-contrib">0</b><span>Total you added</span></div>
+      <div class="good"><b id="k-interest">0</b><span>Interest earned</span></div>
+    </div>
+    <p class="callout" id="r72"></p>
+    <div class="chart-card">
+      <h2>Growth by year</h2>
+      <svg id="growth" class="chart" role="img" aria-label="Balance split into starting amount, additions and interest by year"></svg>
+      <div class="legend"><span><i class="swatch-dot c1"></i>Starting amount</span><span><i class="swatch-dot c3"></i>Your additions</span><span><i class="swatch-dot c2"></i>Interest</span></div>
+    </div>
   </div>
 </div>
 
+<details class="sched acc" style="margin-top:var(--space-5)">
+  <summary>Yearly growth table</summary>
+  <div>
+    <div class="wb-bar"><span class="grow"></span><button type="button" class="btn btn-secondary btn-sm" id="csv"><Icon name="download" size={16} />Download CSV</button></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Yearly growth">
+      <table class="data-table">
+        <thead><tr><th scope="col">Year</th><th scope="col">Added this year</th><th scope="col">Interest this year</th><th scope="col">Total added</th><th scope="col">Total interest</th><th scope="col">Balance</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+</details>
+
 <script>
-  import { setStatus, clearStatus } from '../scripts/tool-utils';
-
+  import { bindSliders, chart, currencySelect, downloadCsv, money, rememberInputs } from '../scripts/finance';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const status = $('status');
-  const ids = ["p", "r", "t", "n", "m", "cur"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
+  const v = (id: string) => $<HTMLInputElement>(id).valueAsNumber || 0;
+  const currency = $<HTMLSelectElement>('currency');
+  let freq = 12;
+  type Y = { year: number; added: number; interest: number; totAdded: number; totInterest: number; balance: number };
+  let table: Y[] = [];
 
-  function compute(v: Record<string, any>): Row[] {
-    const { p, r, t, n, m, cur } = v;
-    const nn = Number(n);
-    const i = r / 100 / nn;
-    let bal = p;
-    // month by month: deposit, then add interest when a period ends
-    const months = Math.round(t * 12);
-    let deposits = p;
-    for (let k = 1; k <= months; k++) {
-      bal += m;
-      deposits += m;
-      const monthsPerPeriod = 12 / nn;
-      if (nn <= 12) { if (k % monthsPerPeriod === 0) bal *= 1 + i; }
-      else bal *= (1 + i) ** (nn / 12);
+  function update() {
+    const cur = currency.value;
+    const m = (n: number) => money(n, cur);
+    const P = Math.max(v('principal'), 0), add = Math.max(v('monthly'), 0), r = v('rate') / 100, years = Math.min(Math.max(Math.round(v('years')), 1), 100);
+    const monthlyRate = (1 + r / freq) ** (freq / 12) - 1;
+    let bal = P, totAdded = 0, totInt = 0;
+    table = [];
+    for (let y = 1; y <= years; y++) {
+      let addY = 0, intY = 0;
+      for (let k = 0; k < 12; k++) {
+        const i = bal * monthlyRate;
+        bal += i + add;
+        intY += i;
+        addY += add;
+      }
+      totAdded += addY;
+      totInt += intY;
+      table.push({ year: y, added: addY, interest: intY, totAdded, totInterest: totInt, balance: bal });
     }
-    return [['Final balance', money(bal, cur), true], ['You put in', money(deposits, cur)], ['Interest earned', money(bal - deposits, cur)]];
+    $('yrs-label').textContent = `${years} year${years > 1 ? 's' : ''}`;
+    $('fv').textContent = m(bal);
+    $('k-start').textContent = m(P);
+    $('k-contrib').textContent = m(totAdded);
+    $('k-interest').textContent = m(totInt);
+    const inflOn = $<HTMLInputElement>('infl-on').checked;
+    const inf = v('infl') / 100;
+    $('real').textContent = inflOn ? `${m(bal / (1 + inf) ** years)} in today's money at ${v('infl')}% inflation` : `${Math.round((totInt / Math.max(bal, 1)) * 100)}% of it is interest`;
+    $('r72').innerHTML = r > 0 ? `Rule of 72: at ${v('rate')}% your money doubles about every <b>${(72 / v('rate')).toFixed(1)} years</b>.` : 'Set a rate above zero to see how fast money doubles.';
+
+    const labels = ['0', ...table.map((t) => String(t.year))];
+    chart($<any>('growth'), labels, [
+      { values: [P, ...table.map(() => P)], cls: 'c1', label: 'Starting amount' },
+      { values: [0, ...table.map((t) => t.totAdded)], cls: 'c3', label: 'Your additions' },
+      { values: [0, ...table.map((t) => t.totInterest)], cls: 'c2', label: 'Interest' },
+    ], { mode: 'stack', fmtY: (x) => money(x, cur, true) });
+
+    const body = $('rows');
+    body.replaceChildren(
+      ...table.map((t) => {
+        const tr = document.createElement('tr');
+        [String(t.year), m(t.added), m(t.interest), m(t.totAdded), m(t.totInterest), m(t.balance)].forEach((c) => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
+        return tr;
+      }),
+    );
   }
 
-  function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
-        const s = document.createElement('span');
-        s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
-    }
-  }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
-    });
-    el.addEventListener('change', render);
-  });
-  render();
+  document.querySelectorAll<HTMLButtonElement>('[data-freq]').forEach((b) =>
+    b.addEventListener('click', () => {
+      freq = Number(b.dataset.freq);
+      document.querySelectorAll('[data-freq]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      update();
+    }),
+  );
+  currencySelect(currency, update);
+  bindSliders(document, update);
+  ['infl', 'infl-on'].forEach((id) => { $(id).addEventListener('input', update); $(id).addEventListener('change', update); });
+  $('csv').addEventListener('click', () =>
+    downloadCsv('compound-growth.csv', [['Year', 'Added', 'Interest', 'Total added', 'Total interest', 'Balance'], ...table.map((t) => [t.year, t.added.toFixed(2), t.interest.toFixed(2), t.totAdded.toFixed(2), t.totInterest.toFixed(2), t.balance.toFixed(2)])]),
+  );
+  rememberInputs('compound', ['principal', 'monthly', 'rate', 'years', 'infl']);
+  update();
 </script>

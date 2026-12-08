@@ -31,6 +31,9 @@ import Icon from '../components/Icon.astro';
 <div class="controls">
   <button type="button" class="btn" id="format">Format</button>
   <button type="button" class="btn btn-secondary" id="minify">Minify</button>
+  <button type="button" class="btn btn-secondary" id="repair" title="Fix comments, trailing commas, single quotes and unquoted keys">Repair</button>
+  <button type="button" class="btn btn-ghost" id="sample">Load sample</button>
+  <label class="muted" style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="sort" style="width:18px;height:18px;accent-color:#000" /> Sort keys</label>
   <label class="grow muted" style="display:inline-flex;align-items:center;gap:8px">
     Indent
     <select id="indent" class="select">
@@ -41,6 +44,17 @@ import Icon from '../components/Icon.astro';
   </label>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="jf-extra" id="jf-extra" hidden>
+  <div class="jf-tabs" role="group" aria-label="Output view">
+    <button type="button" class="btn btn-sm" id="view-code" aria-pressed="true">Code</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="view-tree" aria-pressed="false">Tree</button>
+    <span class="muted" style="margin-left:auto">Convert to</span>
+    <button type="button" class="btn btn-secondary btn-sm" data-go="json-to-csv">CSV</button>
+    <button type="button" class="btn btn-secondary btn-sm" data-go="json-to-yaml">YAML</button>
+    <button type="button" class="btn btn-secondary btn-sm" data-go="json-to-typescript">TypeScript</button>
+  </div>
+  <div id="tree" class="jf-tree" role="tree" aria-label="JSON tree" tabindex="0" hidden></div>
+</div>
 
 <script>
   import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
@@ -50,16 +64,130 @@ import Icon from '../components/Icon.astro';
   const status = document.getElementById('status')!;
   const indent = document.getElementById('indent') as HTMLSelectElement;
 
+  import { putHandoff } from '../scripts/handoff';
+
+  const SAMPLE = '{"name":"Pebblebox","private":true,"tools":[{"id":"json","tags":["dev","format"]},{"id":"qr","tags":[]}],"stats":{"count":836,"ratio":0.98,"owner":null}}';
+  const extra = document.getElementById('jf-extra')!;
+  const tree = document.getElementById('tree')!;
+  const sortEl = document.getElementById('sort') as HTMLInputElement;
+  let current: unknown = undefined;
+
+  const sortDeep = (v: any): any =>
+    Array.isArray(v) ? v.map(sortDeep) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortDeep(v[k])])) : v;
+
+  // Turns the browser's message into line and column, and points the cursor there.
+  function diagnose(text: string, error: Error): string {
+    const m = /position (\d+)/.exec(error.message);
+    let pos = m ? Number(m[1]) : -1;
+    const lc = /line (\d+) column (\d+)/.exec(error.message);
+    if (pos < 0 && !lc) {
+      // Some browsers name the bad character but not where it is, so look for it after a spot where it cannot belong.
+      const tok = /Unexpected token '(.)'/.exec(error.message)?.[1];
+      if (tok) {
+        for (let i = text.indexOf(tok); i >= 0; i = text.indexOf(tok, i + 1)) {
+          const prev = text.slice(0, i).trimEnd().slice(-1);
+          if (!'}],'.includes(tok) || ':,[{'.includes(prev)) { pos = i; break; }
+        }
+      }
+      if (pos < 0) return error.message;
+    }
+    let line = 1, col = 1;
+    if (lc) { line = Number(lc[1]); col = Number(lc[2]); }
+    else { const before = text.slice(0, pos); line = before.split('\n').length; col = pos - before.lastIndexOf('\n'); }
+    if (pos < 0) pos = text.split('\n').slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0) + col - 1;
+    input.focus();
+    try { input.setSelectionRange(pos, Math.min(pos + 1, text.length)); } catch {}
+    return `Line ${line}, column ${col}. ${error.message}`;
+  }
+
+  // Strips comments, trailing commas, quotes keys and swaps single quotes. Best effort.
+  function repair(text: string): string {
+    let t = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'\\])\/\/.*$/gm, '$1');
+    t = t.replace(/'((?:[^'\\\n]|\\.)*)'/g, (_, g) => '"' + g.replace(/"/g, '\\"') + '"');
+    t = t.replace(/([{,]\s*)([A-Za-z_$][\w$]*)(\s*:)/g, '$1"$2"$3');
+    t = t.replace(/,\s*([}\]])/g, '$1');
+    return t;
+  }
+
+  function node(key: string | null, v: any, last: boolean, depth: number): HTMLElement {
+    const li = document.createElement('div');
+    li.setAttribute('role', 'treeitem');
+    const label = (k: string | null) => (k === null ? '' : `<span class="jt-k">${esc(k)}</span>: `);
+    if (v && typeof v === 'object') {
+      const arr = Array.isArray(v);
+      const keys = Object.keys(v);
+      const d = document.createElement('details');
+      d.open = depth < 2;
+      const sm = document.createElement('summary');
+      sm.innerHTML = `${label(key)}<span class="jt-n">${arr ? `Array(${keys.length})` : `Object{${keys.length}}`}</span>`;
+      d.append(sm);
+      const kids = document.createElement('div');
+      kids.className = 'jt-kids';
+      keys.forEach((k, i) => kids.append(node(arr ? `[${k}]` : k, v[k], i === keys.length - 1, depth + 1)));
+      d.append(kids);
+      li.append(d);
+    } else {
+      const cls = v === null ? 'jt-null' : typeof v === 'string' ? 'jt-s' : typeof v === 'number' ? 'jt-num' : 'jt-b';
+      li.className = 'jt-leaf';
+      li.innerHTML = `${label(key)}<span class="${cls}">${esc(JSON.stringify(v))}</span>`;
+    }
+    return li;
+  }
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  function showView(treeOn: boolean) {
+    tree.hidden = !treeOn;
+    document.getElementById('view-tree')!.setAttribute('aria-pressed', String(treeOn));
+    document.getElementById('view-code')!.setAttribute('aria-pressed', String(!treeOn));
+    document.getElementById('view-tree')!.classList.toggle('btn-secondary', !treeOn);
+    document.getElementById('view-code')!.classList.toggle('btn-secondary', treeOn);
+    if (treeOn) { tree.replaceChildren(node(null, current, true, 0)); }
+  }
+  document.getElementById('view-code')!.addEventListener('click', () => showView(false));
+  document.getElementById('view-tree')!.addEventListener('click', () => showView(true));
+  extra.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      if (!output.value) return;
+      await putHandoff({ text: output.value });
+      location.href = `/tools/${b.dataset.go}/?drop=1`;
+    }),
+  );
+  document.getElementById('sample')!.addEventListener('click', () => {
+    input.value = SAMPLE;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    run(false);
+  });
+  document.getElementById('repair')!.addEventListener('click', () => {
+    if (!input.value.trim()) return setStatus(status, 'error', 'Paste some JSON first.');
+    input.value = repair(input.value);
+    run(false);
+  });
+  input.addEventListener('drop', async (e) => {
+    const f = e.dataTransfer?.files?.[0];
+    if (!f) return;
+    e.preventDefault();
+    input.value = await f.text();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    run(false);
+  });
+  // Format as soon as valid JSON is pasted.
+  input.addEventListener('paste', () => setTimeout(() => { if (input.value.trim() && !output.value) run(false); }, 0));
+
   function run(minify: boolean) {
     if (!input.value.trim()) return setStatus(status, 'error', 'Paste some JSON first.');
     try {
-      const data = JSON.parse(input.value);
+      let data = JSON.parse(input.value);
+      if (sortEl.checked) data = sortDeep(data);
+      current = data;
       const space = indent.value === 'tab' ? '\t' : Number(indent.value);
       output.value = JSON.stringify(data, null, minify ? 0 : space);
+      extra.hidden = false;
+      if (!tree.hidden) showView(true);
       setStatus(status, 'success', minify ? 'Valid JSON. Minified.' : 'Valid JSON. Formatted.');
     } catch (error) {
       output.value = '';
-      setStatus(status, 'error', 'Invalid JSON. ' + (error as Error).message);
+      extra.hidden = true;
+      setStatus(status, 'error', 'Invalid JSON. ' + diagnose(input.value, error as Error) + ' Try Repair if it has comments, trailing commas or single quotes.');
     }
   }
 

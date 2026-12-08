@@ -12,19 +12,49 @@ import Icon from '../components/Icon.astro';
       </div>
       <div class="panel-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="reset"><Icon name="rotate-ccw" size={16} />Reset</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="share" title="Copy a link that holds your code. The code stays in the link, nothing is uploaded.">Copy share link</button>
         <button type="button" class="btn btn-secondary btn-sm" id="save"><Icon name="download" size={16} />Download .html</button>
       </div>
     </div>
     <textarea id="code" class="textarea mono" rows="16" spellcheck="false" aria-label="Code"></textarea>
   </div>
   <div class="panel">
-    <div class="panel-head"><span class="panel-title" id="prev-label">Live preview</span><span class="muted" id="msg"></span></div>
-    <iframe id="frame" title="Live preview" sandbox="allow-scripts allow-modals" style="width:100%;height:22rem;border:2px solid var(--ink,#000);background:#fff;border-radius:8px"></iframe>
+    <div class="panel-head">
+      <span class="panel-title" id="prev-label">Live preview</span>
+      <div class="panel-actions" role="group" aria-label="Preview size">
+        <button type="button" class="btn btn-secondary btn-sm" data-vw="375">Phone</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-vw="768">Tablet</button>
+        <button type="button" class="btn btn-sm" data-vw="0" aria-pressed="true">Full</button>
+      </div>
+    </div>
+    <div class="pg-stage"><iframe id="frame" title="Live preview" sandbox="allow-scripts allow-modals" style="width:100%;height:22rem;border:2px solid var(--ink,#000);background:#fff;border-radius:8px"></iframe></div>
   </div>
 </div>
+<div class="pg-bar">
+  <div class="panel-actions" role="group" aria-label="Layout">
+    <button type="button" class="btn btn-secondary btn-sm" id="lay-side" aria-pressed="true">Side by side</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="lay-stack" aria-pressed="false">Top and bottom</button>
+  </div>
+  <button type="button" class="btn btn-secondary btn-sm" id="con-toggle" aria-expanded="false" aria-controls="console">Console <span id="con-count" class="muted">0</span></button>
+</div>
+<div id="console" class="pg-console" hidden>
+  <div class="panel-head"><h2>Console</h2><button type="button" class="btn btn-ghost btn-sm" id="con-clear">Clear</button></div>
+  <ul id="con-list" aria-live="polite"></ul>
+</div>
+<style is:global>
+  .pg-stage { display: flex; justify-content: center; background: var(--color-bg-secondary); border-radius: 8px; }
+  .pg-bar { display: flex; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); }
+  .pg-console { margin-top: var(--space-3); border: 2px solid var(--ink, #000); padding: var(--space-3); background: var(--color-bg); }
+  .pg-console ul { list-style: none; margin: 0; padding: 0; font-family: var(--font-mono); font-size: 13px; max-height: 14rem; overflow: auto; }
+  .pg-console li { padding: 3px 0; border-bottom: 1px dashed var(--color-border); white-space: pre-wrap; word-break: break-word; }
+  .pg-console li.err { color: var(--color-danger-text); font-weight: 600; }
+  .pg-console li.warn { color: #8a5a00; }
+  [data-theme="dark"] .pg-console li.warn { color: #ffd479; }
+  .workspace .split.pg-stack { grid-template-columns: minmax(0, 1fr); }
+</style>
 
 <script>
-  import { downloadText } from '../scripts/tool-utils';
+  import { copyText, downloadText } from '../scripts/tool-utils';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const DEFAULT = {
     html: '<h1>Hello Pebblebox</h1>\n<p>Edit the code and watch this change.</p>\n<button id="btn">Click me</button>',
@@ -38,11 +68,13 @@ import Icon from '../components/Icon.astro';
   let timer = 0;
   let started = false;
 
+  // Lets console output and errors from the preview reach the Console panel.
+  const HOOK = `(function(){var p=function(k,a){try{parent.postMessage({pb:1,k:k,t:Array.prototype.map.call(a,function(x){try{return typeof x==='object'?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ')},'*')}catch(e){}};['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){p(k,arguments);o.apply(console,arguments)}});addEventListener('error',function(e){p('error',[e.message])})})();`;
   function doc() {
     // The preview runs in a sandboxed frame without access to this page.
-    return `<!doctype html><html><head><meta charset="utf-8"><style>${code.css}</style></head><body>${code.html}<script>try{${code.js.replace(/<\/script>/gi, '<\\/script>')}}catch(e){document.body.insertAdjacentHTML('beforeend','<pre style="color:#b00020">'+String(e)+'</pre>')}<\/script></body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><script>${HOOK}<\/script><style>${code.css}</style></head><body>${code.html}<script>try{${code.js.replace(/<\/script>/gi, '<\\/script>')}}catch(e){console.error(String(e));document.body.insertAdjacentHTML('beforeend','<pre style="color:#b00020">'+String(e)+'</pre>')}<\/script></body></html>`;
   }
-  function render() { $<HTMLIFrameElement>('frame').srcdoc = doc(); }
+  let render = () => { $<HTMLIFrameElement>('frame').srcdoc = doc(); };
   function show(t: 'html' | 'css' | 'js') {
     if (started) code[tab] = area.value;
     started = true; tab = t; area.value = code[t];
@@ -52,5 +84,74 @@ import Icon from '../components/Icon.astro';
   area.addEventListener('input', () => { code[tab] = area.value; clearTimeout(timer); timer = window.setTimeout(render, 250); });
   $('reset').addEventListener('click', () => { Object.assign(code, DEFAULT); area.value = code[tab]; render(); });
   $('save').addEventListener('click', () => downloadText('playground.html', doc(), 'text/html'));
-  show(tab); render();
+
+  // Tab key indents instead of leaving the box. Escape then Tab moves on.
+  let tabTrap = true;
+  area.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { tabTrap = false; return; }
+    if (e.key === 'Tab' && tabTrap && !e.shiftKey) {
+      e.preventDefault();
+      const a = area.selectionStart, b = area.selectionEnd;
+      area.setRangeText('  ', a, b, 'end');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (e.key !== 'Shift') tabTrap = true;
+  });
+
+  // Console drawer, Ctrl or Cmd plus J.
+  const con = $('console'), list = $('con-list'), count = $('con-count'), conBtn = $('con-toggle');
+  let n = 0;
+  const toggleCon = () => { con.hidden = !con.hidden; conBtn.setAttribute('aria-expanded', String(!con.hidden)); };
+  conBtn.addEventListener('click', toggleCon);
+  addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); toggleCon(); } });
+  addEventListener('message', (e) => {
+    if (e.source !== $<HTMLIFrameElement>('frame').contentWindow || !e.data?.pb) return;
+    const li = document.createElement('li');
+    li.className = e.data.k === 'error' ? 'err' : e.data.k === 'warn' ? 'warn' : '';
+    li.textContent = e.data.t;
+    list.append(li);
+    count.textContent = String(++n);
+    list.scrollTop = list.scrollHeight;
+  });
+  $('con-clear').addEventListener('click', () => { list.replaceChildren(); n = 0; count.textContent = '0'; });
+  const origRender = render;
+  render = () => { list.replaceChildren(); n = 0; count.textContent = '0'; origRender(); };
+
+  // Preview size and layout.
+  const frame = $<HTMLIFrameElement>('frame');
+  document.querySelectorAll<HTMLButtonElement>('[data-vw]').forEach((b) => b.addEventListener('click', () => {
+    const w = Number(b.dataset.vw);
+    frame.style.width = w ? w + 'px' : '100%';
+    frame.style.maxWidth = '100%';
+    document.querySelectorAll<HTMLButtonElement>('[data-vw]').forEach((o) => { const on = o === b; o.setAttribute('aria-pressed', String(on)); o.classList.toggle('btn-secondary', !on); });
+  }));
+  const split = document.querySelector('.workspace .split')!;
+  const lay = (stack: boolean) => {
+    split.classList.toggle('pg-stack', stack);
+    $('lay-side').setAttribute('aria-pressed', String(!stack)); $('lay-stack').setAttribute('aria-pressed', String(stack));
+    $('lay-side').classList.toggle('btn-secondary', stack); $('lay-stack').classList.toggle('btn-secondary', !stack);
+  };
+  $('lay-side').addEventListener('click', () => lay(false));
+  $('lay-stack').addEventListener('click', () => lay(true));
+  lay(false);
+
+  // Share link: the code is squeezed into the address after the #, so it never reaches a server.
+  const toB64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const fromB64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  async function pack(): Promise<string> {
+    code[tab] = area.value;
+    const stream = new Blob([JSON.stringify(code)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return toB64(new Uint8Array(await new Response(stream).arrayBuffer()));
+  }
+  async function unpack(h: string) {
+    const stream = new Blob([fromB64(h)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    Object.assign(code, JSON.parse(await new Response(stream).text()));
+  }
+  $('share').addEventListener('click', async () => {
+    const link = location.origin + location.pathname + '#c=' + (await pack());
+    history.replaceState(null, '', link);
+    await copyText(link);
+  });
+  const hash = /^#c=(.+)$/.exec(location.hash);
+  const boot = async () => { if (hash) { try { await unpack(hash[1]); } catch {} } show(tab); render(); };
+  boot();
 </script>
