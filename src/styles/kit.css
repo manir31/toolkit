@@ -286,3 +286,65 @@ a.sec-step:hover { background: var(--color-surface-hover); }
 .meta-dl dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
 .fw-work { display: grid; gap: var(--space-4); margin-top: var(--space-5); } .fw-work[hidden] { display: none; }
 :root[data-theme="dark"] .status[data-kind="success"] { color: #9be8a6; }
+
+/* Social shell: verified specs badge, platform filter, device toggle, feed mockups. */
+.soc-shell { display: grid; gap: var(--space-4); }
+.soc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.soc-bar .grow { flex: 1; }
+.soc-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #9be8a6; color: #0a0a0a; }
+.soc-badge b { display: block; font-size: var(--text-body-sm); line-height: 1.2; }
+.soc-badge small { display: block; font-size: 11px; line-height: 1.2; }
+.soc-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ratio-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ratio-card { display: grid; gap: 6px; align-content: start; padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.ratio-card[aria-current="true"] { background: var(--color-primary-light); }
+.ratio-card .rbox { display: grid; place-items: center; height: 96px; }
+.ratio-card .rbox span { display: grid; place-items: center; max-width: 100%; max-height: 96px; border: 2px solid var(--ink); background: linear-gradient(135deg, #dcd2ff, #ffd6ec); color: #0a0a0a; font: 700 11px var(--font-mono); }
+.ratio-card .rbox span.circle { border-radius: 50%; }
+.ratio-card b { font-size: var(--text-body-sm); }
+.ratio-card .mono { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--color-text-secondary); }
+.ratio-card .kit-row { gap: 6px; }
+.crop-wrap { position: relative; display: inline-block; max-width: 100%; line-height: 0; touch-action: none; cursor: crosshair; }
+.crop-wrap canvas { max-width: 100%; max-height: 62vh; width: auto; height: auto; border: 2px solid var(--ink); }
+.crop-wrap .zone { position: absolute; display: grid; place-items: center; background: rgba(255, 60, 90, 0.28); outline: 1px dashed #ff3c5a; color: #fff; font: 700 11px system-ui, sans-serif; line-height: 1.1; text-align: center; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.crop-wrap .zone.round { background: none; outline: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(10, 10, 10, 0.5); }
+.crop-wrap .focus-dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #0a0a0a; background: #ffe14d; pointer-events: none; }
+.style-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.style-list { display: grid; gap: var(--space-2); }
+.style-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); padding: 8px 10px; border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.style-row .name { font-size: var(--text-caption); font-weight: 700; color: var(--color-text-secondary); min-width: 90px; }
+.style-row output { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.star[aria-pressed="true"] { color: #b7791f; }
+.fmt-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.fmt-bar button { min-width: 40px; }
+.feed { display: grid; gap: var(--space-3); justify-items: center; }
+.feed-phone { width: min(100%, 390px); }
+.feed-desktop { width: min(100%, 620px); }
+.post-mock { width: 100%; padding: 14px 16px; border: 1px solid #d9d9e0; border-radius: 14px; background: #ffffff; color: #0f1419; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left; }
+.post-mock.dark { background: #000000; border-color: #2f3336; color: #e7e9ea; }
+.post-mock .ph { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.post-mock .av { width: 40px; height: 40px; flex: none; border-radius: 50%; background: linear-gradient(135deg, #a78bfa, #ff9ecf); }
+.post-mock .who b { display: block; font-size: 15px; }
+.post-mock .who small { color: #536471; font-size: 13px; }
+.post-mock.dark .who small { color: #8b98a5; }
+.post-mock .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-mock .more { color: #536471; font-weight: 600; }
+.post-mock.dark .more { color: #8b98a5; }
+.post-mock .over { background: #ffc2c2; color: #7a0010; }
+.post-mock.bio { text-align: center; }
+.post-mock.bio .av { width: 76px; height: 76px; margin: 0 auto 8px; }
+.ring-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ring-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px; border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.ring-card[data-state="bad"] { background: #ffe1e1; color: #0a0a0a; }
+.ring { --p: 0; --c: #4f9d5d; position: relative; width: 52px; height: 52px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), #e3e1ea 0); }
+.ring::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--paper); }
+.ring-card[data-state="bad"] .ring::after { background: #ffe1e1; }
+.ring-card b { display: block; font-size: var(--text-body-sm); }
+.ring-card small { display: block; font-family: var(--font-mono); font-size: var(--text-caption); }
+.thread-list { display: grid; gap: var(--space-2); counter-reset: none; margin: 0; padding: 0; list-style: none; }
+.thread-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: start; padding: 10px; border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.thread-list p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.thread-list small { font-family: var(--font-mono); color: var(--color-text-secondary); }
+button.ring-card { font: inherit; color: var(--color-text-primary); text-align: left; cursor: pointer; }
+button.ring-card:hover { background: var(--color-surface-hover); }
+.ring-card[data-state="bad"] { color: #0a0a0a; }

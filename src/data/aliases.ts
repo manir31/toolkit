@@ -175,4 +175,8 @@ export const aliasDefs: [string, string, string, string, string?][] = [
   ['receipt-generator', 'Receipt Generator', 'Create a payment receipt and download it as a PDF.', 'invoice-generator'],
   ['quote-generator', 'Quote Generator', 'Make a price quote for a client and download it as a PDF.', 'invoice-generator'],
   ['purchase-order-generator', 'Purchase Order Generator', 'Create a purchase order and download it as a PDF.', 'invoice-generator'],
+  ['instagram-profile-picture-maker', 'Instagram Profile Picture Maker', 'Crop a photo into a round profile picture that fits Instagram, X and LinkedIn.', 'profile-picture-maker', 'social'],
+  ['circle-profile-picture', 'Circle Profile Picture', 'Cut any photo into a clean circle for your social profile.', 'circle-crop', 'social'],
+  ['instagram-grid-maker', 'Instagram Grid Maker', 'Split one picture into tiles for a seamless Instagram profile grid.', 'instagram-grid-splitter', 'social'],
+  ['instagram-carousel-maker', 'Instagram Carousel Maker', 'Cut a wide picture into swipeable carousel slides.', 'instagram-carousel-splitter', 'social'],
 ];

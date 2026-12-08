@@ -292,10 +292,11 @@ const baseTools: Tool[] = [
     icon: 'crop',
     status: 'ready',
     howTo: [
-      'Find your platform in the table and press Use.',
-      'Drop your picture into the resize box.',
-      'Choose Fill to crop to the exact size, or Show everything to add bars.',
-      'Download the result as a PNG or JPG.',
+      'Pick a platform at the top, or keep All to see every 2026 size as a true to shape card.',
+      'Drop your picture, then press Resize to this on any card.',
+      'Click or drag on the preview to set the focus point, and zoom if you need a tighter crop.',
+      'Turn on safe zones to see where buttons and crops will cover your picture.',
+      'Download PNG or JPG, or tick Pack on several cards and save them all as one ZIP.',
     ],
   },
   {
@@ -306,10 +307,11 @@ const baseTools: Tool[] = [
     icon: 'sparkles',
     status: 'ready',
     howTo: [
-      'Type your text in the box.',
-      'Every style updates as you type.',
-      'Press Copy next to the style you like.',
-      'Paste it into your bio, caption or chat.',
+      'Type your caption or bio.',
+      'Select a few words and press B, I, U, S or M to style only those words.',
+      'Browse styles by group or search, and star the ones you use most.',
+      'Check the bio and post preview, then press Copy post.',
+      'Press Plain text to turn styled letters back into normal ones.',
     ],
   },
   {
@@ -1386,9 +1388,10 @@ const baseTools: Tool[] = [
     icon: 'message-circle',
     status: 'ready',
     howTo: [
-      "Type or paste your post.",
-      "See how many characters you have left on each network.",
-      "Trim it until every limit is green.",
+      'Type or paste your post.',
+      'Each ring shows how much room is left on that network, and turns red past the limit.',
+      'Pick a network to see the post in a feed mockup, with the "see more" fold for phone or desktop.',
+      'Too long? Copy the ready made thread, one post at a time.',
     ],
   },
   {
@@ -8337,10 +8340,12 @@ const baseTools: Tool[] = [
     description: 'See how close your post is to each network limit.',
     icon: 'social-media-character-limits',
     status: 'ready',
+    ui: 'social-post-counter',
     howTo: [
       'Type or paste your post.',
-      'See the count against each network.',
-      'Trim it to fit.',
+      'Each ring shows how much room is left on that network, and turns red past the limit.',
+      'Pick a network to see the post in a feed mockup, with the "see more" fold for phone or desktop.',
+      'Too long? Copy the ready made thread, one post at a time.',
     ],
   },
   {
