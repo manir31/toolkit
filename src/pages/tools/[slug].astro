@@ -134,5 +134,6 @@ const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="
     )
   }
   <script>import '../../scripts/tool-page';</script>
+  {tool.category === 'developer' && <script>import '../../scripts/dev-shell';</script>}
   <script type="application/ld+json" set:html={JSON.stringify(ld)} />
 </Base>
