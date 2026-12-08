@@ -1,0 +1,45 @@
+---
+// SecurityToolShell: a trust badge that says which browser feature does the work and invites an offline test,
+// plus the Generate, Check, Hash path between Security tools. Put the tool inside the slot.
+import '../../styles/kit.css';
+import Icon from '../Icon.astro';
+interface Props { api?: string; step?: 'generate' | 'check' | 'hash' | 'none' }
+const { api = 'Web Crypto API', step = 'none' } = Astro.props;
+const steps: [string, string, string][] = [
+  ['generate', 'Generate', '/tools/password-generator/'],
+  ['check', 'Check', '/tools/password-strength-checker/'],
+  ['hash', 'Hash', '/tools/hash-generator/'],
+];
+---
+<div class="sec-shell">
+  <div class="sec-trust">
+    <span class="sec-shield"><Icon name="shield-check" size={22} /></span>
+    <div>
+      <b>Runs on the {api} in your browser</b>
+      <span class="kit-hint">Nothing you type leaves this device. Test it: turn off Wi Fi and keep using the tool.</span>
+    </div>
+    <span class="pill ok" id="net-pill" aria-live="polite">Online</span>
+  </div>
+  {step !== 'none' && (
+    <nav class="sec-steps" aria-label="Password steps">
+      {steps.map(([key, label, href], i) => (
+        <>
+          {i > 0 && <span aria-hidden="true" class="sec-arrow">→</span>}
+          {key === step ? <span class="sec-step is-here" aria-current="page">{i + 1}. {label}</span> : <a class="sec-step" href={href}>{i + 1}. {label}</a>}
+        </>
+      ))}
+    </nav>
+  )}
+  <slot />
+</div>
+<script>
+  const pill = document.getElementById('net-pill');
+  const set = () => {
+    if (!pill) return;
+    pill.textContent = navigator.onLine ? 'Online' : 'Offline and still working';
+    pill.className = `pill ${navigator.onLine ? 'info' : 'ok'}`;
+  };
+  addEventListener('online', set);
+  addEventListener('offline', set);
+  set();
+</script>

@@ -1,0 +1,122 @@
+---
+import Icon from '../components/Icon.astro';
+import SecurityShell from '../components/kit/SecurityShell.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
+---
+
+<SecurityShell api="Web Crypto API (AES 256 GCM with PBKDF2)">
+  <div class="split">
+    <div class="kit-card">
+      <Seg id="mode" name="mode" label="Mode" options={[['enc', 'Encrypt'], ['dec', 'Decrypt']]} />
+      <label class="field" for="input" id="in-label">Message</label>
+      <textarea id="input" class="textarea mono" style="min-height:180px" spellcheck="false" placeholder="Type the message to lock"></textarea>
+      <label class="kit-title" for="pass">Passphrase</label>
+      <div class="kit-row">
+        <input id="pass" class="input mono" type="password" autocomplete="new-password" spellcheck="false" placeholder="Use four or more random words" />
+        <button type="button" class="btn btn-secondary btn-sm" id="show" aria-pressed="false"><Icon name="eye" size={16} /><span>Show</span></button>
+      </div>
+      <p class="kit-hint" id="pass-hint"></p>
+      <button type="button" class="btn" id="go"><Icon name="lock-keyhole" size={16} /><span>Encrypt</span></button>
+    </div>
+    <div class="kit-card">
+      <div class="kit-row between">
+        <h2 class="kit-title" id="out-title">Encrypted text</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+      </div>
+      <pre class="code-out" id="output" tabindex="0" role="region" aria-labelledby="out-title"></pre>
+      <div id="result" aria-live="polite"></div>
+      <details>
+        <summary>What is inside the block</summary>
+        <p class="kit-hint">The block starts with pbx1, then holds a random 16 byte salt, a random 12 byte IV and the AES 256 GCM ciphertext with its 16 byte check tag, all in Base64. The key is made from your passphrase with PBKDF2 SHA 256 and 600,000 rounds. Without the passphrase nobody, including us, can open it.</p>
+      </details>
+    </div>
+  </div>
+</SecurityShell>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { seg } from '../scripts/kit';
+  import { strength, SCORE_LABEL } from '../scripts/sec-kit';
+  import { copyText, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const input = $<HTMLTextAreaElement>('input');
+  const pass = $<HTMLInputElement>('pass');
+  const out = $('output');
+  const ROUNDS = 600_000;
+  const mode = seg($('mode'), () => {
+    const enc = mode.value === 'enc';
+    $('in-label').textContent = enc ? 'Message' : 'Encrypted block (starts with pbx1.)';
+    input.placeholder = enc ? 'Type the message to lock' : 'Paste the block you received';
+    $('out-title').textContent = enc ? 'Encrypted text' : 'Your message';
+    $('go').querySelector('span')!.textContent = enc ? 'Encrypt' : 'Decrypt';
+    out.textContent = '';
+    $('result').replaceChildren();
+  });
+
+  const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+  const chunks = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return s; };
+  const b64big = (u: Uint8Array) => btoa(chunks(u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  async function keyFrom(pw: string, salt: Uint8Array) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt as BufferSource, iterations: ROUNDS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
+  function badge(kind: 'ok' | 'bad', text: string) {
+    const p = document.createElement('span');
+    p.className = `pill ${kind}`;
+    p.textContent = text;
+    $('result').replaceChildren(p);
+  }
+
+  async function go() {
+    clearStatus(status);
+    if (!pass.value) return setStatus(status, 'error', 'Type a passphrase first.');
+    if (!input.value.trim()) return setStatus(status, 'error', mode.value === 'enc' ? 'Type a message first.' : 'Paste the encrypted block first.');
+    const btn = $<HTMLButtonElement>('go');
+    btn.disabled = true;
+    try {
+      if (mode.value === 'enc') {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await keyFrom(pass.value, salt);
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(input.value)));
+        out.textContent = `pbx1.${b64(salt)}.${b64(iv)}.${b64big(ct)}`;
+        badge('ok', 'Encrypted with AES 256 GCM. Share the passphrase a different way than the block.');
+      } else {
+        const m = /pbx1\.([\w-]+)\.([\w-]+)\.([\w-]+)/.exec(input.value.replace(/\s+/g, ''));
+        if (!m) { out.textContent = ''; return badge('bad', 'This does not look like a Pebblebox encrypted block. It should start with pbx1.'); }
+        const key = await keyFrom(pass.value, unb64(m[1]));
+        try {
+          const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(m[2]) as BufferSource }, key, unb64(m[3]) as BufferSource);
+          out.textContent = new TextDecoder().decode(pt);
+          badge('ok', 'Unlocked. The check tag matched, so the message was not changed.');
+        } catch {
+          out.textContent = '';
+          badge('bad', 'Wrong passphrase, or the block was changed or cut short.');
+        }
+      }
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  pass.addEventListener('input', () => {
+    const r = strength(pass.value);
+    $('pass-hint').textContent = pass.value ? `Passphrase strength: ${SCORE_LABEL[r.score]}.${r.score < 3 ? ' Anyone who gets the block can keep guessing offline, so make it long.' : ''}` : '';
+  });
+  $('show').addEventListener('click', () => {
+    const on = $('show').getAttribute('aria-pressed') !== 'true';
+    $('show').setAttribute('aria-pressed', String(on));
+    $('show').querySelector('span')!.textContent = on ? 'Hide' : 'Show';
+    pass.type = on ? 'text' : 'password';
+  });
+  $('go').addEventListener('click', go);
+  $('copy').addEventListener('click', () => copyText(out.textContent || '', status));
+</script>

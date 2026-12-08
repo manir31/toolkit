@@ -321,10 +321,10 @@ const baseTools: Tool[] = [
     status: 'ready',
     popular: true,
     howTo: [
-      'Drag the slider to choose a length. Longer is stronger.',
-      'Tick the kinds of characters you want to include.',
-      'Press New password for another one, then Copy.',
-      'Passwords are made on your device and are never sent anywhere.',
+      "Pick Password, Passphrase or PIN.",
+      "Set the length and the kinds of characters. Look alikes like 0 and O are left out for you.",
+      "Read the strength, the bits of entropy and how long four kinds of attack would take.",
+      "Copy it, make many at once, or send it to the Strength Checker or Hash Generator.",
     ],
   },
   {
@@ -5046,6 +5046,20 @@ const baseTools: Tool[] = [
     ],
   },
   {
+    slug: 'text-encryption',
+    name: 'Text Encryption (AES)',
+    category: 'security',
+    description: 'Lock a message with a passphrase using AES 256, and unlock it again.',
+    icon: 'lock-keyhole',
+    status: 'ready',
+    howTo: [
+      "Type your message and a long passphrase.",
+      "Press Encrypt to get one block of text you can copy and send.",
+      "To read it, paste the block, type the same passphrase and press Decrypt.",
+      "A wrong passphrase or a changed block is refused, so you always know.",
+    ],
+  },
+  {
     slug: 'hmac-generator',
     name: "HMAC Generator",
     category: 'security',
@@ -5142,10 +5156,12 @@ const baseTools: Tool[] = [
     description: "Make memorable passphrases from random words.",
     icon: 'key-round',
     status: 'ready',
+    ui: 'password-generator',
     howTo: [
-      "Choose how many words.",
-      "Pick a separator.",
-      "Press Generate again for new ones.",
+      "Pick how many words. Five is a strong default.",
+      "Choose what goes between words, capitals and an optional number.",
+      "Check the bits and the crack times under the passphrase.",
+      "Copy it, or make many at once.",
     ],
   },
   {
@@ -5155,10 +5171,12 @@ const baseTools: Tool[] = [
     description: "Make random PIN codes.",
     icon: 'hash',
     status: 'ready',
+    ui: 'password-generator',
     howTo: [
-      "Choose the length.",
-      "Press Generate again for new ones.",
-      "Copy a PIN.",
+      "Pick how many digits you need.",
+      "Keep Avoid easy PINs on to skip 1234, 0000 and similar.",
+      "Press the refresh button for a new PIN, or make many at once.",
+      "Copy the one you like.",
     ],
   },
   {
