@@ -3,141 +3,168 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple aria-label="Choose a PDF" />
   <Icon name="file-up" size={32} />
-  <b>Drop a PDF here or tap to choose</b>
-  <span class="muted">Rotate, delete and reorder pages. Nothing is uploaded.</span>
+  <b>Drop a PDF here, paste it, or tap to choose</b>
+  <span class="muted">Move, turn, copy, delete and add pages. Nothing is uploaded.</span>
 </div>
 
 <div id="work" hidden>
-  <p class="muted" id="info"></p>
-  <ul class="page-grid" id="grid"></ul>
+  <div class="ws-toolbar sticky-bar" style="margin-top:16px">
+    <button type="button" class="btn btn-secondary btn-sm" id="undo" title="Undo (Ctrl+Z)"><Icon name="undo-2" size={16} />Undo</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="redo" title="Redo (Ctrl+Y)"><Icon name="redo-2" size={16} />Redo</button>
+    <span class="chip-label muted">Select</span>
+    <button type="button" class="chip" data-sel="all">All</button>
+    <button type="button" class="chip" data-sel="odd">Odd</button>
+    <button type="button" class="chip" data-sel="even">Even</button>
+    <button type="button" class="chip" data-sel="none">None</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="rot-l"><Icon name="rotate-ccw" size={16} /><span id="rot-l-t">Turn all left</span></button>
+    <button type="button" class="btn btn-secondary btn-sm" id="rot-r"><Icon name="rotate-cw" size={16} /><span id="rot-r-t">Turn all right</span></button>
+    <button type="button" class="btn btn-secondary btn-sm" id="del" disabled><Icon name="trash-2" size={16} />Delete picked</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="reverse">Reverse order</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="blank"><Icon name="plus" size={16} />Blank page</button>
+    <label class="btn btn-secondary btn-sm file-btn"><Icon name="file-plus" size={16} />Add PDF or picture<input type="file" class="dz-input" id="more" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple aria-label="Add a PDF or picture" /></label>
+    <div class="grow">
+      <label class="muted" for="zoom">Size</label>
+      <input id="zoom" class="range" type="range" min="110" max="300" value="160" style="width:120px" />
+    </div>
+  </div>
+  <p id="changes" aria-live="polite" style="margin:4px 0 8px;font-weight:700"></p>
+  <span class="kbd-hint">Drag pages to move them, or focus a page and press Alt with an arrow key. R turns a page, Delete removes it. Shift click picks a run of pages.</span>
+  <div id="grid-host" style="margin-top:12px"></div>
   <div class="controls">
-    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Save PDF</button>
-    <button type="button" class="btn btn-secondary" id="reset"><Icon name="undo-2" size={16} />Undo all changes</button>
+    <label class="field inline">File name <input id="out-name" class="input" type="text" spellcheck="false" style="width:220px" /></label>
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Save and download</button>
     <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
   </div>
+  <div id="run-host"></div>
+  <div id="results" hidden style="margin-top:16px"></div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { PDFDocument, degrees } from 'pdf-lib';
-  import { openPdfJs, renderPage, isPdf, closePdf } from '../scripts/pdf-utils';
-  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
+  import { openSource, pagesOf, createPageGrid, buildPdf, createRun, showResults, pdfBlob, forgetThumbs, newKey, type Source } from '../scripts/pdf-workspace';
+  import { isPdf, isImage } from '../scripts/pdf-utils';
+  import { setupDropzone, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
 
-  type Tile = { index: number; rotation: number; thumb: string };
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const grid = $('grid');
   const status = $('status');
-  let file: File | null = null;
-  let original: Tile[] = [];
-  let tiles: Tile[] = [];
-  let token = 0;
+  const run = createRun($('run-host'));
+  let sources: Source[] = [];
+  let originalCount = 0;
 
-  function render() {
-    grid.replaceChildren();
-    tiles.forEach((t, i) => {
-      const li = document.createElement('li');
-      li.className = 'page-tile';
-      const img = document.createElement('img');
-      img.src = t.thumb;
-      img.alt = `Page ${t.index + 1}`;
-      img.style.transform = `rotate(${t.rotation}deg)`;
-      const frame = document.createElement('div');
-      frame.className = 'page-thumb';
-      frame.append(img);
-      const label = document.createElement('span');
-      label.className = 'muted';
-      label.textContent = `Page ${t.index + 1}`;
-      const bar = document.createElement('div');
-      bar.className = 'page-actions';
-      const mk = (text: string, label: string, fn: () => void, disabled = false) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'icon-btn sm';
-        b.textContent = text;
-        b.title = label;
-        b.setAttribute('aria-label', `${label}, page ${t.index + 1}`);
-        b.disabled = disabled;
-        b.addEventListener('click', fn);
-        return b;
-      };
-      bar.append(
-        mk('←', 'Move earlier', () => { [tiles[i - 1], tiles[i]] = [tiles[i], tiles[i - 1]]; render(); }, i === 0),
-        mk('↺', 'Rotate left', () => { t.rotation = (t.rotation + 270) % 360; render(); }),
-        mk('↻', 'Rotate right', () => { t.rotation = (t.rotation + 90) % 360; render(); }),
-        mk('×', 'Delete', () => { tiles.splice(i, 1); render(); }),
-        mk('→', 'Move later', () => { [tiles[i + 1], tiles[i]] = [tiles[i], tiles[i + 1]]; render(); }, i === tiles.length - 1),
-      );
-      li.append(frame, label, bar);
-      grid.append(li);
-    });
-    $('info').textContent = `${tiles.length} page${tiles.length === 1 ? '' : 's'} will be saved. Use the buttons under each page.`;
-    $<HTMLButtonElement>('save').disabled = tiles.length === 0;
+  const grid = createPageGrid($('grid-host'), {
+    sources: () => sources,
+    tools: true,
+    selectable: true,
+    insert: () => $<HTMLInputElement>('more').click(),
+    onChange: () => summary(),
+  });
+
+  function summary() {
+    const pages = grid.pages;
+    const sel = grid.selected.size;
+    const turned = pages.filter((p) => p.rot).length;
+    const added = pages.filter((p) => p.blank || p.src !== sources[0]?.id).length;
+    const firstPages = pages.filter((p) => p.src === sources[0]?.id && !p.blank);
+    const removed = Math.max(0, originalCount - new Set(firstPages.map((p) => p.index)).size);
+    const moved = firstPages.some((p, i) => i > 0 && p.index < firstPages[i - 1].index);
+    const bits = [`${pages.length} page${pages.length === 1 ? '' : 's'}`];
+    if (moved) bits.push('order changed');
+    if (turned) bits.push(`${turned} turned`);
+    if (removed) bits.push(`${removed} removed`);
+    if (added) bits.push(`${added} added`);
+    $('changes').textContent = bits.join(', ');
+    $<HTMLButtonElement>('del').disabled = sel === 0;
+    $('rot-l-t').textContent = sel ? 'Turn picked left' : 'Turn all left';
+    $('rot-r-t').textContent = sel ? 'Turn picked right' : 'Turn all right';
+    $<HTMLButtonElement>('save').disabled = pages.length === 0;
   }
 
-  setupDropzone(
-    $('zone'),
-    async ([f]) => {
-      const mine = ++token;
-      try {
-        const doc = await openPdfJs(f);
-        const total = doc.numPages;
-        if (total > 300) throw new Error('This PDF has more than 300 pages. Use Split PDF first, then organise the smaller files.');
-        file = f;
-        original = [];
-        $('work').hidden = false;
-        for (let p = 1; p <= total; p++) {
-          setStatus(status, 'info', `Preparing page ${p} of ${total}...`);
-          const canvas = await renderPage(doc, p, 0.35);
-          if (mine !== token) return;
-          original.push({ index: p - 1, rotation: 0, thumb: canvas.toDataURL('image/jpeg', 0.7) });
-          if (p % 4 === 0 || p === total) {
-            tiles = original.map((t) => ({ ...t }));
-            render();
-          }
-        }
-        clearStatus(status);
-        await closePdf(doc);
-      } catch (err) {
-        file = null;
-        $('work').hidden = true;
-        setStatus(status, 'error', (err as Error).message);
-      }
-    },
-    isPdf,
+  const targets = () => (grid.selected.size ? [...grid.selected] : grid.pages.map((p) => p.key));
+  $('rot-l').addEventListener('click', () => grid.rotate(targets(), -90));
+  $('rot-r').addEventListener('click', () => grid.rotate(targets(), 90));
+  $('del').addEventListener('click', () => grid.remove([...grid.selected]));
+  $('reverse').addEventListener('click', () => grid.reverse());
+  $('undo').addEventListener('click', () => grid.undo());
+  $('redo').addEventListener('click', () => grid.redo());
+  $('zoom').addEventListener('input', () => grid.zoom(Number($<HTMLInputElement>('zoom').value)));
+  document.querySelectorAll<HTMLButtonElement>('[data-sel]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const k = b.dataset.sel;
+      grid.select(grid.pages.filter((_, i) => k === 'all' || (k === 'odd' && i % 2 === 0) || (k === 'even' && i % 2 === 1)).map((p) => p.key));
+    }),
   );
-
-  $('reset').addEventListener('click', () => {
-    tiles = original.map((t) => ({ ...t }));
-    render();
+  $('blank').addEventListener('click', () => {
+    const sel = grid.pages.filter((p) => grid.selected.has(p.key));
+    const after = sel.length ? sel[sel.length - 1] : null;
+    const ref = after ?? grid.pages[grid.pages.length - 1];
+    const src = ref && !ref.blank ? sources.find((s) => s.id === ref.src) : null;
+    const size: [number, number] = ref?.blank ?? (src ? src.sizes[ref!.index] : [595.28, 841.89]);
+    grid.insertAfter(after?.key ?? null, [{ key: newKey(), src: 0, index: 0, rot: 0, blank: size }]);
   });
+  addEventListener('keydown', (e) => {
+    if ($('work').hidden || !(e.ctrlKey || e.metaKey) || e.target instanceof HTMLInputElement) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); grid.undo(); }
+    if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); grid.redo(); }
+  });
+
+  async function add(files: File[], first: boolean) {
+    setStatus(status, 'info', 'Reading...');
+    for (const f of files) {
+      try {
+        const s = await openSource(f, sources.length);
+        sources.push(s);
+        if (first && sources.length === 1) {
+          originalCount = s.pages;
+          $<HTMLInputElement>('out-name').value = `${baseName(f.name)}-organized`;
+          grid.set(pagesOf(s));
+        } else {
+          const sel = grid.pages.filter((p) => grid.selected.has(p.key));
+          grid.insertAfter(sel.length ? sel[sel.length - 1].key : null, pagesOf(s));
+        }
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+        return;
+      }
+    }
+    $('work').hidden = false;
+    $('results').hidden = true;
+    clearStatus(status);
+  }
+  const accept = (f: File) => isPdf(f) || isImage(f);
+  setupDropzone($('zone'), (files) => add(files, sources.length === 0), accept);
+  $<HTMLInputElement>('more').addEventListener('change', (e) => {
+    const inp = e.target as HTMLInputElement;
+    add([...(inp.files || [])].filter(accept), false);
+    inp.value = '';
+  });
+
   $('clear').addEventListener('click', () => {
-    token++;
-    file = null;
-    tiles = original = [];
+    sources.forEach(forgetThumbs);
+    sources = [];
+    originalCount = 0;
+    grid.set([]);
     $('work').hidden = true;
-    grid.replaceChildren();
     clearStatus(status);
   });
 
   $('save').addEventListener('click', async () => {
-    if (!file || !tiles.length) return;
+    const btn = $<HTMLButtonElement>('save');
+    btn.disabled = true;
+    const signal = run.start(['Read', 'Build pages', 'Save']);
     try {
-      setStatus(status, 'info', 'Saving...');
-      const src = await PDFDocument.load(await file.arrayBuffer());
-      const out = await PDFDocument.create();
-      const pages = await out.copyPages(src, tiles.map((t) => t.index));
-      pages.forEach((p, i) => {
-        const extra = tiles[i].rotation;
-        if (extra) p.setRotation(degrees((p.getRotation().angle + extra) % 360));
-        out.addPage(p);
-      });
-      const bytes = await out.save();
-      downloadBlob(`${baseName(file.name)}-organized.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-      setStatus(status, 'success', `Saved ${tiles.length} pages.`);
-    } catch {
-      setStatus(status, 'error', 'The PDF could not be saved. It may be protected with a password.');
+      const bytes = await buildPdf(sources, grid.pages, { signal, onPage: (i, n) => run.step(1, `Page ${i + 1} of ${n}`, (i + 1) / n) });
+      run.step(2, 'Saving', 1);
+      run.done();
+      const name = (($<HTMLInputElement>('out-name').value.trim() || 'organized').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '-')) + '.pdf';
+      showResults($('results'), [{ name, blob: pdfBlob(bytes) }], { zipName: 'organized.zip' });
+      setStatus(status, 'success', `Saved ${grid.pages.length} pages as ${name}.`);
+    } catch (err) {
+      run.done();
+      setStatus(status, 'error', signal.cancelled ? 'Stopped.' : (err as Error).message || 'Could not save. The PDF may be damaged or protected.');
     }
+    btn.disabled = false;
   });
 </script>

@@ -3,63 +3,275 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" multiple aria-label="Choose PDF files" />
+  <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.heic,.heif" multiple aria-label="Choose PDF files or pictures" />
   <Icon name="file-up" size={32} />
-  <b>Drop PDF files here or tap to choose</b>
-  <span class="muted">Add two or more, put them in order, then merge. Nothing is uploaded.</span>
+  <b>Drop PDF files or pictures here, paste them, or tap to choose</b>
+  <span class="muted">Put them in order, pick pages, then merge. Nothing is uploaded.</span>
 </div>
 
-<ul class="file-list" id="list"></ul>
-
-<div class="controls">
-  <button type="button" class="btn" id="merge" disabled><Icon name="files" size={16} />Merge PDFs</button>
-  <button type="button" class="btn btn-ghost" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+<div id="work" hidden>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div class="ws-toolbar">
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-mode="file" aria-pressed="true">Files</button>
+          <button type="button" data-mode="page" aria-pressed="false">Pages</button>
+        </div>
+        <span class="muted" id="summary"></span>
+        <div class="grow">
+          <button type="button" class="btn btn-secondary btn-sm" id="sort">Sort A to Z</button>
+          <label class="btn btn-secondary btn-sm file-btn" id="add-more"><Icon name="plus" size={16} />Add files<input type="file" class="dz-input" id="more" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,.heic,.heif" multiple aria-label="Add more files" /></label>
+        </div>
+      </div>
+      <ul class="queue" id="files" aria-label="Files in merge order"></ul>
+      <div id="page-host" hidden>
+        <div class="ws-toolbar" style="margin-bottom:12px">
+          <button type="button" class="btn btn-secondary btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="redo"><Icon name="redo-2" size={16} />Redo</button>
+          <span class="kbd-hint">Drag pages to reorder. Hover a page to turn, copy or delete it.</span>
+        </div>
+      </div>
+    </div>
+    <aside class="ws-side" aria-label="Merge settings">
+      <h2>Merge settings</h2>
+      <label class="field">File name
+        <input id="out-name" class="input" type="text" value="merged" spellcheck="false" />
+      </label>
+      <label class="field">Page size
+        <select id="normalize" class="select">
+          <option value="">Keep each page as it is</option>
+          <option value="a4">Make every page A4</option>
+          <option value="letter">Make every page US Letter</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="merge"><Icon name="files" size={16} />Merge PDF</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+      <div id="run-host"></div>
+    </aside>
+  </div>
+  <div id="results" hidden style="margin-top:16px"></div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { PDFDocument } from 'pdf-lib';
-  import { orderedList } from '../scripts/file-order';
-  import { setupDropzone, downloadBlob, setStatus, clearStatus, formatBytes } from '../scripts/tool-utils';
+  import { openSource, pagesOf, thumbFor, createPageGrid, buildPdf, createRun, showResults, pdfBlob, forgetThumbs, type Source, type PageRef } from '../scripts/pdf-workspace';
+  import { parseRanges, isPdf, isImage } from '../scripts/pdf-utils';
+  import { setupDropzone, setStatus, clearStatus } from '../scripts/tool-utils';
 
-  const merge = document.getElementById('merge') as HTMLButtonElement;
-  const clear = document.getElementById('clear') as HTMLButtonElement;
-  const status = document.getElementById('status')!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  let sources: Source[] = [];
+  const ranges = new Map<number, string>();
+  let mode: 'file' | 'page' = 'file';
+  let pagesFromFiles = '';
+  const run = createRun($('run-host'));
+  const grid = createPageGrid($('page-host'), { sources: () => sources, tools: true, onChange: () => summary() });
 
-  const list = orderedList(document.getElementById('list')!, (files) => {
-    merge.disabled = files.length < 2;
-    clear.disabled = files.length === 0;
-    if (files.length === 1) setStatus(status, 'info', 'Add at least one more PDF to merge.');
-    else clearStatus(status);
-  });
-  setupDropzone(
-    document.getElementById('zone')!,
-    (files) => list.add(files),
-    (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name),
-  );
-  clear.addEventListener('click', () => list.clear());
+  const fileKey = () => sources.map((s) => `${s.id}:${ranges.get(s.id) || ''}`).join('|');
 
-  merge.addEventListener('click', async () => {
-    merge.disabled = true;
-    setStatus(status, 'info', 'Merging...');
-    try {
-      const out = await PDFDocument.create();
-      for (const file of list.files) {
-        let doc: PDFDocument;
-        try {
-          doc = await PDFDocument.load(await file.arrayBuffer());
-        } catch {
-          throw new Error(`"${file.name}" could not be opened. It may be damaged or protected with a password.`);
-        }
-        const pages = await out.copyPages(doc, doc.getPageIndices());
-        pages.forEach((p) => out.addPage(p));
-      }
-      const bytes = await out.save();
-      downloadBlob('merged.pdf', new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-      setStatus(status, 'success', `Merged ${out.getPageCount()} pages into merged.pdf (${formatBytes(bytes.length)}).`);
-    } catch (err) {
-      setStatus(status, 'error', (err as Error).message);
+  function filePages(): PageRef[] {
+    const out: PageRef[] = [];
+    for (const s of sources) {
+      const all = pagesOf(s);
+      const r = (ranges.get(s.id) || '').trim();
+      if (!r || s.kind === 'image') out.push(...all);
+      else parseRanges(r, s.pages).forEach((n) => out.push(all[n - 1]));
     }
-    merge.disabled = list.files.length < 2;
+    return out;
+  }
+
+  function summary() {
+    const pages = mode === 'page' ? grid.pages.length : sources.reduce((n, s) => {
+      try { const r = (ranges.get(s.id) || '').trim(); return n + (r ? parseRanges(r, s.pages).length : s.pages); } catch { return n + s.pages; }
+    }, 0);
+    $('summary').textContent = `${sources.length} file${sources.length === 1 ? '' : 's'}, ${pages} page${pages === 1 ? '' : 's'}`;
+    $<HTMLButtonElement>('merge').disabled = pages === 0;
+  }
+
+  let dragId: number | null = null;
+  function renderFiles() {
+    const host = $('files');
+    host.replaceChildren();
+    sources.forEach((s, i) => {
+      const li = document.createElement('li');
+      li.className = 'q-card';
+      li.draggable = true;
+      li.dataset.id = String(s.id);
+      const th = document.createElement('div');
+      th.className = 'q-thumb checker';
+      th.style.cursor = 'grab';
+      th.style.borderLeft = `10px solid ${s.color}`;
+      const img = document.createElement('img');
+      img.alt = '';
+      img.draggable = false;
+      thumbFor(s, 0).then((u) => (img.src = u)).catch(() => {});
+      th.append(img);
+      const meta = document.createElement('div');
+      meta.className = 'q-meta';
+      const b = document.createElement('b');
+      b.textContent = `${i + 1}. ${s.name}`;
+      const pills = document.createElement('div');
+      pills.className = 'pill-row';
+      const pc = document.createElement('span');
+      pc.className = 'pill';
+      pc.textContent = s.kind === 'image' ? 'Picture, 1 page' : `${s.pages} page${s.pages === 1 ? '' : 's'}`;
+      pills.append(pc);
+      meta.append(b, pills);
+      if (s.kind === 'pdf' && s.pages > 1) {
+        const lab = document.createElement('label');
+        lab.className = 'field';
+        lab.textContent = 'Pages to use';
+        const inp = document.createElement('input');
+        inp.className = 'input';
+        inp.placeholder = `All, or for example 1-3, 5`;
+        inp.value = ranges.get(s.id) || '';
+        inp.addEventListener('input', () => {
+          ranges.set(s.id, inp.value);
+          try { if (inp.value.trim()) parseRanges(inp.value, s.pages); inp.removeAttribute('aria-invalid'); } catch { inp.setAttribute('aria-invalid', 'true'); }
+          summary();
+        });
+        lab.append(inp);
+        meta.append(lab);
+      }
+      const act = document.createElement('div');
+      act.className = 'q-actions';
+      const mk = (t: string, label: string, fn: () => void, dis = false) => {
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'btn btn-secondary btn-sm';
+        x.textContent = t;
+        x.setAttribute('aria-label', `${label} ${s.name}`);
+        x.disabled = dis;
+        x.addEventListener('click', fn);
+        return x;
+      };
+      const swap = (a: number, c: number) => { [sources[a], sources[c]] = [sources[c], sources[a]]; renderFiles(); summary(); };
+      act.append(
+        mk('↑', 'Move up', () => swap(i, i - 1), i === 0),
+        mk('↓', 'Move down', () => swap(i, i + 1), i === sources.length - 1),
+        mk('Remove', 'Remove', () => { forgetThumbs(s); sources.splice(i, 1); ranges.delete(s.id); renderFiles(); summary(); if (!sources.length) reset(); }),
+      );
+      li.append(th, meta, act);
+      li.addEventListener('dragstart', () => (dragId = s.id));
+      li.addEventListener('dragover', (e) => { if (dragId != null) e.preventDefault(); });
+      li.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (dragId == null || dragId === s.id) return;
+        const from = sources.findIndex((x) => x.id === dragId);
+        const to = sources.indexOf(s);
+        const [m] = sources.splice(from, 1);
+        sources.splice(to, 0, m);
+        dragId = null;
+        renderFiles();
+        summary();
+      });
+      li.addEventListener('dragend', () => (dragId = null));
+      host.append(li);
+    });
+  }
+
+  function setMode(m: 'file' | 'page') {
+    if (m === 'page') {
+      try {
+        const key = fileKey();
+        if (key !== pagesFromFiles || !grid.pages.length) { grid.set(filePages()); pagesFromFiles = key; }
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+        return;
+      }
+    }
+    mode = m;
+    document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.mode === m)));
+    $('files').hidden = m !== 'file';
+    $('page-host').hidden = m !== 'page';
+    $('sort').hidden = m !== 'file';
+    summary();
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as 'file' | 'page')));
+
+  async function add(files: File[]) {
+    setStatus(status, 'info', 'Reading files...');
+    let bad = 0;
+    for (const f of files) {
+      try {
+        const s = await openSource(f, sources.length);
+        sources.push(s);
+        if (mode === 'page') grid.insertAfter(null, pagesOf(s));
+      } catch (err) {
+        bad++;
+        setStatus(status, 'error', (err as Error).message);
+      }
+    }
+    $('work').hidden = false;
+    renderFiles();
+    summary();
+    if (!bad) {
+      if (sources.length === 1) setStatus(status, 'info', 'Add at least one more file, or use Pages to reorder this one.');
+      else clearStatus(status);
+    }
+  }
+  const accept = (f: File) => isPdf(f) || isImage(f);
+  setupDropzone($('zone'), add, accept);
+  $<HTMLInputElement>('more').addEventListener('change', (e) => {
+    const inp = e.target as HTMLInputElement;
+    add([...(inp.files || [])].filter(accept));
+    inp.value = '';
+  });
+  $('sort').addEventListener('click', () => {
+    sources.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    renderFiles();
+  });
+  $('undo').addEventListener('click', () => grid.undo());
+  $('redo').addEventListener('click', () => grid.redo());
+  addEventListener('keydown', (e) => {
+    if (mode !== 'page' || !(e.ctrlKey || e.metaKey)) return;
+    if (e.target instanceof HTMLInputElement) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); grid.undo(); }
+    if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); grid.redo(); }
+  });
+
+  function reset() {
+    sources.forEach(forgetThumbs);
+    sources = [];
+    ranges.clear();
+    grid.set([]);
+    pagesFromFiles = '';
+    $('work').hidden = true;
+    $('results').hidden = true;
+    setMode('file');
+    clearStatus(status);
+  }
+  $('clear').addEventListener('click', reset);
+
+  $('merge').addEventListener('click', async () => {
+    let pages: PageRef[];
+    try {
+      pages = mode === 'page' ? grid.pages : filePages();
+    } catch (err) {
+      return setStatus(status, 'error', (err as Error).message);
+    }
+    if (!pages.length) return;
+    const btn = $<HTMLButtonElement>('merge');
+    btn.disabled = true;
+    const signal = run.start(['Read files', 'Copy pages', 'Save']);
+    try {
+      run.step(0, 'Reading files', 0);
+      const bytes = await buildPdf(sources, pages, {
+        normalize: $<HTMLSelectElement>('normalize').value as '' | 'a4' | 'letter',
+        signal,
+        onPage: (i, n) => run.step(1, `Copying page ${i + 1} of ${n}`, (i + 1) / n),
+      });
+      run.step(2, 'Saving', 1);
+      const name = ($<HTMLInputElement>('out-name').value.trim() || 'merged').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
+      const blob = pdfBlob(bytes);
+      run.done();
+      showResults($('results'), [{ name, blob }], { zipName: 'merged.zip', title: `Merged ${pages.length} pages` });
+      setStatus(status, 'success', `Merged ${pages.length} pages into ${name}.`);
+    } catch (err) {
+      run.done();
+      setStatus(status, 'error', signal.cancelled ? 'Stopped. Nothing was saved.' : (err as Error).message || 'Could not merge. A file may be damaged or protected with a password.');
+    }
+    btn.disabled = false;
   });
 </script>

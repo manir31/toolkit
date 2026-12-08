@@ -5,129 +5,312 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
   <Icon name="file-up" size={32} />
-  <b>Drop a PDF here or tap to choose</b>
-  <span class="muted">Each page becomes a picture. Nothing is uploaded.</span>
+  <b>Drop a PDF here, paste it, or tap to choose</b>
+  <span class="muted">Turn pages into pictures, or pull out the pictures inside. Nothing is uploaded.</span>
 </div>
 
-<div class="controls">
-  <label class="muted" for="format">Save as</label>
-  <select id="format" class="select">
-    <option value="image/png">PNG (sharpest)</option>
-    <option value="image/jpeg">JPG (smaller)</option>
-    <option value="image/webp">WebP (smallest)</option>
-  </select>
-  <label class="muted" for="dpi">Quality</label>
-  <select id="dpi" class="select">
-    <option value="1">Low, 72 dpi</option>
-    <option value="2" selected>Good, 144 dpi</option>
-    <option value="3">High, 216 dpi</option>
-    <option value="4">Very high, 288 dpi</option>
-  </select>
-  <label class="field inline">Pages
-    <input id="ranges" class="input" type="text" placeholder="All pages" autocomplete="off" />
-  </label>
-</div>
-<div class="controls">
-  <button type="button" class="btn" id="go" disabled><Icon name="images" size={16} />Make pictures</button>
-  <button type="button" class="btn btn-secondary" id="zip" disabled><Icon name="package" size={16} />Download all as ZIP</button>
-  <button type="button" class="btn btn-ghost" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+<div id="work" hidden>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div class="ws-toolbar">
+        <span class="muted" id="summary"></span>
+        <div class="grow chip-row" style="margin:0">
+          <button type="button" class="chip" data-sel="all">Select all</button>
+          <button type="button" class="chip" data-sel="none">None</button>
+          <button type="button" class="chip" data-sel="odd">Odd</button>
+          <button type="button" class="chip" data-sel="even">Even</button>
+        </div>
+      </div>
+      <label class="field">Or type pages
+        <input id="ranges" class="input" type="text" placeholder="All pages, or for example 1-3, 8" autocomplete="off" />
+      </label>
+      <div id="grid-host"></div>
+    </div>
+    <aside class="ws-side" aria-label="Picture settings">
+      <h2>What to make</h2>
+      <div class="seg" role="group" aria-label="Mode" id="mode">
+        <button type="button" data-m="render" aria-pressed="true">Whole pages</button>
+        <button type="button" data-m="extract" aria-pressed="false">Pictures inside</button>
+      </div>
+      <label class="field">Format
+        <select id="format" class="select">
+          <option value="image/png">PNG (sharpest)</option>
+          <option value="image/jpeg">JPG (smaller)</option>
+          <option value="image/webp">WebP (smallest)</option>
+        </select>
+      </label>
+      <div class="field" id="scale-field"><span id="scale-label">Sharpness</span>
+        <div class="seg" role="group" aria-labelledby="scale-label" id="scale">
+          <button type="button" data-s="1" aria-pressed="false">1x, 72 dpi</button>
+          <button type="button" data-s="2" aria-pressed="true">2x, 144 dpi</button>
+          <button type="button" data-s="4.1667" aria-pressed="false">300 dpi</button>
+        </div>
+      </div>
+      <label class="field" id="q-field">Quality: <b id="q-label">85</b>
+        <input id="q" class="range" type="range" min="40" max="100" value="85" />
+      </label>
+      <button type="button" class="btn" id="go"><Icon name="images" size={16} />Make pictures</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+      <div id="run-host"></div>
+    </aside>
+  </div>
+  <div id="out" hidden style="margin-top:16px">
+    <div class="q-total" style="position:static">
+      <b id="out-title"></b>
+      <div class="grow"><button type="button" class="btn btn-sm" id="zip"><Icon name="package" size={16} />Download all as ZIP</button></div>
+    </div>
+    <ul class="queue" id="gallery" aria-label="Pictures"></ul>
+  </div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
-<ul class="file-list" id="list"></ul>
 
 <script>
   import { zipSync } from 'fflate';
-  import { openPdfJs, renderPage, parseRanges, canvasBlob, isPdf, closePdf } from '../scripts/pdf-utils';
+  import { openSource, pagesOf, createPageGrid, createRun, forgetThumbs, type Source } from '../scripts/pdf-workspace';
+  import { renderPage, parseRanges, canvasBlob, isPdf, closePdf } from '../scripts/pdf-utils';
+  import { copyImage } from '../scripts/batch';
   import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const status = $('status');
-  const list = $('list');
-  let file: File | null = null;
-  let outputs: { name: string; blob: Blob }[] = [];
+  const run = createRun($('run-host'));
+  let src: Source | null = null;
+  let mode = 'render';
+  let scale = 2;
+  let outputs: { name: string; blob: Blob; w: number; h: number }[] = [];
   let urls: string[] = [];
-  let busy = false;
 
-  const reset = () => {
+  // The page name picks the starting format: PDF to JPG starts on JPG and so on.
+  const slug = location.pathname;
+  if (/jpg|jpeg/.test(slug)) $<HTMLSelectElement>('format').value = 'image/jpeg';
+  if (/webp/.test(slug)) $<HTMLSelectElement>('format').value = 'image/webp';
+
+  const grid = createPageGrid($('grid-host'), {
+    sources: () => (src ? [src] : []),
+    selectable: true,
+    onChange: () => syncSel(false),
+  });
+
+  const ext = (t: string) => ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' })[t] ?? 'png';
+  const syncUi = () => {
+    $('q-field').hidden = $<HTMLSelectElement>('format').value === 'image/png';
+    $('q-label').textContent = $<HTMLInputElement>('q').value;
+    $('scale-field').hidden = mode === 'extract';
+  };
+  $('format').addEventListener('change', syncUi);
+  $('q').addEventListener('input', syncUi);
+  document.querySelectorAll<HTMLButtonElement>('#mode [data-m]').forEach((b) =>
+    b.addEventListener('click', () => {
+      mode = b.dataset.m!;
+      document.querySelectorAll('#mode [data-m]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      syncUi();
+    }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('#scale [data-s]').forEach((b) =>
+    b.addEventListener('click', () => {
+      scale = Number(b.dataset.s);
+      document.querySelectorAll('#scale [data-s]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }),
+  );
+  syncUi();
+
+  const compact = (list: number[]) => {
+    const parts: string[] = [];
+    for (let i = 0; i < list.length; ) {
+      let j = i;
+      while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++;
+      parts.push(j > i ? `${list[i]}-${list[j]}` : String(list[i]));
+      i = j + 1;
+    }
+    return parts.join(', ');
+  };
+  const chosen = () => grid.pages.filter((p) => grid.selected.has(p.key)).map((p) => p.index + 1);
+  function syncSel(fromInput: boolean) {
+    const n = grid.selected.size;
+    const total = grid.pages.length;
+    $('summary').textContent = `${n ? n : 'All'} of ${total} page${total === 1 ? '' : 's'} picked`;
+    if (!fromInput) $<HTMLInputElement>('ranges').value = n && n < total ? compact(chosen()) : '';
+  }
+  $('ranges').addEventListener('input', () => {
+    try {
+      const v = $<HTMLInputElement>('ranges').value.trim();
+      const nums = v ? new Set(parseRanges(v, grid.pages.length)) : new Set<number>();
+      grid.select(grid.pages.filter((p) => nums.has(p.index + 1)).map((p) => p.key));
+      syncSel(true);
+      $('ranges').removeAttribute('aria-invalid');
+    } catch {
+      $('ranges').setAttribute('aria-invalid', 'true');
+    }
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-sel]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const k = b.dataset.sel;
+      grid.select(grid.pages.filter((p) => k === 'all' || (k === 'odd' && p.index % 2 === 0) || (k === 'even' && p.index % 2 === 1)).map((p) => p.key));
+    }),
+  );
+
+  async function reset() {
     urls.forEach(URL.revokeObjectURL);
     urls = [];
     outputs = [];
-    list.replaceChildren();
-    $<HTMLButtonElement>('zip').disabled = true;
-  };
+    $('gallery').replaceChildren();
+    $('out').hidden = true;
+    if (src) { forgetThumbs(src); await closePdf(src.js!).catch(() => {}); }
+    src = null;
+    grid.set([]);
+  }
 
   setupDropzone(
     $('zone'),
-    ([f]) => {
-      file = f;
-      reset();
-      $<HTMLButtonElement>('go').disabled = false;
-      $<HTMLButtonElement>('clear').disabled = false;
-      setStatus(status, 'info', `${f.name} is ready. Press Make pictures.`);
+    async ([f]) => {
+      await reset();
+      try {
+        setStatus(status, 'info', 'Reading the PDF...');
+        src = await openSource(f, 0);
+        grid.set(pagesOf(src));
+        $('work').hidden = false;
+        syncSel(false);
+        clearStatus(status);
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+      }
     },
     isPdf,
   );
-
-  $('clear').addEventListener('click', () => {
-    file = null;
-    reset();
-    $<HTMLButtonElement>('go').disabled = true;
-    $<HTMLButtonElement>('clear').disabled = true;
+  $('clear').addEventListener('click', async () => {
+    await reset();
+    $('work').hidden = true;
     clearStatus(status);
   });
 
-  $('go').addEventListener('click', async () => {
-    if (!file || busy) return;
-    busy = true;
-    reset();
-    const go = $<HTMLButtonElement>('go');
-    go.disabled = true;
-    try {
-      const doc = await openPdfJs(file);
-      const rangeText = ($<HTMLInputElement>('ranges')).value.trim();
-      const pages = rangeText ? parseRanges(rangeText, doc.numPages) : Array.from({ length: doc.numPages }, (_, i) => i + 1);
-      const type = ($<HTMLSelectElement>('format')).value;
-      const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
-      const scale = Number(($<HTMLSelectElement>('dpi')).value) * 1;
-      const base = baseName(file.name);
-      const digits = String(doc.numPages).length;
-      for (let i = 0; i < pages.length; i++) {
-        setStatus(status, 'info', `Drawing page ${pages[i]} (${i + 1} of ${pages.length})...`);
-        const canvas = await renderPage(doc, pages[i], scale);
-        const blob = await canvasBlob(canvas, type, 0.9);
-        const name = `${base}-page-${String(pages[i]).padStart(digits, '0')}.${ext}`;
-        outputs.push({ name, blob });
-        const url = URL.createObjectURL(blob);
-        urls.push(url);
-        const row = document.createElement('li');
-        row.className = 'file-row';
-        row.innerHTML = '<img class="file-thumb" alt=""><div class="file-info"><b></b><span class="muted"></span></div>';
-        (row.querySelector('img') as HTMLImageElement).src = url;
-        row.querySelector('b')!.textContent = name;
-        row.querySelector('span')!.textContent = `${canvas.width} by ${canvas.height} px, ${formatBytes(blob.size)}`;
-        const a = document.createElement('a');
-        a.className = 'btn btn-secondary btn-sm';
-        a.href = url;
-        a.download = name;
-        a.textContent = 'Download';
-        row.append(a);
-        list.append(row);
-        canvas.width = canvas.height = 0;
-      }
-      await closePdf(doc);
-      $<HTMLButtonElement>('zip').disabled = outputs.length < 2;
-      setStatus(status, 'success', `Made ${outputs.length} picture${outputs.length === 1 ? '' : 's'}.`);
-    } catch (err) {
-      setStatus(status, 'error', (err as Error).message);
+  /** Pulls the pictures stored inside one page. */
+  async function pictures(pageNo: number): Promise<HTMLCanvasElement[]> {
+    const pdfjs = await import('pdfjs-dist');
+    const page = await src!.js!.getPage(pageNo);
+    const ops = await page.getOperatorList();
+    const names = new Set<string>();
+    ops.fnArray.forEach((fn, i) => {
+      if (fn === pdfjs.OPS.paintImageXObject || fn === pdfjs.OPS.paintImageXObjectRepeat) names.add(ops.argsArray[i][0]);
+    });
+    const out: HTMLCanvasElement[] = [];
+    for (const name of names) {
+      const obj: any = await new Promise((resolve) => {
+        const store = name.startsWith('g_') ? page.commonObjs : page.objs;
+        try { store.get(name, resolve); } catch { resolve(null); }
+      });
+      if (!obj) continue;
+      const c = document.createElement('canvas');
+      c.width = obj.width;
+      c.height = obj.height;
+      const g = c.getContext('2d')!;
+      if (obj.bitmap) g.drawImage(obj.bitmap, 0, 0);
+      else if (obj.data) {
+        const id = g.createImageData(obj.width, obj.height);
+        const d = obj.data as Uint8ClampedArray;
+        const n = obj.width * obj.height;
+        if (d.length === n * 4) id.data.set(d);
+        else if (d.length === n * 3) for (let i = 0; i < n; i++) { id.data[i * 4] = d[i * 3]; id.data[i * 4 + 1] = d[i * 3 + 1]; id.data[i * 4 + 2] = d[i * 3 + 2]; id.data[i * 4 + 3] = 255; }
+        else continue;
+        g.putImageData(id, 0, 0);
+      } else continue;
+      if (c.width < 16 || c.height < 16) continue;
+      out.push(c);
     }
-    busy = false;
-    go.disabled = false;
+    page.cleanup();
+    return out;
+  }
+
+  function card(o: { name: string; blob: Blob; w: number; h: number }) {
+    const li = document.createElement('li');
+    li.className = 'q-card';
+    const url = URL.createObjectURL(o.blob);
+    urls.push(url);
+    const th = document.createElement('div');
+    th.className = 'q-thumb checker';
+    th.style.cursor = 'default';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = url;
+    th.append(img);
+    const meta = document.createElement('div');
+    meta.className = 'q-meta';
+    const b = document.createElement('b');
+    b.textContent = o.name;
+    const pills = document.createElement('div');
+    pills.className = 'pill-row';
+    pills.innerHTML = `<span class="pill">${o.w}×${o.h}</span><span class="pill">${formatBytes(o.blob.size)}</span>`;
+    meta.append(b, pills);
+    const act = document.createElement('div');
+    act.className = 'q-actions';
+    const dl = document.createElement('button');
+    dl.type = 'button';
+    dl.className = 'btn btn-sm';
+    dl.textContent = 'Download';
+    dl.setAttribute('aria-label', `Download ${o.name}`);
+    dl.addEventListener('click', () => downloadBlob(o.name, o.blob));
+    const cp = document.createElement('button');
+    cp.type = 'button';
+    cp.className = 'btn btn-secondary btn-sm';
+    cp.textContent = 'Copy';
+    cp.setAttribute('aria-label', `Copy ${o.name}`);
+    cp.addEventListener('click', async () => {
+      const ok = await copyImage(o.blob);
+      setStatus(status, ok ? 'success' : 'error', ok ? 'Picture copied.' : 'This browser could not copy pictures. Use Download instead.');
+    });
+    act.append(dl, cp);
+    li.append(th, meta, act);
+    return li;
+  }
+
+  $('go').addEventListener('click', async () => {
+    if (!src) return;
+    const btn = $<HTMLButtonElement>('go');
+    btn.disabled = true;
+    urls.forEach(URL.revokeObjectURL);
+    urls = [];
+    outputs = [];
+    $('gallery').replaceChildren();
+    const pages = grid.selected.size ? chosen() : grid.pages.map((p) => p.index + 1);
+    const type = $<HTMLSelectElement>('format').value;
+    const q = Number($<HTMLInputElement>('q').value) / 100;
+    const base = baseName(src.name);
+    const digits = String(src.pages).length;
+    const signal = run.start(['Read', mode === 'render' ? 'Draw pages' : 'Find pictures', 'Done']);
+    try {
+      for (let i = 0; i < pages.length; i++) {
+        if (signal.cancelled) throw new Error('Stopped.');
+        const n = pages[i];
+        run.step(1, `Page ${i + 1} of ${pages.length}`, (i + 1) / pages.length);
+        const canvases = mode === 'render' ? [await renderPage(src.js!, n, scale)] : await pictures(n);
+        for (let k = 0; k < canvases.length; k++) {
+          const c = canvases[k];
+          const blob = await canvasBlob(c, type, q);
+          const name = mode === 'render' ? `${base}-page-${String(n).padStart(digits, '0')}.${ext(type)}` : `${base}-page-${n}-picture-${k + 1}.${ext(type)}`;
+          const o = { name, blob, w: c.width, h: c.height };
+          outputs.push(o);
+          $('gallery').append(card(o));
+          c.width = c.height = 0;
+        }
+        $('out').hidden = outputs.length === 0;
+        $('out-title').textContent = `${outputs.length} picture${outputs.length === 1 ? '' : 's'}, ${formatBytes(outputs.reduce((s, x) => s + x.blob.size, 0))}`;
+      }
+      run.done();
+      $('zip').hidden = outputs.length < 2;
+      if (!outputs.length) setStatus(status, 'info', 'No pictures were found inside those pages. Try Whole pages instead.');
+      else if (outputs.length === 1) { downloadBlob(outputs[0].name, outputs[0].blob); setStatus(status, 'success', `Saved ${outputs[0].name}.`); }
+      else setStatus(status, 'success', `Made ${outputs.length} pictures. Download them one by one or as a ZIP.`);
+    } catch (err) {
+      run.done();
+      setStatus(status, 'error', signal.cancelled ? 'Stopped.' : (err as Error).message || 'Could not make pictures from this PDF.');
+    }
+    btn.disabled = false;
   });
 
-  $('zip').addEventListener('click', async () => {
-    const files: Record<string, Uint8Array> = {};
-    for (const o of outputs) files[o.name] = new Uint8Array(await o.blob.arrayBuffer());
-    downloadBlob(`${baseName(file?.name ?? 'pages')}-pictures.zip`, new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: 'application/zip' }));
+  $('zip').addEventListener('click', () => {
+    if (!src) return;
+    const entries: Record<string, Uint8Array> = {};
+    Promise.all(outputs.map(async (o) => (entries[o.name] = new Uint8Array(await o.blob.arrayBuffer())))).then(() =>
+      downloadBlob(`${baseName(src!.name)}-pictures.zip`, new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: 'application/zip' })),
+    );
   });
-  if (/pdf-to-webp/.test(location.pathname)) ($<HTMLSelectElement>('format')).value = 'image/webp';
 </script>

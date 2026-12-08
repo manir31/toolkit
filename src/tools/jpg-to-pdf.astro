@@ -5,105 +5,228 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
   <Icon name="image-up" size={32} />
-  <b>Drop pictures here or tap to choose</b>
+  <b>Drop pictures here, paste one, or tap to choose</b>
   <span class="muted">Each picture becomes one page. Nothing is uploaded.</span>
 </div>
 
-<ul class="file-list" id="list"></ul>
-
-<div class="controls">
-  <label class="muted" for="size">Page size</label>
-  <select id="size" class="select">
-    <option value="a4">A4</option>
-    <option value="letter">US Letter</option>
-    <option value="fit">Same as the picture</option>
-  </select>
-  <label class="muted" for="orient">Direction</label>
-  <select id="orient" class="select">
-    <option value="auto">Match each picture</option>
-    <option value="portrait">Portrait</option>
-    <option value="landscape">Landscape</option>
-  </select>
-  <label class="muted" for="margin">Margin</label>
-  <select id="margin" class="select">
-    <option value="0">None</option>
-    <option value="24" selected>Small</option>
-    <option value="48">Large</option>
-  </select>
-</div>
-<div class="controls">
-  <button type="button" class="btn" id="make" disabled><Icon name="file-text" size={16} />Create PDF</button>
-  <button type="button" class="btn btn-ghost" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+<div id="work" hidden>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div class="ws-toolbar">
+        <span class="muted" id="summary"></span>
+        <div class="grow">
+          <button type="button" class="btn btn-secondary btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo</button>
+          <label class="btn btn-secondary btn-sm file-btn"><Icon name="plus" size={16} />Add pictures<input type="file" class="dz-input" id="more" accept="image/*,.heic,.heif" multiple aria-label="Add more pictures" /></label>
+        </div>
+      </div>
+      <span class="kbd-hint">Drag pages to reorder. Hover a page to turn, copy or delete it. Each page shows its real paper and margin.</span>
+      <div id="grid-host"></div>
+    </div>
+    <aside class="ws-side" aria-label="PDF settings">
+      <h2>Page settings</h2>
+      <label class="field">Page size
+        <select id="size" class="select">
+          <option value="a4">A4</option>
+          <option value="letter">US Letter</option>
+          <option value="fit">Same as the picture</option>
+        </select>
+      </label>
+      <div class="field"><span id="orient-label">Direction</span>
+        <div class="seg" role="group" aria-labelledby="orient-label" id="orient">
+          <button type="button" data-o="auto" aria-pressed="true">Auto</button>
+          <button type="button" data-o="portrait" aria-pressed="false">Portrait</button>
+          <button type="button" data-o="landscape" aria-pressed="false">Landscape</button>
+        </div>
+      </div>
+      <label class="field">Margin
+        <select id="margin" class="select">
+          <option value="0">None</option>
+          <option value="24" selected>Small</option>
+          <option value="48">Large</option>
+        </select>
+      </label>
+      <label class="field">Picture quality
+        <select id="quality" class="select">
+          <option value="1">Original</option>
+          <option value="0.75">High (75%)</option>
+          <option value="0.5">Smaller file (50%)</option>
+        </select>
+      </label>
+      <p class="pill" id="estimate" aria-live="polite" style="justify-self:start">Size: working out…</p>
+      <div class="panel-actions">
+        <button type="button" class="btn" id="make"><Icon name="download" size={16} />Download PDF</button>
+        <button type="button" class="btn btn-secondary" id="preview">Preview</button>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+    </aside>
+  </div>
+  <div id="results" hidden style="margin-top:16px"></div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { PDFDocument } from 'pdf-lib';
-  import { orderedList } from '../scripts/file-order';
+  import { PDFDocument, degrees } from 'pdf-lib';
+  import { openSource, pagesOf, createPageGrid, previewPdf, showResults, pdfBlob, forgetThumbs, type Source, type PageRef } from '../scripts/pdf-workspace';
   import { loadImage, drawToCanvas, canvasToBlob } from '../scripts/image-utils';
-  import { setupDropzone, downloadBlob, setStatus, clearStatus, formatBytes } from '../scripts/tool-utils';
+  import { setupDropzone, setStatus, clearStatus, formatBytes } from '../scripts/tool-utils';
 
-  const make = document.getElementById('make') as HTMLButtonElement;
-  const clear = document.getElementById('clear') as HTMLButtonElement;
-  const status = document.getElementById('status')!;
-  const size = document.getElementById('size') as HTMLSelectElement;
-  const orient = document.getElementById('orient') as HTMLSelectElement;
-  const margin = document.getElementById('margin') as HTMLSelectElement;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const status = $('status');
+  const PAPER: Record<string, [number, number]> = { a4: [595.28, 841.89], letter: [612, 792] };
+  let sources: Source[] = [];
+  let orient = 'auto';
+  let built: Blob | null = null;
 
-  const list = orderedList(document.getElementById('list')!, (files) => {
-    make.disabled = files.length === 0;
-    clear.disabled = files.length === 0;
-    clearStatus(status);
-  });
-  setupDropzone(
-    document.getElementById('zone')!,
-    (files) => list.add(files),
-    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
-  );
-  clear.addEventListener('click', () => list.clear());
-
-  const PAGES: Record<string, [number, number]> = { a4: [595.28, 841.89], letter: [612, 792] };
-
-  /** JPG and PNG go in untouched. Anything else is redrawn as a JPG first. */
-  async function embed(doc: PDFDocument, file: File) {
-    if (file.type === 'image/jpeg') return doc.embedJpg(new Uint8Array(await file.arrayBuffer()));
-    if (file.type === 'image/png') return doc.embedPng(new Uint8Array(await file.arrayBuffer()));
-    const img = await loadImage(file);
-    try {
-      const blob = await canvasToBlob(drawToCanvas(img, img.width, img.height, '#ffffff'), 'image/jpeg', 0.92);
-      if (!blob) throw new Error(`Could not convert "${file.name}".`);
-      return doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-    } finally {
-      img.close();
-    }
+  /** Page size and margin for one picture, in points. Rotation is applied to the picture first. */
+  function pageFor(src: Source, p: PageRef): { w: number; h: number; m: number; iw: number; ih: number } {
+    let [iw, ih] = src.sizes[0];
+    if (p.rot % 180) [iw, ih] = [ih, iw];
+    const size = $<HTMLSelectElement>('size').value;
+    if (size === 'fit') return { w: iw, h: ih, m: 0, iw, ih };
+    let [w, h] = PAPER[size];
+    const land = orient === 'landscape' || (orient === 'auto' && iw > ih);
+    if (land) [w, h] = [h, w];
+    return { w, h, m: Number($<HTMLSelectElement>('margin').value), iw, ih };
   }
 
-  make.addEventListener('click', async () => {
-    make.disabled = true;
-    setStatus(status, 'info', 'Creating the PDF...');
-    try {
-      const doc = await PDFDocument.create();
-      const m = Number(margin.value);
-      for (const file of list.files) {
-        const image = await embed(doc, file);
-        let [w, h]: [number, number] = size.value === 'fit' ? [image.width * 0.75, image.height * 0.75] : PAGES[size.value];
-        if (size.value !== 'fit') {
-          const landscape = orient.value === 'landscape' || (orient.value === 'auto' && image.width > image.height);
-          if (landscape) [w, h] = [h, w];
-        }
-        const page = doc.addPage([w, h]);
-        const pad = size.value === 'fit' ? 0 : m;
-        const scale = Math.min((w - pad * 2) / image.width, (h - pad * 2) / image.height);
-        const dw = image.width * scale;
-        const dh = image.height * scale;
-        page.drawImage(image, { x: (w - dw) / 2, y: (h - dh) / 2, width: dw, height: dh });
+  const grid = createPageGrid($('grid-host'), {
+    sources: () => sources,
+    tools: true,
+    label: (p, i) => `Page ${i + 1}, ${sources.find((s) => s.id === p.src)?.name ?? ''}`,
+    onChange: () => changed(),
+    decorate(li, p, src) {
+      if (!src) return;
+      const f = pageFor(src, p);
+      const thumb = li.querySelector<HTMLElement>('.pg-thumb')!;
+      const img = thumb.querySelector('img')!;
+      const frame = document.createElement('div');
+      frame.className = 'frame-page';
+      frame.style.aspectRatio = `${f.w} / ${f.h}`;
+      frame.style.width = f.w >= f.h ? '100%' : `${(f.w / f.h) * 100}%`;
+      frame.style.padding = `${(f.m / f.w) * 100}%`;
+      img.style.transform = `rotate(${p.rot}deg)`;
+      if (p.rot % 180) {
+        img.style.maxWidth = 'none';
+        img.style.width = `${(f.ih / f.iw) * 100}%`;
       }
-      const bytes = await doc.save();
-      downloadBlob('pictures.pdf', new Blob([bytes as BlobPart], { type: 'application/pdf' }));
-      setStatus(status, 'success', `Created pictures.pdf with ${doc.getPageCount()} pages (${formatBytes(bytes.length)}).`);
+      frame.append(img);
+      thumb.append(frame);
+    },
+  });
+
+  let t = 0;
+  function changed() {
+    const n = grid.pages.length;
+    $('summary').textContent = `${n} page${n === 1 ? '' : 's'}`;
+    $<HTMLButtonElement>('make').disabled = $<HTMLButtonElement>('preview').disabled = n === 0;
+    built = null;
+    $('estimate').textContent = 'Size: working out…';
+    clearTimeout(t);
+    t = window.setTimeout(async () => {
+      try {
+        built = await build();
+        $('estimate').textContent = `Size: about ${formatBytes(built.size)}`;
+      } catch (err) {
+        $('estimate').textContent = 'Size: unknown';
+      }
+    }, 500);
+  }
+  ['size', 'margin', 'quality'].forEach((id) => $(id).addEventListener('change', () => grid.render() || changed()));
+  document.querySelectorAll<HTMLButtonElement>('#orient [data-o]').forEach((b) =>
+    b.addEventListener('click', () => {
+      orient = b.dataset.o!;
+      document.querySelectorAll('#orient [data-o]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      grid.render();
+      changed();
+    }),
+  );
+
+  const cache = new Map<string, Uint8Array>();
+  async function bytesFor(src: Source, q: number): Promise<{ bytes: Uint8Array; jpg: boolean }> {
+    const f = src.file;
+    if (q === 1 && (f.type === 'image/jpeg' || f.type === 'image/png')) return { bytes: new Uint8Array(await f.arrayBuffer()), jpg: f.type === 'image/jpeg' };
+    const key = `${src.id}:${q}`;
+    if (!cache.has(key)) {
+      const img = await loadImage(f);
+      const b = await canvasToBlob(drawToCanvas(img, img.width, img.height, '#ffffff'), 'image/jpeg', q === 1 ? 0.92 : q);
+      img.close();
+      cache.set(key, new Uint8Array(await b!.arrayBuffer()));
+    }
+    return { bytes: cache.get(key)!, jpg: true };
+  }
+
+  async function build(): Promise<Blob> {
+    const doc = await PDFDocument.create();
+    const q = Number($<HTMLSelectElement>('quality').value);
+    const embedded = new Map<number, any>();
+    for (const p of grid.pages) {
+      const src = sources.find((s) => s.id === p.src)!;
+      let image = embedded.get(src.id);
+      if (!image) {
+        const { bytes, jpg } = await bytesFor(src, q);
+        image = jpg ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+        embedded.set(src.id, image);
+      }
+      const f = pageFor(src, p);
+      const page = doc.addPage([f.w, f.h]);
+      const s = Math.min((f.w - f.m * 2) / f.iw, (f.h - f.m * 2) / f.ih);
+      const dw = f.iw * s;
+      const dh = f.ih * s;
+      const x0 = (f.w - dw) / 2;
+      const y0 = (f.h - dh) / 2;
+      // Draw the picture turned. pdf-lib turns around the bottom left corner, so move the start point to match.
+      const r = ((p.rot % 360) + 360) % 360;
+      const [w, h] = r % 180 ? [dh, dw] : [dw, dh];
+      const pos = r === 90 ? { x: x0, y: y0 + dh } : r === 180 ? { x: x0 + dw, y: y0 + dh } : r === 270 ? { x: x0 + dw, y: y0 } : { x: x0, y: y0 };
+      page.drawImage(image, { ...pos, width: w, height: h, rotate: degrees(-r) });
+    }
+    return pdfBlob(await doc.save());
+  }
+
+  async function add(files: File[]) {
+    setStatus(status, 'info', 'Reading pictures...');
+    const added: PageRef[] = [];
+    for (const f of files) {
+      try {
+        const s = await openSource(f, sources.length);
+        sources.push(s);
+        added.push(...pagesOf(s));
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
+      }
+    }
+    $('work').hidden = false;
+    grid.insertAfter(null, added);
+    if (added.length) clearStatus(status);
+  }
+  const accept = (f: File) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name);
+  setupDropzone($('zone'), add, accept);
+  $<HTMLInputElement>('more').addEventListener('change', (e) => {
+    const inp = e.target as HTMLInputElement;
+    add([...(inp.files || [])].filter(accept));
+    inp.value = '';
+  });
+  $('undo').addEventListener('click', () => grid.undo());
+
+  const ready = async () => built ?? (built = await build());
+  $('preview').addEventListener('click', async () => previewPdf(await ready(), 'pictures.pdf'));
+  $('make').addEventListener('click', async () => {
+    try {
+      const blob = await ready();
+      showResults($('results'), [{ name: 'pictures.pdf', blob }], { zipName: 'pictures.zip', title: `PDF with ${grid.pages.length} pages` });
+      setStatus(status, 'success', `Created pictures.pdf (${formatBytes(blob.size)}).`);
+      $('results').querySelector<HTMLButtonElement>('.results-list [aria-label^="Download"]')?.click();
     } catch (err) {
       setStatus(status, 'error', (err as Error).message || 'Could not create the PDF.');
     }
-    make.disabled = list.files.length === 0;
+  });
+  $('clear').addEventListener('click', () => {
+    sources.forEach(forgetThumbs);
+    sources = [];
+    cache.clear();
+    grid.set([]);
+    $('work').hidden = true;
+    $('results').hidden = true;
+    clearStatus(status);
   });
 </script>
