@@ -1,50 +1,217 @@
 ---
 import Icon from '../components/Icon.astro';
+import FileWorkbench from '../components/kit/FileWorkbench.astro';
+import '../styles/kit.css';
 ---
 
-<div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" aria-label="Choose a file" />
-  <Icon name="file-search" size={32} />
-  <b>Drop a file here or tap to choose</b>
-  <span class="muted">See its size, real type, dates and checksum. Nothing is uploaded.</span>
-</div>
-<div id="work" hidden>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="Details table"><table class="data-table"><tbody id="rows"></tbody></table></div>
-  <div class="controls"><button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy details</button></div>
+<FileWorkbench id="drop" title="Drop any file here" multiple={false} hint="See its exact size, real type, dates, checksums and first bytes. Nothing is uploaded." />
+
+<div id="work" class="fw-work" hidden>
+  <div id="banner"></div>
+  <div class="dk-kpis" id="kpis"></div>
+  <div class="split">
+    <div class="kit-card">
+      <div class="kit-row between">
+        <h2 class="kit-title">Checksums</h2>
+        <progress class="progress" id="prog" max="100" value="0" hidden></progress>
+      </div>
+      <div class="hash-dash" id="hashes"></div>
+      <label class="field">Verify against
+        <input id="verify" class="input mono" type="text" autocomplete="off" spellcheck="false" placeholder="Paste an MD5, SHA 1 or SHA 256 checksum" />
+      </label>
+      <div id="verdict" aria-live="polite"></div>
+    </div>
+    <div class="kit-card">
+      <h2 class="kit-title" id="meta-title">Details</h2>
+      <dl class="meta-dl" id="meta" aria-labelledby="meta-title"></dl>
+    </div>
+  </div>
+  <div class="kit-card">
+    <div class="kit-row between">
+      <h2 class="kit-title" id="hex-title">First 64 bytes (magic bytes)</h2>
+      <button type="button" class="btn btn-secondary btn-sm" id="to-hex"><Icon name="binary" size={16} />Open in Hex Viewer</button>
+    </div>
+    <pre class="hexdump" id="hex" tabindex="0" role="region" aria-labelledby="hex-title"></pre>
+  </div>
+  <div class="kit-row">
+    <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy as text</button>
+    <button type="button" class="btn btn-secondary" id="json"><Icon name="download" size={16} />Export JSON</button>
+  </div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
-  import { setupDropzone, setStatus, clearStatus, formatBytes, copyText } from '../scripts/tool-utils';
-  import { sha256Hex, headBytes, detectType, looksLikeText, ext } from '../scripts/file-utils';
+  import { fileDrop } from '../scripts/files-kit-ui';
+  import { deepDetect, extMatch, hexDump } from '../scripts/files-kit';
+  import { md5, toHexStr } from '../scripts/sec-kit';
+  import { looksLikeText, ext } from '../scripts/file-utils';
+  import { kpis } from '../scripts/data-kit';
+  import { putHandoff } from '../scripts/handoff';
+  import { copyText, downloadText, formatBytes, setStatus, clearStatus } from '../scripts/tool-utils';
+
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  let report = '';
-  setupDropzone($('zone'), async ([f]) => {
-    clearStatus($('status'));
-    try {
-      const head = await headBytes(f, 600);
-      const found = detectType(head);
-      const e = ext(f.name);
-      let hash = 'Too large to check here (over 1 GB)';
-      if (f.size <= 1024 ** 3) { setStatus($('status'), 'info', 'Working out the checksum...'); hash = await sha256Hex(f); }
-      const rows: [string, string][] = [
-        ['Name', f.name], ['Size', `${formatBytes(f.size)} (${f.size.toLocaleString('en-US')} bytes)`],
-        ['Type the browser reports', f.type || 'not reported'],
-        ['Type from the file contents', found ? `${found.name}` : looksLikeText(head) ? 'Plain text' : 'Not recognised'],
-        ['Extension', e ? '.' + e : 'none'],
-        ['Extension matches contents', found && found.ext && e ? (found.ext === e || (found.ext === 'jpg' && e === 'jpeg') || (found.ext === 'zip' && /^(docx|xlsx|pptx|jar|apk|epub|odt)$/.test(e)) || (found.ext === 'mp4' && /^(m4v|mov|m4a)$/.test(e)) || (found.ext === 'html' && e === 'htm') || (found.ext === 'tif' && e === 'tiff') ? 'yes' : `no, the contents look like .${found.ext}`) : 'cannot tell'],
-        ['Last changed', new Date(f.lastModified).toLocaleString()],
-        ['First bytes (hex)', [...head.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join(' ')],
-        ['SHA-256 checksum', hash],
-      ];
-      const tb = $('rows'); tb.replaceChildren();
-      rows.forEach(([k, v]) => { const tr = document.createElement('tr'); const th = document.createElement('th'); th.scope = 'row'; th.textContent = k; const td = document.createElement('td'); td.style.wordBreak = 'break-all'; td.textContent = v; tr.append(th, td); tb.append(tr); });
-      report = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
-      $('work').hidden = false;
-      setStatus($('status'), 'success', 'Done.');
-    } catch (err) {
-      setStatus($('status'), 'error', (err as Error).message || 'Could not read this file.');
+  const status = $('status');
+  let file: File | null = null;
+  let report: Record<string, unknown> = {};
+  const hashes: Record<string, string> = {};
+
+  function row(label: string, value: string) {
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    $('meta').append(dt, dd);
+    report[label] = value;
+  }
+
+  async function inspect(f: File) {
+    file = f;
+    report = {};
+    $('work').hidden = false;
+    clearStatus(status);
+    const { type, head } = await deepDetect(f);
+    const m = extMatch(f.name, type);
+    report = { name: f.name, bytes: f.size, browserType: f.type || 'unknown', realType: type?.name ?? (looksLikeText(head) ? 'Plain text' : 'Unknown'), extensionCheck: m };
+    kpis($('kpis'), [
+      ['Exact size', `${f.size.toLocaleString()} bytes`],
+      ['Human size', formatBytes(f.size)],
+      ['Real type', type?.name ?? (looksLikeText(head) ? 'Plain text' : 'Unknown')],
+      ['Last changed', f.lastModified ? new Date(f.lastModified).toLocaleString() : 'Unknown'],
+      ['Extension', m === 'match' ? 'Matches' : m === 'mismatch' ? 'Does not match' : 'Cannot tell', m === 'mismatch' ? 'bad' : m === 'match' ? 'good' : undefined],
+    ]);
+    const banner = $('banner');
+    banner.replaceChildren();
+    if (m === 'mismatch' && type) {
+      const b = document.createElement('div');
+      b.className = 'alert-banner';
+      b.innerHTML = `<b></b><a class="btn btn-secondary btn-sm" href="/tools/file-type-detector/">Fix it in File Type Detector</a>`;
+      b.querySelector('b')!.textContent = `Named ${f.name}, but its bytes say ${type.name}${type.ext ? ` (.${type.ext})` : ''}.`;
+      banner.append(b);
     }
+    $('meta').replaceChildren();
+    row('File name', f.name);
+    row('Extension', ext(f.name) ? `.${ext(f.name)}` : 'none');
+    row('Type the browser reports', f.type || 'unknown');
+    row('Real type from its bytes', `${type?.name ?? 'Unknown'}${type?.detail ? `, ${type.detail}` : ''}`);
+    await formatDetails(f, type?.ext ?? '');
+    $('hex').textContent = hexDump(head.subarray(0, 64));
+    hashAll(f);
+  }
+
+  async function formatDetails(f: File, kind: string) {
+    try {
+      if (/^(jpg|png|gif|webp|bmp|heic|avif|tif)$/.test(kind) || f.type.startsWith('image/')) {
+        const url = URL.createObjectURL(f);
+        const img = new Image();
+        img.src = url;
+        await img.decode().catch(() => {});
+        if (img.naturalWidth) row('Picture size', `${img.naturalWidth} × ${img.naturalHeight} px`);
+        URL.revokeObjectURL(url);
+        const exifr = (await import('exifr')).default;
+        const ex = await exifr.parse(f, { tiff: true, exif: true, gps: true }).catch(() => null);
+        if (ex) {
+          if (ex.Make || ex.Model) row('Camera', [ex.Make, ex.Model].filter(Boolean).join(' '));
+          if (ex.DateTimeOriginal) row('Taken', new Date(ex.DateTimeOriginal).toLocaleString());
+          if (ex.ExposureTime) row('Exposure', `1/${Math.round(1 / ex.ExposureTime)} s, f/${ex.FNumber ?? '?'}, ISO ${ex.ISO ?? '?'}`);
+          if (ex.latitude) row('Location in file', `${ex.latitude.toFixed(5)}, ${ex.longitude.toFixed(5)} (remove it before sharing if private)`);
+        }
+      } else if (kind === 'pdf') {
+        const { PDFDocument } = await import('pdf-lib');
+        const doc = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false });
+        row('PDF pages', String(doc.getPageCount()));
+        const t = doc.getTitle();
+        if (t) row('PDF title', t);
+        const a = doc.getAuthor();
+        if (a) row('PDF author', a);
+      } else if (/^(mp4|mov|webm|mp3|wav|ogg|flac|m4a)$/.test(kind) || /^(video|audio)\//.test(f.type)) {
+        const el = document.createElement(/^(mp3|wav|ogg|flac|m4a)$/.test(kind) || f.type.startsWith('audio/') ? 'audio' : 'video');
+        const url = URL.createObjectURL(f);
+        el.preload = 'metadata';
+        el.src = url;
+        await new Promise((r) => { el.onloadedmetadata = r; el.onerror = r; setTimeout(r, 4000); });
+        if (Number.isFinite(el.duration)) row('Length', `${Math.floor(el.duration / 60)} min ${Math.round(el.duration % 60)} s`);
+        if (el instanceof HTMLVideoElement && el.videoWidth) row('Video size', `${el.videoWidth} × ${el.videoHeight} px`);
+        URL.revokeObjectURL(url);
+      } else if (looksLikeText(new Uint8Array(await f.slice(0, 4096).arrayBuffer()))) {
+        const text = await f.slice(0, 5_000_000).text();
+        row('Lines', (text.match(/\n/g)?.length ?? 0) + 1 + (f.size > 5_000_000 ? ' (first 5 MB)' : ''));
+        row('Line endings', text.includes('\r\n') ? 'Windows (CRLF)' : text.includes('\n') ? 'Unix (LF)' : 'None');
+      }
+    } catch { /* details are a bonus */ }
+  }
+
+  async function hashAll(f: File) {
+    const box = $('hashes');
+    const names = ['MD5', 'SHA-1', 'SHA-256'];
+    box.replaceChildren(
+      ...names.map((n) => {
+        const r = document.createElement('div');
+        r.className = 'hash-row';
+        r.dataset.algo = n;
+        r.innerHTML = '<b></b><code>working…</code><span></span>';
+        r.querySelector('b')!.textContent = n;
+        const c = document.createElement('button');
+        c.type = 'button';
+        c.className = 'btn btn-secondary btn-sm';
+        c.textContent = 'Copy';
+        c.setAttribute('aria-label', `Copy ${n}`);
+        c.addEventListener('click', () => copyText(hashes[n] ?? '', status));
+        r.append(c);
+        return r;
+      }),
+    );
+    const prog = $<HTMLProgressElement>('prog');
+    prog.hidden = false;
+    try {
+      const h = md5();
+      const all = new Uint8Array(f.size);
+      let at = 0;
+      const reader = f.stream().getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        h.update(value);
+        all.set(value, at);
+        at += value.length;
+        prog.value = (at / Math.max(1, f.size)) * 100;
+      }
+      hashes['MD5'] = h.hex();
+      hashes['SHA-1'] = toHexStr(await crypto.subtle.digest('SHA-1', all));
+      hashes['SHA-256'] = toHexStr(await crypto.subtle.digest('SHA-256', all));
+    } catch {
+      setStatus(status, 'error', 'This file is too big to checksum in this browser.');
+    }
+    prog.hidden = true;
+    for (const n of names) (box.querySelector(`[data-algo="${n}"] code`) as HTMLElement).textContent = hashes[n] ?? '';
+    report.md5 = hashes['MD5'];
+    report.sha1 = hashes['SHA-1'];
+    report.sha256 = hashes['SHA-256'];
+    verify();
+  }
+
+  function verify() {
+    const want = $<HTMLInputElement>('verify').value.trim().toLowerCase();
+    const box = $('verdict');
+    box.replaceChildren();
+    document.querySelectorAll<HTMLElement>('#hashes .hash-row').forEach((r) => (r.dataset.match = want && hashes[r.dataset.algo!] === want ? 'yes' : ''));
+    if (!want) return;
+    const hit = Object.entries(hashes).find(([, v]) => v === want);
+    const p = document.createElement('span');
+    p.className = `pill ${hit ? 'ok' : 'bad'}`;
+    p.textContent = hit ? `Match (${hit[0]}). This file is exactly the expected one.` : 'No match. The file may be different, damaged, or the checksum is for another file.';
+    box.append(p);
+  }
+
+  fileDrop($('drop'), ([p]) => inspect(p.file));
+  $('verify').addEventListener('input', verify);
+  $('to-hex').addEventListener('click', async () => {
+    if (!file) return;
+    await putHandoff({ files: [file] });
+    location.href = '/tools/hex-viewer/?drop=1';
   });
-  $('copy').addEventListener('click', () => copyText(report, $('status')));
+  $('copy').addEventListener('click', () => copyText(Object.entries(report).map(([k, v]) => `${k}: ${v}`).join('\n'), status));
+  $('json').addEventListener('click', () => {
+    if (!file) return;
+    downloadText(`${file.name}.info.json`, JSON.stringify(report, null, 2), 'application/json');
+  });
 </script>

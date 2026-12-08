@@ -221,10 +221,10 @@ const baseTools: Tool[] = [
     icon: 'file-archive',
     status: 'ready',
     howTo: [
-      'To make a ZIP, drop files into the left box and put them in order.',
-      'Type a file name and press Create ZIP.',
-      'To open a ZIP, drop it into the right box.',
-      'Download any file from the list that appears.',
+      "Pick Create ZIP or Unzip and browse.",
+      "To create: drop files or whole folders, pick a compression level and press Create ZIP.",
+      "To unzip: drop a ZIP, browse its folders, and click a file to preview text, code or pictures.",
+      "Tick the files you want and download them, one file or several as a new ZIP.",
     ],
   },
   {
@@ -335,10 +335,10 @@ const baseTools: Tool[] = [
     icon: 'hash',
     status: 'ready',
     howTo: [
-      'Type or paste text, or press Hash a file instead.',
-      'SHA-1, SHA-256, SHA-384 and SHA-512 hashes appear at once.',
-      'Tick Uppercase letters if you need capitals.',
-      'Press Copy next to the hash you need.',
+      "Type or paste text, or switch to File and drop any file.",
+      "MD5, SHA 1, SHA 256, SHA 384 and SHA 512 are all made at once.",
+      "Paste an expected checksum to see a clear match or no match.",
+      "Add a secret key for HMAC, or switch to uppercase, then copy the one you need.",
     ],
   },
   {
@@ -1292,9 +1292,10 @@ const baseTools: Tool[] = [
     icon: 'shield-check',
     status: 'ready',
     howTo: [
-      "Type or paste a password. It stays in your browser.",
-      "Read the strength and the time to crack it.",
-      "Make it longer and mix in more kinds of characters.",
+      "Type a password. It never leaves this device.",
+      "See the weak parts highlighted: words, names, dates, keyboard runs and repeats.",
+      "Read how long four kinds of attack would take.",
+      "Press Generate a stronger one, or send it to the Hash Generator.",
     ],
   },
   {
@@ -8020,9 +8021,10 @@ const baseTools: Tool[] = [
     icon: 'file-search',
     status: 'ready',
     howTo: [
-      "Drop a file onto the box.",
-      "Read the details.",
-      "Press Copy details to save them.",
+      "Drop any file onto the box.",
+      "Read the exact size, real type, last change date and whether the extension matches.",
+      "Check the MD5, SHA 1 and SHA 256 checksums, or paste one to verify the file.",
+      "See the first bytes, picture, PDF or media details, then export everything as JSON.",
     ],
   },
   {
@@ -8033,9 +8035,10 @@ const baseTools: Tool[] = [
     icon: 'scan-search',
     status: 'ready',
     howTo: [
-      "Drop one or more files onto the box.",
-      "Read the real type of each one.",
-      "Check the Match column for files with the wrong extension.",
+      "Drop files or a whole folder.",
+      "Each file is identified from its first bytes, even Word, Excel, APK and EPUB files inside ZIP.",
+      "Files with the wrong extension are flagged at the top.",
+      "Download a fixed copy with the right extension, or press Bytes to see its signature.",
     ],
   },
   {
@@ -8084,10 +8087,12 @@ const baseTools: Tool[] = [
     description: "Look inside a ZIP file and save single files from it.",
     icon: 'file-archive',
     status: 'ready',
+    ui: 'zip-tool',
     howTo: [
       "Drop a ZIP file onto the box.",
-      "See every file and its size.",
-      "Press Save next to a file to get just that one.",
+      "Browse the folder tree with each file's size and how much it was packed.",
+      "Click a file to preview text, code or pictures.",
+      "Tick the files you want and download only those.",
     ],
   },
   {

@@ -1,0 +1,17 @@
+---
+// FileWorkbench drop area: files or whole folders, by drop, by picker or by folder picker.
+// Wire it with fileDrop(root, onFiles) from scripts/files-kit-ui.ts.
+import '../../styles/kit.css';
+import Icon from '../Icon.astro';
+interface Props { id: string; title: string; hint?: string; folders?: boolean; multiple?: boolean; accept?: string }
+const { id, title, hint = 'Nothing is uploaded. Files stay on this device.', folders = false, multiple = true, accept } = Astro.props;
+---
+<div class="fw-drop" id={id} data-fw>
+  <Icon name={folders ? 'folder-up' : 'file-up'} size={30} />
+  <b>{title}</b>
+  <span class="kit-hint">{hint}</span>
+  <div class="kit-row" style="justify-content:center">
+    <label class="btn btn-secondary btn-sm file-btn"><Icon name="file-plus" size={16} />Choose {multiple ? 'files' : 'a file'}<input type="file" class="sr-only" data-files multiple={multiple} accept={accept} /></label>
+    {folders && <label class="btn btn-secondary btn-sm file-btn"><Icon name="folder-plus" size={16} />Choose a folder<input type="file" class="sr-only" data-folder webkitdirectory /></label>}
+  </div>
+</div>

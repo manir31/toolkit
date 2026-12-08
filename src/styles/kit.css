@@ -258,3 +258,31 @@ a.sec-step:hover { background: var(--color-surface-hover); }
 .bulk-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-family: var(--font-mono); font-size: var(--text-body-sm); max-height: 300px; overflow: auto; }
 .bulk-list li { padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); border-radius: 3px; overflow-wrap: anywhere; }
 .code-out { margin: 0; min-height: 180px; max-height: 360px; overflow: auto; padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--color-bg-secondary); font-family: var(--font-mono); font-size: var(--text-body-sm); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-text-primary); }
+
+/* ---------- Files ---------- */
+.fw-drop { display: grid; justify-items: center; gap: 6px; padding: var(--space-6) var(--space-4); border: 2px dashed var(--ink); border-radius: var(--radius-md); background: var(--color-bg-secondary); text-align: center; color: var(--color-text-primary); }
+.fw-drop[data-drag="true"] { background: var(--color-primary-light); border-style: solid; }
+.ftree { list-style: none; margin: 0; padding: 0; font-size: var(--text-body-sm); }
+.ftree ul { list-style: none; margin: 0; padding-left: 18px; border-left: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); }
+.ftree summary { cursor: pointer; padding: 4px 0; font-weight: 700; list-style: none; display: flex; align-items: center; gap: 6px; }
+.ftree summary::-webkit-details-marker { display: none; }
+.ftree summary::before { content: "▸"; font-size: 11px; width: 12px; }
+.ftree details[open] > summary::before { content: "▾"; }
+.frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--space-2); padding: 3px 4px; border-radius: 3px; }
+.frow:hover { background: var(--color-surface-hover); }
+.frow[aria-current="true"] { background: var(--color-primary-light); }
+.frow .fname { border: 0; background: none; padding: 2px 0; font: inherit; color: var(--color-text-primary); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frow .fname:hover { text-decoration: underline; }
+.frow .num { font-family: var(--font-mono); font-size: 12px; color: var(--color-text-secondary); white-space: nowrap; text-align: right; }
+.ext-tag { display: inline-grid; place-items: center; min-width: 36px; height: 18px; padding: 0 4px; border: 1.5px solid var(--ink); border-radius: 3px; font-size: 10px; font-weight: 800; text-transform: uppercase; background: var(--paper); color: var(--color-text-primary); }
+.fpreview { min-height: 200px; max-height: 420px; overflow: auto; padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--color-bg-secondary); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-text-primary); }
+.fpreview img { max-width: 100%; max-height: 380px; display: block; margin: auto; background: conic-gradient(#e3e1ea 25%, #fff 0 50%, #e3e1ea 0 75%, #fff 0) 0 0 / 16px 16px; }
+.alert-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 2px solid var(--ink); border-radius: var(--radius-md); background: #ffe14d; color: #0a0a0a; box-shadow: var(--shadow-raised-sm); }
+.alert-banner b { flex: 1; min-width: 220px; }
+.alert-banner.ok { background: #9be8a6; }
+.hexdump { margin: 0; padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--color-bg-secondary); font-family: var(--font-mono); font-size: 12px; line-height: 1.6; overflow-x: auto; white-space: pre; color: var(--color-text-primary); }
+.meta-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: var(--text-body-sm); }
+.meta-dl dt { color: var(--color-text-secondary); }
+.meta-dl dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.fw-work { display: grid; gap: var(--space-4); margin-top: var(--space-5); } .fw-work[hidden] { display: none; }
+:root[data-theme="dark"] .status[data-kind="success"] { color: #9be8a6; }
