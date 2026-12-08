@@ -5,102 +5,220 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.aac,.flac,.webm,.mp4" aria-label="Choose a sound file" />
   <Icon name="audio-lines" size={32} />
-  <b>Drop a sound file here or tap to choose</b>
-  <span class="muted">MP3, WAV, M4A, OGG, WebM and more. The sound never leaves your device.</span>
+  <b>Drop a sound file here, paste it, or tap to choose</b>
+  <span class="muted">MP3, WAV, M4A, OGG, FLAC, or the sound from a video. It never leaves your device.</span>
 </div>
 
-<div class="field-grid">
-  <label class="field">Start (seconds)
-    <input id="s" class="input" type="number" min="0" max="100000" value="0" />
-  </label>
-  <label class="field">End (seconds, 0 means the end)
-    <input id="e" class="input" type="number" min="0" max="100000" value="0" />
-  </label>
+<div id="work" hidden>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div id="meta"></div>
+      <audio id="player" controls></audio>
+      <div class="seg" role="group" aria-label="What the selection does" style="margin-top:12px">
+        <button type="button" aria-pressed="true" data-sel="keep">Keep the selection</button>
+        <button type="button" aria-pressed="false" data-sel="remove">Remove the selection</button>
+      </div>
+      <div id="tl-host"></div>
+      <div class="ws-toolbar">
+        <button type="button" class="btn btn-secondary btn-sm" id="play-sel"><Icon name="play" size={16} />Play the part</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="set-in">Start here (I)</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="set-out">End here (O)</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="silence">Trim silence at the ends</button>
+        <label class="check"><input type="checkbox" id="loop" /> Loop</label>
+      </div>
+      <p class="kbd-hint">Space plays and pauses. Arrow keys move a handle when it has focus, hold Shift for bigger steps. Type exact times like 1:05.250 in the boxes.</p>
+      <div id="run-host"></div>
+      <div id="results" hidden></div>
+    </div>
+    <aside class="ws-side" aria-label="Cut settings">
+      <h2>Save as</h2>
+      <div class="chip-row" role="radiogroup" aria-label="Format" id="formats" style="margin-top:0">
+        <button type="button" class="chip" role="radio" aria-checked="true" data-fmt="mp3">MP3</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-fmt="wav">WAV</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-fmt="m4a" hidden>M4A</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-fmt="ogg" hidden>OGG</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-fmt="flac" hidden>FLAC</button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-fmt="m4r" hidden>iPhone ringtone</button>
+      </div>
+      <p class="muted" id="fmt-note" style="margin:0"></p>
+      <label class="field" id="kbps-field">Quality
+        <select id="kbps" class="select">
+          <option value="128">128 kbps, small</option>
+          <option value="192" selected>192 kbps, good</option>
+          <option value="256">256 kbps, high</option>
+          <option value="320">320 kbps, best</option>
+        </select>
+      </label>
+      <label class="field"><span>Fade in: <b id="fi-label">0</b> seconds</span>
+        <input id="fi" class="range" type="range" min="0" max="10" step="0.5" value="0" />
+      </label>
+      <label class="field"><span>Fade out: <b id="fo-label">0</b> seconds</span>
+        <input id="fo" class="range" type="range" min="0" max="10" step="0.5" value="0" />
+      </label>
+      <button type="button" class="btn" id="go"><Icon name="scissors" size={16} />Cut audio</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+    </aside>
+  </div>
 </div>
-<div class="controls">
-  <label class="muted" for="fmt">Save as</label>
-  <select id="fmt" class="select"><option value="wav">WAV (best quality)</option><option value="mp3">MP3 (smaller)</option></select>
-  <button type="button" class="btn" id="start" disabled><Icon name="audio-lines" size={16} />Trim</button>
-</div>
-<progress id="progress" class="progress" max="100" value="0" hidden aria-label="Progress"></progress>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
-<div id="result" class="result-card" hidden>
-  <audio id="player" controls></audio>
-  <div class="file-info">
-    <b id="result-name"></b>
-    <span class="muted" id="result-meta"></span>
-  </div>
-  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download</button>
-</div>
-
 <script>
-  import { downloadBlob, formatBytes, baseName, setStatus, setupDropzone } from '../scripts/tool-utils';
-  import { decodeFile, encodeWav, encodeMp3, makeBuffer, fmtTime } from '../scripts/audio-utils';
+  import { decodeAudio, shapeAudio, silenceBounds, createTimeline, confine, isMedia, fmtClock, metaStrip, probe, audioFormats, encodeAudioBuffer, type Timeline } from '../scripts/media-workspace';
+  import { encodeWav, encodeMp3 } from '../scripts/audio-utils';
+  import { createRun, showResults } from '../scripts/pdf-workspace';
+  import { setupDropzone, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const start = $<HTMLButtonElement>('start');
-  const progress = $<HTMLProgressElement>('progress');
   const status = $('status');
-  const resultBox = $('result');
   const player = $<HTMLAudioElement>('player');
-  const MULTI = false;
+  const run = createRun($('run-host'));
+  const RING = location.pathname.includes('ringtone');
+  let file: File | null = null;
+  let buf: AudioBuffer | null = null;
+  let tl: Timeline | null = null;
+  let url = '';
+  let fmt = 'mp3';
+  let selMode: 'keep' | 'remove' = 'keep';
+  const NEXT = [
+    { slug: 'audio-joiner', label: 'Join with others' },
+    { slug: 'audio-normalizer', label: 'Even out the volume' },
+    { slug: 'audio-speed-changer', label: 'Change speed' },
+  ];
 
-  let files: File[] = [];
-  let outBlob: Blob | null = null;
-  let outName = '';
-  let outUrl = '';
+  audioFormats().then((ok) => {
+    (['m4a', 'ogg', 'flac'] as const).forEach((k) => ($(`formats`).querySelector<HTMLElement>(`[data-fmt="${k}"]`)!.hidden = !ok[k]));
+    $('formats').querySelector<HTMLElement>('[data-fmt="m4r"]')!.hidden = !ok.m4a;
+    if (RING && ok.m4a) pickFmt('m4r');
+  }).catch(() => {});
+
+  function pickFmt(v: string) {
+    fmt = v;
+    document.querySelectorAll('[data-fmt]').forEach((x) => x.setAttribute('aria-checked', String(x.getAttribute('data-fmt') === v)));
+    $('kbps-field').hidden = v === 'wav' || v === 'flac';
+    $('fmt-note').textContent =
+      v === 'm4r' ? 'Ringtones on iPhone can be up to 30 seconds. Longer parts are cut to 30 seconds.'
+      : v === 'wav' ? 'WAV keeps every detail and is much larger.'
+      : v === 'flac' ? 'FLAC keeps every detail at about half the size of WAV.'
+      : '';
+    if (v === 'm4r' && tl && tl.end - tl.start > 30) tl.set(tl.start, tl.start + 30);
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-fmt]').forEach((b) => b.addEventListener('click', () => pickFmt(b.dataset.fmt!)));
+  document.querySelectorAll<HTMLButtonElement>('[data-sel]').forEach((b) =>
+    b.addEventListener('click', () => {
+      selMode = b.dataset.sel as 'keep' | 'remove';
+      document.querySelectorAll('[data-sel]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      tl?.setMode(selMode);
+    }),
+  );
+  ['fi', 'fo'].forEach((id) => $(id).addEventListener('input', () => ($(id + '-label').textContent = $<HTMLInputElement>(id).value)));
+
+  $('play-sel').addEventListener('click', () => {
+    if (!tl) return;
+    player.currentTime = tl.start;
+    player.play();
+  });
+  $('set-in').addEventListener('click', () => tl && tl.set(Math.min(player.currentTime, tl.end - 0.05), tl.end));
+  $('set-out').addEventListener('click', () => tl && tl.set(tl.start, Math.max(player.currentTime, tl.start + 0.05)));
+  $('silence').addEventListener('click', () => {
+    if (!buf || !tl) return;
+    const [a, b] = silenceBounds(buf);
+    tl.set(a, b);
+    setStatus(status, 'info', `Quiet ends skipped. Keeping ${fmtClock(a)} to ${fmtClock(b)}.`);
+  });
+  addEventListener('keydown', (e) => {
+    if (!tl || $('work').hidden) return;
+    const t = e.target as HTMLElement;
+    if (t.matches('input, select, textarea, [role="slider"]')) return;
+    if (e.code === 'Space' && !(t instanceof HTMLButtonElement) && t !== player) { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+    if (e.key.toLowerCase() === 'i' && !e.ctrlKey && !e.metaKey) $('set-in').click();
+    if (e.key.toLowerCase() === 'o' && !e.ctrlKey && !e.metaKey) $('set-out').click();
+  });
+
+  function reset() {
+    tl?.destroy();
+    tl = null;
+    if (url) URL.revokeObjectURL(url);
+    url = '';
+    file = buf = null;
+    player.removeAttribute('src');
+    $('results').hidden = true;
+  }
 
   setupDropzone(
     $('zone'),
-    (list) => {
-      files = MULTI ? [...files, ...list] : [list[0]];
-      start.disabled = false;
-      resultBox.hidden = true;
-      setStatus(status, 'info', MULTI ? `${files.length} file${files.length === 1 ? '' : 's'} ready: ${files.map((f) => f.name).join(', ')}` : `${files[0].name} (${formatBytes(files[0].size)}) is ready.`);
+    async ([f]) => {
+      reset();
+      setStatus(status, 'info', 'Reading the sound...');
+      try {
+        buf = await decodeAudio(f);
+        file = f;
+        url = URL.createObjectURL(f);
+        player.src = url;
+        probe(f).then((info) => metaStrip($('meta'), f, info)).catch(() => $('meta').replaceChildren());
+        $('work').hidden = false;
+        tl = createTimeline($('tl-host'), { duration: buf.duration, media: player, zoomable: true });
+        tl.setMode(selMode);
+        tl.waveform(buf);
+        if (RING || fmt === 'm4r') tl.set(0, Math.min(30, buf.duration));
+        confine(player, { get start() { return selMode === 'keep' ? tl!.start : 0; }, get end() { return selMode === 'keep' ? tl!.end : buf!.duration; } } as Timeline, () => $<HTMLInputElement>('loop').checked);
+        clearStatus(status);
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message || 'This file could not be read.');
+      }
     },
-    (f) => f.type.startsWith('video/') || f.type.startsWith('audio/') || /\.(mp4|mov|m4v|webm|mkv|m4a|wav|ogg|aac|flac|mp3)$/i.test(f.name),
+    isMedia,
   );
-
-  async function change(bufs: AudioBuffer[]): Promise<AudioBuffer> {
-    const b = bufs[0];
-    const s = Math.max(0, num('s')), e = num('e') > 0 ? Math.min(num('e'), b.duration) : b.duration;
-    if (e <= s) throw new Error('The end time must be after the start time.');
-    const a = Math.floor(s * b.sampleRate), z = Math.floor(e * b.sampleRate);
-    const out = makeBuffer(b.numberOfChannels, z - a, b.sampleRate);
-    for (let c = 0; c < b.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).subarray(a, z), c);
-    return out;
-  }
-
-  start.addEventListener('click', async () => {
-    if (!files.length) return;
-    start.disabled = true;
-    resultBox.hidden = true;
-    progress.hidden = false;
-    progress.value = 0;
-    setStatus(status, 'info', 'Working...');
-    try {
-      const bufs: AudioBuffer[] = [];
-      for (const f of files) bufs.push(await decodeFile(f));
-      const out = await change(bufs);
-      const mp3 = val('fmt') === 'mp3';
-      outBlob = mp3 ? await encodeMp3(out, 192, (p) => (progress.value = p * 100)) : encodeWav(out);
-      outName = `${baseName(files[0].name)}-trimmed.${mp3 ? 'mp3' : 'wav'}`;
-      if (outUrl) URL.revokeObjectURL(outUrl);
-      outUrl = URL.createObjectURL(outBlob);
-      player.src = outUrl;
-      $('result-name').textContent = outName;
-      $('result-meta').textContent = `${formatBytes(outBlob.size)}, ${fmtTime(out.duration)} long`;
-      resultBox.hidden = false;
-      progress.value = 100;
-      setStatus(status, 'success', 'Done. Press play to check it, then download.');
-    } catch (err) {
-      setStatus(status, 'error', (err as Error).message || 'Something went wrong.');
-    } finally {
-      start.disabled = false;
-    }
+  $('clear').addEventListener('click', () => {
+    reset();
+    $('work').hidden = true;
+    clearStatus(status);
   });
-  $('download').addEventListener('click', () => outBlob && downloadBlob(outName, outBlob));
+
+  $('go').addEventListener('click', async () => {
+    if (!file || !buf || !tl) return;
+    const btn = $<HTMLButtonElement>('go');
+    btn.disabled = true;
+    player.pause();
+    const signal = run.start(['Cut', 'Encode', 'Save']);
+    try {
+      run.step(0, 'Cutting', 0.5);
+      let end = tl.end;
+      if (fmt === 'm4r' && selMode === 'keep') end = Math.min(end, tl.start + 30);
+      const out = shapeAudio(buf, {
+        start: tl.start,
+        end,
+        remove: selMode === 'remove',
+        fadeIn: Number($<HTMLInputElement>('fi').value),
+        fadeOut: Number($<HTMLInputElement>('fo').value),
+      });
+      if (out.duration < 0.05) throw new Error('Nothing is left to save. Change the selection.');
+      if (signal.cancelled) throw new Error('cancel');
+      const kbps = Number($<HTMLSelectElement>('kbps').value);
+      const prog = (p: number) => run.step(1, `Encoding ${Math.round(p * 100)}%`, p);
+      run.step(1, 'Encoding', 0);
+      let blob: Blob;
+      let ext = fmt;
+      if (fmt === 'wav') blob = encodeWav(out);
+      else if (fmt === 'mp3') blob = await encodeMp3(out, kbps, prog);
+      else {
+        blob = await encodeAudioBuffer(out, fmt === 'm4r' ? 'm4a' : (fmt as 'm4a' | 'ogg' | 'flac'), kbps, prog);
+        if (fmt === 'm4r') blob = new Blob([blob], { type: 'audio/x-m4r' });
+      }
+      if (signal.cancelled) throw new Error('cancel');
+      run.step(2, 'Saving', 1);
+      run.done();
+      const name = `${baseName(file.name)}-${selMode === 'keep' ? 'cut' : 'edited'}.${ext}`;
+      const a = document.createElement('audio');
+      a.controls = true;
+      a.src = URL.createObjectURL(blob);
+      a.style.width = '100%';
+      showResults($('results'), [{ name, blob }], { zipName: 'audio.zip', next: NEXT, title: `${fmtClock(out.duration)} of sound`, extra: a });
+      setStatus(status, 'success', `Made ${name}. Play it below to check.`);
+    } catch (err) {
+      run.done();
+      const msg = (err as Error)?.message || '';
+      setStatus(status, 'error', signal.cancelled || /cancel/i.test(msg) ? 'Stopped. Nothing was saved.' : msg || 'The sound could not be cut.');
+    }
+    btn.disabled = false;
+  });
 </script>

@@ -5,22 +5,30 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
   <Icon name="image-up" size={32} />
-  <b>Drop pictures here or tap to choose</b>
+  <b>Drop pictures here, paste one, or tap to choose</b>
   <span class="muted">HEIC from iPhones, WebP, PNG, JPG, AVIF and GIF. Nothing is uploaded.</span>
 </div>
 
+<div class="chip-row" role="radiogroup" aria-label="Convert to" id="formats">
+  <span class="chip-label">Convert to</span>
+  <button type="button" class="chip" role="radio" aria-checked="true" data-type="image/jpeg">JPG <small data-est></small></button>
+  <button type="button" class="chip" role="radio" aria-checked="false" data-type="image/png">PNG <small data-est></small></button>
+  <button type="button" class="chip" role="radio" aria-checked="false" data-type="image/webp">WebP <small data-est></small></button>
+  <button type="button" class="chip" role="radio" aria-checked="false" data-type="image/avif" hidden>AVIF <small data-est></small></button>
+</div>
+<input type="hidden" id="format" value="image/jpeg" />
+
 <div class="controls">
-  <label class="muted" for="format">Convert to</label>
-  <select id="format" class="select">
-    <option value="image/jpeg">JPG</option>
-    <option value="image/png">PNG</option>
-    <option value="image/webp">WebP</option>
-    <option value="image/avif" id="avif-option" hidden>AVIF</option>
-  </select>
-  <label class="muted" for="quality">Quality: <b id="quality-label">92</b></label>
+  <label class="muted" for="quality" id="quality-wrap">Quality: <b id="quality-label">92</b></label>
   <input id="quality" class="range" type="range" min="40" max="100" step="1" value="92" />
+  <span class="stat-pill" id="lossless" hidden>Lossless</span>
 </div>
 <div class="controls">
+  <label class="check"><input type="checkbox" id="strip" checked /> Remove photo details (camera, date, GPS)</label>
+  <span id="matte-wrap" class="field inline">
+    <label for="matte">See through parts become</label>
+    <input id="matte" type="color" value="#ffffff" class="color-input small" />
+  </span>
   <div class="grow panel-actions">
     <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
     <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
@@ -31,38 +39,92 @@ import Icon from '../components/Icon.astro';
 
 <script>
   import { setupBatch } from '../scripts/batch';
-  import { loadImage, drawToCanvas, canvasToBlob, extFor, canEncode } from '../scripts/image-utils';
-  import { baseName } from '../scripts/tool-utils';
+  import { loadImage, drawToCanvas, canvasToBlob, extFor, canEncode, copyJpegExif } from '../scripts/image-utils';
+  import { baseName, formatBytes } from '../scripts/tool-utils';
 
-  const format = document.getElementById('format') as HTMLSelectElement;
-  const quality = document.getElementById('quality') as HTMLInputElement;
-  const label = document.getElementById('quality-label')!;
-  quality.addEventListener('input', () => (label.textContent = quality.value));
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const format = $<HTMLInputElement>('format');
+  const quality = $<HTMLInputElement>('quality');
+  const strip = $<HTMLInputElement>('strip');
+  const matte = $<HTMLInputElement>('matte');
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('#formats [data-type]')];
+
+  const sync = () => {
+    $('quality-label').textContent = quality.value;
+    const png = format.value === 'image/png';
+    quality.disabled = png;
+    $('lossless').hidden = !png;
+    $('matte-wrap').hidden = format.value !== 'image/jpeg';
+  };
+  chips.forEach((c) =>
+    c.addEventListener('click', () => {
+      chips.forEach((x) => x.setAttribute('aria-checked', String(x === c)));
+      format.value = c.dataset.type!;
+      sync();
+      format.dispatchEvent(new Event('change'));
+    }),
+  );
+  quality.addEventListener('input', sync);
+  sync();
 
   canEncode('image/avif').then((ok) => {
-    if (ok) (document.getElementById('avif-option') as HTMLOptionElement).hidden = false;
+    if (ok) chips.find((c) => c.dataset.type === 'image/avif')!.hidden = false;
   });
 
+  // Estimated size of the first picture in each format, shown on the chips.
+  let estToken = 0;
+  async function estimate(file: File) {
+    const token = ++estToken;
+    const img = await loadImage(file).catch(() => null);
+    if (!img) return;
+    try {
+      for (const c of chips) {
+        if (c.hidden) continue;
+        const t = c.dataset.type!;
+        const canvas = drawToCanvas(img, img.width, img.height, t === 'image/jpeg' ? matte.value : undefined);
+        const b = await canvasToBlob(canvas, t, Number(quality.value) / 100);
+        if (token !== estToken) return;
+        const est = c.querySelector('[data-est]')!;
+        if (!b || b.type !== t) { est.textContent = ''; continue; }
+        const d = Math.round((1 - b.size / file.size) * 100);
+        est.textContent = `~${formatBytes(b.size)} ${d > 0 ? `−${d}%` : d < 0 ? `+${-d}%` : ''}`;
+      }
+    } finally {
+      img.close();
+    }
+  }
+
+  let firstFile: File | null = null;
   setupBatch({
-    zone: document.getElementById('zone')!,
-    list: document.getElementById('list')!,
-    status: document.getElementById('status')!,
-    zipButton: document.getElementById('zip') as HTMLButtonElement,
-    clearButton: document.getElementById('clear') as HTMLButtonElement,
-    watch: [format, quality],
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch: [format, quality, strip, matte],
     zipName: 'converted-images.zip',
     accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
     async process(file) {
+      if (!firstFile || firstFile !== file) {
+        if (!firstFile) { firstFile = file; estimate(file); }
+      }
       const img = await loadImage(file);
       try {
         const type = format.value;
-        const canvas = drawToCanvas(img, img.width, img.height, type === 'image/jpeg' ? '#ffffff' : undefined);
-        const blob = await canvasToBlob(canvas, type, Number(quality.value) / 100);
+        const canvas = drawToCanvas(img, img.width, img.height, type === 'image/jpeg' ? matte.value : undefined);
+        let blob = await canvasToBlob(canvas, type, type === 'image/png' ? undefined : Number(quality.value) / 100);
         if (!blob || blob.type !== type) throw new Error('This browser cannot save that format. Try JPG or PNG.');
+        if (!strip.checked && type === 'image/jpeg') blob = await copyJpegExif(file, blob);
         return { name: `${baseName(file.name)}.${extFor(blob.type)}`, blob };
       } finally {
         img.close();
       }
     },
+  });
+  quality.addEventListener('change', () => firstFile && estimate(firstFile));
+  matte.addEventListener('change', () => firstFile && estimate(firstFile));
+  $('clear').addEventListener('click', () => {
+    firstFile = null;
+    chips.forEach((c) => (c.querySelector('[data-est]')!.textContent = ''));
   });
 </script>

@@ -3,81 +3,433 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
   <Icon name="image-up" size={32} />
-  <b>Drop pictures here or tap to choose</b>
-  <span class="muted">Make one colour, such as a white background, see through. Nothing is uploaded.</span>
+  <b>Drop a picture here, paste one, or tap to choose</b>
+  <span class="muted">People, pets and products work best. The picture never leaves your device.</span>
 </div>
 
-<div class="field-grid">
-  <label class="field">Colour to remove
-    <input id="color" type="color" value="#ffffff" class="color-input small" />
-  </label>
-  <label class="field">How close counts: <b id="tol-label">30</b>
-    <input id="tol" class="range" type="range" min="0" max="120" value="30" />
-  </label>
-  <label class="field">Soft edges: <b id="soft-label">20</b>
-    <input id="soft" class="range" type="range" min="0" max="80" value="20" />
-  </label>
+<div class="chip-row" role="tablist" aria-label="How to remove the background">
+  <button type="button" class="chip" role="tab" id="tab-ai" aria-controls="panel-ai" aria-selected="true">AI subject</button>
+  <button type="button" class="chip" role="tab" id="tab-key" aria-controls="panel-key" aria-selected="false" tabindex="-1">Colour key</button>
 </div>
-<div class="controls">
-  <div class="grow panel-actions">
-    <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
-    <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
+
+<div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai">
+  <p class="muted" style="margin:0">Finds the main subject and removes everything else. The first time, a 44 MB AI model downloads to your browser and is kept for next time. Your picture is never uploaded.</p>
+</div>
+<div id="panel-key" role="tabpanel" aria-labelledby="tab-key" hidden>
+  <div class="field-grid three">
+    <div class="field">Colour to remove
+      <div class="swatch-row">
+        <input id="color" type="color" value="#ffffff" class="color-input small" aria-label="Colour to remove" />
+        <button type="button" class="btn btn-secondary btn-sm" id="pick" aria-pressed="false"><Icon name="pipette" size={16} />Pick from picture</button>
+      </div>
+    </div>
+    <label class="field">How close counts: <b id="tol-label">30</b>
+      <input id="tol" class="range" type="range" min="0" max="120" value="30" />
+    </label>
+    <label class="field">Soft edges: <b id="soft-label">20</b>
+      <input id="soft" class="range" type="range" min="0" max="80" value="20" />
+    </label>
   </div>
 </div>
+
+<div class="run-box" id="run" hidden>
+  <div class="run-line"><b id="run-label">Getting ready</b><span class="grow muted" id="run-detail"></span></div>
+  <progress class="progress" id="run-bar" max="100"></progress>
+</div>
+
+<div id="work" hidden>
+  <div class="ws-toolbar" style="margin-top:16px">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-view="compare" aria-pressed="true">Compare</button>
+      <button type="button" data-view="edit" aria-pressed="false">Touch up</button>
+    </div>
+    <span class="chip-label muted" id="fill-label">Background</span>
+    <div class="swatch-row" role="group" aria-labelledby="fill-label">
+      <button type="button" class="swatch-btn checker" data-fill="" aria-pressed="true" title="See through"><span class="sr-only">See through</span></button>
+      <button type="button" class="swatch-btn" data-fill="#ffffff" style="background:#fff" aria-pressed="false" title="White"><span class="sr-only">White</span></button>
+      <button type="button" class="swatch-btn" data-fill="#000000" style="background:#000" aria-pressed="false" title="Black"><span class="sr-only">Black</span></button>
+      <button type="button" class="swatch-btn" data-fill="#a78bfa" style="background:#a78bfa" aria-pressed="false" title="Lilac"><span class="sr-only">Lilac</span></button>
+      <input type="color" id="fill-custom" class="color-input small" value="#ffe14d" aria-label="Any background colour" />
+    </div>
+  </div>
+  <div id="cmp-host" style="margin-top:12px"></div>
+  <div id="edit-host" hidden style="margin-top:12px">
+    <div class="ws-toolbar">
+      <div class="seg" role="group" aria-label="Brush">
+        <button type="button" data-brush="erase" aria-pressed="true"><Icon name="eraser" size={16} /> Erase</button>
+        <button type="button" data-brush="restore" aria-pressed="false"><Icon name="paintbrush" size={16} /> Restore</button>
+      </div>
+      <label class="muted" for="brush-size">Brush size</label>
+      <input id="brush-size" class="range" type="range" min="4" max="200" value="40" style="max-width:220px" />
+      <button type="button" class="btn btn-ghost btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo</button>
+    </div>
+    <div class="edit-stage checker" style="margin-top:8px"><canvas id="edit" aria-label="Paint to erase or restore parts of the picture"></canvas></div>
+  </div>
+  <div class="controls">
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PNG</button>
+    <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+  <div id="continue-anchor"></div>
+</div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
-<ul class="file-list" id="list"></ul>
 
 <script>
-  import { setupBatch } from '../scripts/batch';
-  import { loadImage, canvasToBlob, extFor } from '../scripts/image-utils';
-  import { baseName } from '../scripts/tool-utils';
+  import { loadImage, canvasToBlob } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
+  import { createCompare } from '../scripts/compare';
+  import { copyImage, continueBar } from '../scripts/batch';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const watch = ['color', 'tol', 'soft'].map((id) => $(id));
-  watch.forEach((el) => {
-    const out = document.getElementById(el.id + '-label');
-    if (out) el.addEventListener('input', () => (out.textContent = (el as HTMLInputElement).value));
-  });
-  const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const status = $('status');
+  const slug = location.pathname.split('/').filter(Boolean).pop() || '';
+  let mode: 'ai' | 'key' = slug === 'remove-background' ? 'ai' : 'key';
+  if (slug === 'green-screen-remover') $<HTMLInputElement>('color').value = '#00b140';
 
-  setupBatch({
-    zone: $('zone'),
-    list: $('list'),
-    status: $('status'),
-    zipButton: $<HTMLButtonElement>('zip'),
-    clearButton: $<HTMLButtonElement>('clear'),
-    watch,
-    zipName: 'transparent-images.zip',
-    accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
-    async process(file) {
-      const img = await loadImage(file);
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-        ctx.drawImage(img.source, 0, 0);
-        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const d = data.data;
-        const [tr, tg, tb] = hex(val('color'));
-        const tol = num('tol');
-        const soft = Math.max(1, num('soft'));
-        for (let i = 0; i < d.length; i += 4) {
-          const dist = Math.hypot(d[i] - tr, d[i + 1] - tg, d[i + 2] - tb) / 1.732;
-          if (dist <= tol) d[i + 3] = 0;
-          else if (dist < tol + soft) d[i + 3] = Math.round((d[i + 3] * (dist - tol)) / soft);
+  let src: HTMLCanvasElement | null = null; // original pixels
+  let srcBlob: Blob | null = null;
+  let mask: HTMLCanvasElement | null = null; // alpha only, same size
+  let aiMask: Uint8Array | null = null;
+  let name = 'picture';
+  let fill = '';
+  const history: ImageData[] = [];
+  const cmp = createCompare($('cmp-host'), { before: 'Original', after: 'Cut out' });
+
+  // Tabs
+  const tabs = [$('tab-ai'), $('tab-key')];
+  const setMode = (m: 'ai' | 'key', run = true) => {
+    mode = m;
+    tabs.forEach((t) => {
+      const on = (t.id === 'tab-ai') === (m === 'ai');
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    $('panel-ai').hidden = m !== 'ai';
+    $('panel-key').hidden = m !== 'key';
+    if (run && src) build();
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => setMode(t.id === 'tab-ai' ? 'ai' : 'key')));
+  tabs.forEach((t) =>
+    t.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const next = tabs[(tabs.indexOf(t) + 1) % 2];
+      next.focus();
+      next.click();
+    }),
+  );
+  setMode(mode, false);
+
+  ['tol', 'soft'].forEach((id) => {
+    const el = $<HTMLInputElement>(id);
+    el.addEventListener('input', () => {
+      $(id + '-label').textContent = el.value;
+      if (src && mode === 'key') schedule();
+    });
+  });
+  $<HTMLInputElement>('color').addEventListener('input', () => src && mode === 'key' && schedule());
+  let t = 0;
+  const schedule = () => {
+    clearTimeout(t);
+    t = window.setTimeout(build, 120);
+  };
+
+  // AI worker
+  let worker: Worker | null = null;
+  let jobId = 0;
+  function runAi(blob: Blob): Promise<{ width: number; height: number; alpha: Uint8Array }> {
+    if (!worker) worker = new Worker(new URL('../scripts/bg-worker.ts', import.meta.url), { type: 'module' });
+    const id = ++jobId;
+    $('run').hidden = false;
+    $('run-label').textContent = 'Loading the AI model';
+    $('run-detail').textContent = '';
+    $<HTMLProgressElement>('run-bar').removeAttribute('value');
+    return new Promise((resolve, reject) => {
+      worker!.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === 'progress') {
+          const pct = m.total ? Math.round((m.loaded / m.total) * 100) : 0;
+          $<HTMLProgressElement>('run-bar').value = pct;
+          $('run-detail').textContent = `${formatBytes(m.loaded)} of ${formatBytes(m.total)}, first time only`;
+        } else if (m.type === 'stage' && m.stage === 'run') {
+          $('run-label').textContent = 'Finding the subject';
+          $('run-detail').textContent = m.device === 'webgpu' ? 'Using your graphics chip' : 'Using your processor, this can take a few seconds';
+          $<HTMLProgressElement>('run-bar').removeAttribute('value');
+        } else if (m.type === 'done' && m.id === id) {
+          $('run').hidden = true;
+          resolve(m);
+        } else if (m.type === 'error' && m.id === id) {
+          $('run').hidden = true;
+          reject(new Error(m.message));
         }
-        ctx.putImageData(data, 0, 0);
-        const blob = await canvasToBlob(canvas, 'image/png');
-        if (!blob) throw new Error('This browser could not save that picture.');
-        return { name: `${baseName(file.name)}-transparent.png`, blob };
-      } finally {
+      };
+      worker!.postMessage({ id, blob });
+    });
+  }
+
+  function keyMask(): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = src!.width;
+    c.height = src!.height;
+    const d = src!.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height);
+    const p = d.data;
+    const h = $<HTMLInputElement>('color').value;
+    const [tr, tg, tb] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const tol = Number($<HTMLInputElement>('tol').value);
+    const soft = Math.max(1, Number($<HTMLInputElement>('soft').value));
+    for (let i = 0; i < p.length; i += 4) {
+      const dist = Math.hypot(p[i] - tr, p[i + 1] - tg, p[i + 2] - tb) / 1.732;
+      const a = dist <= tol ? 0 : dist < tol + soft ? (p[i + 3] * (dist - tol)) / soft : p[i + 3];
+      p[i] = p[i + 1] = p[i + 2] = 0;
+      p[i + 3] = a;
+    }
+    c.getContext('2d')!.putImageData(d, 0, 0);
+    return c;
+  }
+
+  function aiMaskCanvas(width: number, height: number, alpha: Uint8Array): HTMLCanvasElement {
+    const m = document.createElement('canvas');
+    m.width = width;
+    m.height = height;
+    const id = new ImageData(width, height);
+    for (let i = 0; i < alpha.length; i++) id.data[i * 4 + 3] = alpha[i];
+    m.getContext('2d')!.putImageData(id, 0, 0);
+    if (width === src!.width && height === src!.height) return m;
+    const c = document.createElement('canvas');
+    c.width = src!.width;
+    c.height = src!.height;
+    c.getContext('2d')!.drawImage(m, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  /** The cut out picture with the chosen background. */
+  function result(withFill = true): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = src!.width;
+    c.height = src!.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(mask!, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.drawImage(src!, 0, 0);
+    if (withFill && fill) {
+      g.globalCompositeOperation = 'destination-over';
+      g.fillStyle = fill;
+      g.fillRect(0, 0, c.width, c.height);
+    }
+    return c;
+  }
+
+  async function build() {
+    if (!src) return;
+    try {
+      if (mode === 'ai') {
+        if (!aiMask) {
+          const r = await runAi(srcBlob!);
+          aiMask = r.alpha;
+          (aiMask as any).w = r.width;
+          (aiMask as any).h = r.height;
+        }
+        mask = aiMaskCanvas((aiMask as any).w, (aiMask as any).h, aiMask);
+      } else {
+        mask = keyMask();
+      }
+      history.length = 0;
+      $('work').hidden = false;
+      refresh();
+      setStatus(status, 'success', mode === 'ai' ? 'Background removed. Use Touch up to fix any edges.' : 'Colour removed. Use Pick from picture to choose another colour.');
+    } catch (err) {
+      setStatus(status, 'error', `The AI model could not run here (${(err as Error).message}). Try the Colour key tab.`);
+    }
+  }
+
+  function refresh() {
+    if (!src || !mask) return;
+    cmp.set(src, result());
+    paintEdit();
+    clearTimeout(ct);
+    ct = window.setTimeout(() => refreshContinue(), 400);
+  }
+  let ct = 0;
+
+  // Background fill chips
+  const fillBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-fill]')];
+  const setFill = (f: string, from?: HTMLButtonElement) => {
+    fill = f;
+    fillBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === from)));
+    refresh();
+  };
+  fillBtns.forEach((b) => b.addEventListener('click', () => setFill(b.dataset.fill!, b)));
+  $<HTMLInputElement>('fill-custom').addEventListener('input', (e) => setFill((e.target as HTMLInputElement).value));
+
+  // Views
+  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
+    b.addEventListener('click', () => {
+      document.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const edit = b.dataset.view === 'edit';
+      $('edit-host').hidden = !edit;
+      $('cmp-host').hidden = edit;
+      if (edit) paintEdit();
+    }),
+  );
+
+  // Touch up brush
+  const edit = $<HTMLCanvasElement>('edit');
+  let brush: 'erase' | 'restore' = 'erase';
+  document.querySelectorAll<HTMLButtonElement>('[data-brush]').forEach((b) =>
+    b.addEventListener('click', () => {
+      brush = b.dataset.brush as 'erase' | 'restore';
+      document.querySelectorAll('[data-brush]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }),
+  );
+  function paintEdit() {
+    if (!src || !mask || $('edit-host').hidden) return;
+    const maxW = Math.min(edit.parentElement!.clientWidth - 24 || 800, 1200);
+    const s = Math.min(1, maxW / src.width);
+    edit.width = Math.round(src.width * s);
+    edit.height = Math.round(src.height * s);
+    const g = edit.getContext('2d')!;
+    g.clearRect(0, 0, edit.width, edit.height);
+    g.globalAlpha = 0.25;
+    g.drawImage(src, 0, 0, edit.width, edit.height);
+    g.globalAlpha = 1;
+    g.drawImage(result(), 0, 0, edit.width, edit.height);
+  }
+  let painting = false;
+  let last: { x: number; y: number } | null = null;
+  const toImg = (e: PointerEvent) => {
+    const r = edit.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * src!.width, y: ((e.clientY - r.top) / r.height) * src!.height };
+  };
+  const stroke = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const g = mask!.getContext('2d')!;
+    const size = Number($<HTMLInputElement>('brush-size').value) * (src!.width / edit.getBoundingClientRect().width);
+    g.save();
+    g.globalCompositeOperation = brush === 'erase' ? 'destination-out' : 'source-over';
+    g.strokeStyle = '#000';
+    g.lineWidth = size;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(a.x, a.y);
+    g.lineTo(b.x + 0.01, b.y);
+    g.stroke();
+    g.restore();
+  };
+  edit.addEventListener('pointerdown', (e) => {
+    if (!mask) return;
+    painting = true;
+    edit.setPointerCapture(e.pointerId);
+    history.push(mask.getContext('2d')!.getImageData(0, 0, mask.width, mask.height));
+    if (history.length > 20) history.shift();
+    last = toImg(e);
+    stroke(last, last);
+    paintEdit();
+  });
+  edit.addEventListener('pointermove', (e) => {
+    if (!painting) return;
+    const p = toImg(e);
+    stroke(last!, p);
+    last = p;
+    paintEdit();
+  });
+  const endPaint = () => {
+    if (!painting) return;
+    painting = false;
+    refresh();
+  };
+  edit.addEventListener('pointerup', endPaint);
+  edit.addEventListener('pointercancel', endPaint);
+  const undo = () => {
+    const prev = history.pop();
+    if (prev && mask) {
+      mask.getContext('2d')!.putImageData(prev, 0, 0);
+      refresh();
+    }
+  };
+  $('undo').addEventListener('click', undo);
+  addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !$('work').hidden) {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  // Eyedropper: click the compare picture to sample a colour.
+  const pickBtn = $('pick');
+  pickBtn.addEventListener('click', async () => {
+    if (!src) return setStatus(status, 'info', 'Add a picture first.');
+    const ED = (window as any).EyeDropper;
+    if (ED) {
+      try {
+        const r = await new ED().open();
+        $<HTMLInputElement>('color').value = r.sRGBHex.length === 7 ? r.sRGBHex : '#ffffff';
+        build();
+      } catch {}
+      return;
+    }
+    pickBtn.setAttribute('aria-pressed', 'true');
+    setStatus(status, 'info', 'Click the picture on the Original side to pick a colour.');
+  });
+  $('cmp-host').addEventListener('pointerup', (e) => {
+    if (pickBtn.getAttribute('aria-pressed') !== 'true' || !src) return;
+    const frame = $('cmp-host').querySelector<HTMLElement>('.cmp-frame')!;
+    const r = frame.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * src.width);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * src.height);
+    const d = src.getContext('2d')!.getImageData(Math.max(0, x), Math.max(0, y), 1, 1).data;
+    $<HTMLInputElement>('color').value = '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+    pickBtn.setAttribute('aria-pressed', 'false');
+    build();
+  });
+
+  const output = async () => (src && mask ? canvasToBlob(result(), 'image/png') : null);
+  $('save').addEventListener('click', async () => {
+    const b = await output();
+    if (b) downloadBlob(`${name}-no-background.png`, b);
+  });
+  $('copy').addEventListener('click', async () => {
+    const b = await output();
+    if (!b) return;
+    const ok = await copyImage(b);
+    setStatus(status, ok ? 'success' : 'error', ok ? 'Copied. Paste it into any app.' : 'This browser could not copy pictures. Use Download instead.');
+  });
+  let lastOut: File | null = null;
+  const showContinue = continueBar($('continue-anchor'), () => (lastOut ? [lastOut] : []));
+  const refreshContinue = async () => {
+    const b = await output();
+    lastOut = b ? new File([b], `${name}-no-background.png`, { type: 'image/png' }) : null;
+    showContinue(!!lastOut);
+  };
+
+  $('clear').addEventListener('click', () => {
+    src = mask = null;
+    aiMask = null;
+    srcBlob = null;
+    $('work').hidden = true;
+    showContinue(false);
+    clearStatus(status);
+  });
+
+  setupDropzone(
+    $('zone'),
+    async ([f]) => {
+      try {
+        const img = await loadImage(f);
+        const c = document.createElement('canvas');
+        const s = Math.min(1, 4096 / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * s);
+        c.height = Math.round(img.height * s);
+        c.getContext('2d', { willReadFrequently: true })!.drawImage(img.source, 0, 0, c.width, c.height);
         img.close();
+        src = c;
+        srcBlob = await canvasToBlob(c, 'image/png');
+        aiMask = null;
+        name = baseName(f.name);
+        await build();
+      } catch (err) {
+        setStatus(status, 'error', (err as Error).message);
       }
     },
-  });
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+  );
 </script>

@@ -5,134 +5,231 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
   <Icon name="file-up" size={32} />
-  <b>Drop a PDF here or tap to choose</b>
-  <span class="muted">Nothing is uploaded. Your file stays on your device.</span>
+  <b>Drop a PDF here, paste it, or tap to choose</b>
+  <span class="muted">0 KB uploaded. Your file is compressed on this device.</span>
 </div>
 
 <div id="work" hidden>
-  <p class="muted" id="info"></p>
-  <div class="controls">
-    <label class="muted" for="mode">Method</label>
-    <select id="mode" class="select">
-      <option value="strong">Strong: turn pages into pictures (best for scans)</option>
-      <option value="light">Light: keep text, tidy the file (small saving)</option>
-    </select>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div class="run-box">
+        <div class="run-line"><b id="info"></b></div>
+        <div class="stat-row" id="facts"></div>
+      </div>
+      <div id="run-host"></div>
+      <div id="results" hidden></div>
+    </div>
+    <aside class="ws-side" aria-label="Compression settings">
+      <h2>How much to shrink</h2>
+      <div class="preset-cards" role="radiogroup" aria-label="Compression level">
+        <button type="button" class="preset-card" role="radio" aria-checked="false" data-preset="extreme"><b>Extreme <span class="stat-pill" data-est="extreme">…</span></b><span>About 96 dpi. Smallest file, pictures look soft.</span></button>
+        <button type="button" class="preset-card" role="radio" aria-checked="true" data-preset="balanced"><b>Balanced <span class="stat-pill" data-est="balanced">…</span></b><span>About 144 dpi. Good on screen. Recommended.</span></button>
+        <button type="button" class="preset-card" role="radio" aria-checked="false" data-preset="light"><b>Light <span class="stat-pill" data-est="light">…</span></b><span>About 200 dpi. Good for printing, smaller saving.</span></button>
+      </div>
+      <label class="field">Or aim for a size
+        <select id="target" class="select">
+          <option value="0">No target</option>
+          <option value="204800">Under 200 KB</option>
+          <option value="512000">Under 500 KB</option>
+          <option value="1048576">Under 1 MB</option>
+          <option value="2097152">Under 2 MB</option>
+          <option value="5242880">Under 5 MB</option>
+        </select>
+      </label>
+      <details class="drawer" id="custom">
+        <summary>Custom settings</summary>
+        <label class="field">Picture quality: <b id="q-label">70</b>
+          <input id="q" class="range" type="range" min="20" max="95" step="5" value="70" />
+        </label>
+        <label class="field">Largest picture side
+          <select id="side" class="select">
+            <option value="1100">1100 px (about 96 dpi)</option>
+            <option value="1650" selected>1650 px (about 144 dpi)</option>
+            <option value="2300">2300 px (about 200 dpi)</option>
+            <option value="3500">3500 px (about 300 dpi)</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="gray" /> Make pictures black and white</label>
+        <label class="check"><input type="checkbox" id="strip" checked /> Remove title, author and other details</label>
+        <label class="check"><input type="checkbox" id="flatten" /> Turn whole pages into pictures (best for scans, text can no longer be selected)</label>
+      </details>
+      <button type="button" class="btn" id="go"><Icon name="minimize-2" size={16} />Compress PDF</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+    </aside>
   </div>
-  <div class="controls" id="strong-row">
-    <label class="muted" for="quality">Picture quality: <b id="quality-label">60</b></label>
-    <input id="quality" class="range" type="range" min="20" max="90" step="5" value="60" />
-    <label class="muted" for="dpi">Sharpness</label>
-    <select id="dpi" class="select">
-      <option value="1">Low, 72 dpi</option>
-      <option value="1.5" selected>Medium, 108 dpi</option>
-      <option value="2">High, 144 dpi</option>
-    </select>
-  </div>
-  <div class="note-box" id="note"><Icon name="info" size={18} /><p>Strong mode makes each page a picture, so the text can no longer be selected or searched. It shrinks scanned and photo heavy PDFs a lot, and text only PDFs very little.</p></div>
-  <div class="controls">
-    <button type="button" class="btn" id="go"><Icon name="minimize-2" size={16} />Compress PDF</button>
-    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
-  </div>
-  <div class="stat-grid two" id="stats" hidden>
-    <div class="stat"><b id="before">0</b><span>Before</span></div>
-    <div class="stat"><b id="after">0</b><span id="after-label">After</span></div>
-  </div>
-  <div class="controls"><button type="button" class="btn btn-secondary" id="save" hidden><Icon name="download" size={16} />Download compressed PDF</button></div>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
   import { PDFDocument } from 'pdf-lib';
+  import { PRESETS, estimate, compressPdf, imageBytes, type CompressOpts } from '../scripts/pdf-compress';
+  import { createRun, showResults, pdfBlob } from '../scripts/pdf-workspace';
   import { openPdfJs, renderPage, canvasBlob, isPdf, closePdf } from '../scripts/pdf-utils';
-  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
+  import { setupDropzone, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const status = $('status');
-  const mode = $<HTMLSelectElement>('mode');
+  const run = createRun($('run-host'));
   let file: File | null = null;
-  let result: Blob | null = null;
+  let preset = 'balanced';
+  let estToken = 0;
 
-  const syncMode = () => {
-    $('strong-row').hidden = mode.value !== 'strong';
-    $('note').hidden = mode.value !== 'strong';
+  const cards = [...document.querySelectorAll<HTMLButtonElement>('[data-preset]')];
+  const setPreset = (p: string) => {
+    preset = p;
+    cards.forEach((c) => c.setAttribute('aria-checked', String(c.dataset.preset === p)));
+    const o = PRESETS[p];
+    if (!o) return;
+    $<HTMLInputElement>('q').value = String(Math.round(o.quality * 100));
+    $('q-label').textContent = $<HTMLInputElement>('q').value;
+    $<HTMLSelectElement>('side').value = String(o.maxSide);
+    $<HTMLInputElement>('strip').checked = o.strip;
   };
-  mode.addEventListener('change', syncMode);
-  $('quality').addEventListener('input', () => ($('quality-label').textContent = ($<HTMLInputElement>('quality')).value));
+  cards.forEach((c) => c.addEventListener('click', () => { setPreset(c.dataset.preset!); $<HTMLSelectElement>('target').value = '0'; }));
+  $('q').addEventListener('input', () => { $('q-label').textContent = $<HTMLInputElement>('q').value; preset = 'custom'; cards.forEach((c) => c.setAttribute('aria-checked', 'false')); });
+  $('side').addEventListener('change', () => { preset = 'custom'; cards.forEach((c) => c.setAttribute('aria-checked', 'false')); });
+
+  const opts = (): CompressOpts => ({
+    maxSide: Number($<HTMLSelectElement>('side').value),
+    quality: Number($<HTMLInputElement>('q').value) / 100,
+    gray: $<HTMLInputElement>('gray').checked,
+    strip: $<HTMLInputElement>('strip').checked,
+  });
+
+  async function estimates(f: File) {
+    const token = ++estToken;
+    for (const k of Object.keys(PRESETS)) {
+      const el = document.querySelector<HTMLElement>(`[data-est="${k}"]`)!;
+      el.textContent = '…';
+    }
+    try {
+      const info = await imageBytes(f);
+      if (token !== estToken) return;
+      const pct = info.total ? Math.round((info.images / info.total) * 100) : 0;
+      const facts = $('facts');
+      facts.replaceChildren();
+      const add = (t: string) => { const s = document.createElement('span'); s.className = 'stat-pill'; s.textContent = t; facts.append(s); };
+      add(`${info.count} picture${info.count === 1 ? '' : 's'} inside`);
+      add(`pictures are ${pct}% of the file`);
+      if (pct < 15) add('mostly text, expect a small saving');
+      for (const k of Object.keys(PRESETS)) {
+        const e = await estimate(f, PRESETS[k]);
+        if (token !== estToken) return;
+        const d = Math.max(0, Math.round((1 - e / f.size) * 100));
+        document.querySelector<HTMLElement>(`[data-est="${k}"]`)!.textContent = `~${formatBytes(e)}${d ? `, −${d}%` : ''}`;
+      }
+    } catch {
+      document.querySelectorAll<HTMLElement>('[data-est]').forEach((e) => (e.textContent = ''));
+    }
+  }
 
   setupDropzone(
     $('zone'),
-    ([f]) => {
+    async ([f]) => {
       file = f;
-      result = null;
-      $('info').textContent = `${f.name}: ${formatBytes(f.size)}.`;
+      $('info').textContent = `${f.name}, ${formatBytes(f.size)}`;
       $('work').hidden = false;
-      $('stats').hidden = true;
-      $('save').hidden = true;
-      syncMode();
+      $('results').hidden = true;
       clearStatus(status);
+      try {
+        await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true });
+      } catch {
+        setStatus(status, 'error', `"${f.name}" could not be opened. It may be damaged.`);
+        return;
+      }
+      estimates(f);
     },
     isPdf,
   );
   $('clear').addEventListener('click', () => {
-    file = result = null;
+    file = null;
+    estToken++;
     $('work').hidden = true;
     clearStatus(status);
   });
 
-  $('go').addEventListener('click', async () => {
-    if (!file) return;
-    const go = $<HTMLButtonElement>('go');
-    go.disabled = true;
-    try {
-      let bytes: Uint8Array;
-      if (mode.value === 'light') {
-        setStatus(status, 'info', 'Tidying the file...');
-        const doc = await PDFDocument.load(await file.arrayBuffer());
-        doc.setTitle('');
-        doc.setAuthor('');
-        doc.setSubject('');
-        doc.setKeywords([]);
-        bytes = await doc.save({ useObjectStreams: true });
-      } else {
-        const src = await openPdfJs(file);
-        const out = await PDFDocument.create();
-        const quality = Number(($<HTMLInputElement>('quality')).value) / 100;
-        const scale = Number(($<HTMLSelectElement>('dpi')).value);
-        for (let p = 1; p <= src.numPages; p++) {
-          setStatus(status, 'info', `Compressing page ${p} of ${src.numPages}...`);
-          const page = await src.getPage(p);
-          const size = page.getViewport({ scale: 1 });
-          const canvas = await renderPage(src, p, scale);
-          const blob = await canvasBlob(canvas, 'image/jpeg', quality);
-          const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-          const pg = out.addPage([size.width, size.height]);
-          pg.drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
-          canvas.width = canvas.height = 0;
-        }
-        await closePdf(src);
-        bytes = await out.save({ useObjectStreams: true });
+  async function flatten(f: File, o: CompressOpts, signal: { cancelled: boolean }): Promise<Uint8Array> {
+    const src = await openPdfJs(f);
+    const out = await PDFDocument.create();
+    for (let p = 1; p <= src.numPages; p++) {
+      if (signal.cancelled) throw new Error('Stopped.');
+      run.step(1, `Page ${p} of ${src.numPages}`, p / src.numPages);
+      const page = await src.getPage(p);
+      const size = page.getViewport({ scale: 1 });
+      const scale = Math.min(3, o.maxSide / Math.max(size.width, size.height));
+      const canvas = await renderPage(src, p, scale);
+      if (o.gray) {
+        const g = canvas.getContext('2d')!;
+        g.filter = 'grayscale(1)';
+        g.drawImage(canvas, 0, 0);
       }
-      result = new Blob([bytes as BlobPart], { type: 'application/pdf' });
-      $('before').textContent = formatBytes(file.size);
-      $('after').textContent = formatBytes(result.size);
-      $('stats').hidden = false;
-      const saved = Math.round((1 - result.size / file.size) * 100);
-      if (result.size >= file.size) {
-        $('after-label').textContent = 'After (not smaller)';
-        $('save').hidden = true;
-        setStatus(status, 'info', 'This method could not make the file smaller. Try the other method or a lower picture quality. Your original is unchanged.');
-      } else {
-        $('after-label').textContent = `After (${saved}% smaller)`;
-        $('save').hidden = false;
-        setStatus(status, 'success', `The file is ${saved}% smaller.`);
-      }
-    } catch (err) {
-      setStatus(status, 'error', (err as Error).message || 'The PDF could not be compressed.');
+      const blob = await canvasBlob(canvas, 'image/jpeg', o.quality);
+      const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+      const pg = out.addPage([size.width, size.height]);
+      pg.drawImage(img, { x: 0, y: 0, width: size.width, height: size.height });
+      canvas.width = canvas.height = 0;
     }
-    go.disabled = false;
-  });
+    await closePdf(src);
+    return out.save({ useObjectStreams: true });
+  }
 
-  $('save').addEventListener('click', () => {
-    if (result && file) downloadBlob(`${baseName(file.name)}-compressed.pdf`, result);
-  });
+  async function once(o: CompressOpts, signal: { cancelled: boolean }) {
+    if ($<HTMLInputElement>('flatten').checked) return { bytes: await flatten(file!, o, signal), changed: -1, total: 0 };
+    return compressPdf(file!, o, (i, n) => run.step(1, `Picture ${i + 1} of ${n}`, (i + 1) / Math.max(1, n)), signal);
+  }
+
+  async function go(stronger = false) {
+    if (!file) return;
+    const btn = $<HTMLButtonElement>('go');
+    btn.disabled = true;
+    const signal = run.start(['Read', 'Shrink pictures', 'Save']);
+    try {
+      run.step(0, 'Reading the PDF');
+      let o = opts();
+      if (stronger) o = { ...o, maxSide: Math.round(o.maxSide * 0.7), quality: Math.max(0.3, o.quality - 0.15) };
+      const target = Number($<HTMLSelectElement>('target').value);
+      let r = await once(o, signal);
+      if (target) {
+        // Step down quality and size until the file fits, or nothing more can be done.
+        let tries = 0;
+        while (r.bytes.length > target && tries < 6) {
+          tries++;
+          o = { ...o, maxSide: Math.max(600, Math.round(o.maxSide * 0.78)), quality: Math.max(0.3, o.quality - 0.1) };
+          run.step(1, `Trying smaller, round ${tries + 1}`);
+          r = await once(o, signal);
+        }
+      }
+      run.step(2, 'Saving', 1);
+      run.done();
+      const blob = pdfBlob(r.bytes);
+      const smaller = blob.size < file.size;
+      const extra = document.createElement('div');
+      extra.className = 'ws-toolbar';
+      const big = document.createElement('span');
+      big.className = 'big-delta';
+      const pct = Math.round((1 - blob.size / file.size) * 100);
+      big.textContent = smaller ? `${pct}% smaller` : 'Not smaller';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn btn-secondary btn-sm';
+      retry.textContent = 'Try stronger';
+      retry.addEventListener('click', () => {
+        // Move the settings one step down so the next try is stronger.
+        $<HTMLInputElement>('q').value = String(Math.round(o.quality * 100) - 10 > 20 ? Math.round(o.quality * 100) - 10 : 20);
+        $('q-label').textContent = $<HTMLInputElement>('q').value;
+        go(true);
+      });
+      extra.append(big, retry);
+      const outs = smaller ? [{ name: `${baseName(file.name)}-compressed.pdf`, blob }] : [];
+      showResults($('results'), outs, { before: smaller ? file.size : undefined, zipName: 'compressed.zip', title: smaller ? 'Compressed' : 'Could not make it smaller', extra });
+      if (smaller) setStatus(status, 'success', `${formatBytes(file.size)} to ${formatBytes(blob.size)}. ${r.changed >= 0 ? `${r.changed} of ${r.total} pictures were shrunk.` : 'Pages were turned into pictures.'}${target && blob.size > target ? ' It could not reach the target size without ruining the pictures.' : ''}`);
+      else setStatus(status, 'info', 'This PDF is already compact. Try Extreme, or turn whole pages into pictures under Custom settings. Your original is unchanged.');
+    } catch (err) {
+      run.done();
+      setStatus(status, 'error', signal.cancelled ? 'Stopped. Nothing was saved.' : (err as Error).message || 'The PDF could not be compressed.');
+    }
+    btn.disabled = false;
+  }
+  $('go').addEventListener('click', () => go());
+  setPreset('balanced');
 </script>

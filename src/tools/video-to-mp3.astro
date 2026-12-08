@@ -3,121 +3,218 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" accept="video/*,audio/*" aria-label="Choose a video or audio file" />
+  <input type="file" id="file" class="dz-input" accept="video/*,audio/*,.mkv,.mov" multiple aria-label="Choose videos or audio files" />
   <Icon name="audio-lines" size={32} />
-  <b>Drop a video or audio file here or tap to choose</b>
-  <span class="muted">MP4, MOV, WebM, M4A, WAV and more. The file never leaves your device.</span>
+  <b>Drop videos or audio files here, paste one, or tap to choose</b>
+  <span class="muted">MP4, MOV, WebM, M4A, WAV and more. Add several for a batch. Nothing is uploaded.</span>
 </div>
 
-<div class="controls">
-  <label class="muted" for="bitrate">Quality</label>
-  <select id="bitrate" class="select">
-    <option value="128">Standard (128 kbps)</option>
-    <option value="192" selected>Good (192 kbps)</option>
-    <option value="256">High (256 kbps)</option>
-    <option value="320">Best (320 kbps)</option>
-  </select>
-  <button type="button" class="btn" id="start" disabled><Icon name="audio-lines" size={16} />Convert to MP3</button>
+<div id="work" hidden>
+  <div class="ws-split" style="margin-top:16px">
+    <div class="ws-main">
+      <div id="guard"></div>
+      <div id="meta"></div>
+      <div id="single">
+        <video id="player" class="media-player" controls playsinline></video>
+        <div id="tl-host" style="margin-top:8px"></div>
+        <p class="kbd-hint">Drag the yellow handles to keep only part of the sound. Arrow keys move a handle by 0.1 s, Shift by 1 s.</p>
+      </div>
+      <ul class="results-list" id="queue" hidden aria-label="Files to convert"></ul>
+      <div id="run-host"></div>
+      <div id="results" hidden></div>
+      <div id="out-preview" hidden>
+        <audio id="out-player" class="media-player" controls></audio>
+        <div id="out-wave" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <aside class="ws-side" aria-label="Sound settings">
+      <h2>Sound settings</h2>
+      <label class="field">Quality
+        <select id="bitrate" class="select">
+          <option value="128">Standard, 128 kbps</option>
+          <option value="192" selected>Good, 192 kbps</option>
+          <option value="320">Best, 320 kbps</option>
+        </select>
+      </label>
+      <details class="drawer">
+        <summary>More settings</summary>
+        <label class="field">Sample rate
+          <select id="rate" class="select">
+            <option value="0">Same as the file</option>
+            <option value="44100">44.1 kHz</option>
+            <option value="48000">48 kHz</option>
+          </select>
+        </label>
+        <label class="field">Volume: <b id="gain-label">100%</b>
+          <input id="gain" class="range" type="range" min="50" max="300" step="10" value="100" />
+        </label>
+        <label class="field">Fade in: <b id="fi-label">0 s</b>
+          <input id="fi" class="range" type="range" min="0" max="10" step="0.5" value="0" />
+        </label>
+        <label class="field">Fade out: <b id="fo-label">0 s</b>
+          <input id="fo" class="range" type="range" min="0" max="10" step="0.5" value="0" />
+        </label>
+      </details>
+      <button type="button" class="btn" id="go"><Icon name="audio-lines" size={16} />Convert to MP3</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+    </aside>
+  </div>
 </div>
-<progress id="progress" class="progress" max="100" value="0" hidden aria-label="Progress"></progress>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
-<div id="result" class="result-card" hidden>
-  <audio id="player" controls></audio>
-  <div class="file-info">
-    <b id="result-name"></b>
-    <span class="muted" id="result-meta"></span>
-  </div>
-  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download MP3</button>
-</div>
-
 <script>
-  import { Mp3Encoder } from '@breezystack/lamejs';
-  import { downloadBlob, formatBytes, baseName, setStatus, setupDropzone, nextFrame } from '../scripts/tool-utils';
+  import { probe, metaStrip, memoryGuard, decodeAudio, shapeAudio, resample, createTimeline, confine, isMedia, type Timeline } from '../scripts/media-workspace';
+  import { createRun, showResults } from '../scripts/pdf-workspace';
+  import { encodeMp3 } from '../scripts/audio-utils';
+  import { setupDropzone, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const bitrate = $<HTMLSelectElement>('bitrate');
-  const start = $<HTMLButtonElement>('start');
-  const progress = $<HTMLProgressElement>('progress');
   const status = $('status');
-  const resultBox = $('result');
-  const player = $<HTMLAudioElement>('player');
-
-  let file: File | null = null;
-  let outBlob: Blob | null = null;
-  let outName = '';
+  const player = $<HTMLVideoElement>('player');
+  const run = createRun($('run-host'));
+  let files: File[] = [];
+  let tl: Timeline | null = null;
+  let outWave: Timeline | null = null;
+  let firstBuf: AudioBuffer | null = null;
+  let inUrl = '';
   let outUrl = '';
+  const NEXT = [
+    { slug: 'audio-trimmer', label: 'Cut the sound' },
+    { slug: 'audio-normalizer', label: 'Even out volume' },
+    { slug: 'ringtone-maker', label: 'Make a ringtone' },
+  ];
+
+  const labels: [string, (v: string) => string][] = [['gain', (v) => `${v}%`], ['fi', (v) => `${v} s`], ['fo', (v) => `${v} s`]];
+  labels.forEach(([id, f]) => $(id).addEventListener('input', () => ($(`${id}-label`).textContent = f($<HTMLInputElement>(id).value))));
+
+  function reset() {
+    tl?.destroy();
+    outWave?.destroy();
+    tl = outWave = null;
+    firstBuf = null;
+    files = [];
+    if (inUrl) URL.revokeObjectURL(inUrl);
+    if (outUrl) URL.revokeObjectURL(outUrl);
+    inUrl = outUrl = '';
+    player.removeAttribute('src');
+    $('results').hidden = $('out-preview').hidden = true;
+  }
+
+  function renderQueue() {
+    const q = $('queue');
+    q.replaceChildren();
+    files.forEach((f, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = f.name;
+      const s = document.createElement('span');
+      s.className = 'stat-pill';
+      s.textContent = formatBytes(f.size);
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'btn btn-ghost btn-sm';
+      rm.textContent = 'Remove';
+      rm.setAttribute('aria-label', `Remove ${f.name}`);
+      rm.addEventListener('click', () => { files.splice(i, 1); files.length ? renderQueue() : $('clear').click(); });
+      li.append(b, s, rm);
+      q.append(li);
+    });
+    const one = files.length === 1;
+    $('single').hidden = !one;
+    q.hidden = one;
+    $<HTMLButtonElement>('go').innerHTML = $<HTMLButtonElement>('go').innerHTML.replace(/Convert.*$/, one ? 'Convert to MP3' : `Convert ${files.length} files`);
+  }
+
+  async function openFirst(f: File) {
+    const info = await probe(f);
+    if (!info.audio) throw new Error(`"${f.name}" has no sound to save.`);
+    metaStrip($('meta'), f, info);
+    memoryGuard($('guard'), f);
+    inUrl = URL.createObjectURL(f);
+    player.src = inUrl;
+    player.poster = '';
+    player.style.maxHeight = info.video ? '' : '0';
+    player.style.display = info.video ? '' : 'none';
+    tl = createTimeline($('tl-host'), { duration: info.duration, media: player });
+    confine(player, tl, () => false);
+    $('work').hidden = false;
+    if (f.size < 400e6) {
+      decodeAudio(f).then((b) => { firstBuf = b; tl?.waveform(b); }).catch(() => {});
+    }
+  }
 
   setupDropzone(
     $('zone'),
-    ([f]) => {
-      file = f;
-      start.disabled = false;
-      resultBox.hidden = true;
-      if (f.size > 500 * 1024 * 1024) setStatus(status, 'info', `${f.name} is large (${formatBytes(f.size)}). It may be slow or run out of memory on a phone.`);
-      else setStatus(status, 'info', `${f.name} (${formatBytes(f.size)}) is ready.`);
-    },
-    (f) => f.type.startsWith('video/') || f.type.startsWith('audio/') || /\.(mp4|mov|m4v|webm|mkv|m4a|wav|ogg|aac|flac|mp3)$/i.test(f.name),
-  );
-
-  const toInt16 = (data: Float32Array) => {
-    const out = new Int16Array(data.length);
-    for (let i = 0; i < data.length; i++) {
-      const s = Math.max(-1, Math.min(1, data[i]));
-      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    return out;
-  };
-
-  start.addEventListener('click', async () => {
-    if (!file) return;
-    start.disabled = true;
-    resultBox.hidden = true;
-    progress.hidden = false;
-    progress.value = 0;
-    setStatus(status, 'info', 'Reading the audio...');
-    const ac = new AudioContext();
-    try {
-      let audio: AudioBuffer;
+    async (added) => {
+      const wasEmpty = files.length === 0;
+      files = files.concat(added);
       try {
-        audio = await ac.decodeAudioData(await file.arrayBuffer());
-      } catch {
-        throw new Error('This browser could not read the sound in that file. Try an MP4 or MOV from a phone, or a WebM or M4A file.');
+        if (wasEmpty) {
+          setStatus(status, 'info', 'Reading...');
+          await openFirst(files[0]);
+        }
+        renderQueue();
+        clearStatus(status);
+      } catch (err) {
+        files = [];
+        setStatus(status, 'error', (err as Error).message);
       }
-      const channels = Math.min(audio.numberOfChannels, 2);
-      const left = toInt16(audio.getChannelData(0));
-      const right = channels === 2 ? toInt16(audio.getChannelData(1)) : undefined;
-      const encoder = new Mp3Encoder(channels, audio.sampleRate, Number(bitrate.value));
-      const parts: Uint8Array[] = [];
-      const block = 1152 * 40;
-      for (let i = 0; i < left.length; i += block) {
-        const chunk = encoder.encodeBuffer(left.subarray(i, i + block), right?.subarray(i, i + block));
-        if (chunk.length) parts.push(new Uint8Array(chunk));
-        progress.value = (i / left.length) * 100;
-        setStatus(status, 'info', `Converting... ${Math.round(progress.value)}%`);
-        await nextFrame();
-      }
-      const tail = encoder.flush();
-      if (tail.length) parts.push(new Uint8Array(tail));
-
-      outBlob = new Blob(parts as BlobPart[], { type: 'audio/mpeg' });
-      outName = `${baseName(file.name)}.mp3`;
-      if (outUrl) URL.revokeObjectURL(outUrl);
-      outUrl = URL.createObjectURL(outBlob);
-      player.src = outUrl;
-      $('result-name').textContent = outName;
-      const mins = Math.floor(audio.duration / 60);
-      const secs = Math.round(audio.duration % 60);
-      $('result-meta').textContent = `${formatBytes(outBlob.size)}, ${mins}:${String(secs).padStart(2, '0')} long`;
-      resultBox.hidden = false;
-      progress.value = 100;
-      setStatus(status, 'success', 'Done. Press play to check it, then download.');
-    } catch (err) {
-      setStatus(status, 'error', (err as Error).message || 'Something went wrong.');
-    } finally {
-      ac.close();
-      start.disabled = false;
-    }
+    },
+    isMedia,
+  );
+  $('clear').addEventListener('click', () => {
+    reset();
+    $('work').hidden = true;
+    clearStatus(status);
   });
-  $('download').addEventListener('click', () => outBlob && downloadBlob(outName, outBlob));
+
+  $('go').addEventListener('click', async () => {
+    if (!files.length) return;
+    const btn = $<HTMLButtonElement>('go');
+    btn.disabled = true;
+    player.pause();
+    const kbps = Number($<HTMLSelectElement>('bitrate').value);
+    const rate = Number($<HTMLSelectElement>('rate').value);
+    const gain = Number($<HTMLInputElement>('gain').value) / 100;
+    const fadeIn = Number($<HTMLInputElement>('fi').value);
+    const fadeOut = Number($<HTMLInputElement>('fo').value);
+    const signal = run.start(['Read sound', 'Encode MP3', 'Done']);
+    const outs: { name: string; blob: Blob }[] = [];
+    try {
+      for (let i = 0; i < files.length; i++) {
+        if (signal.cancelled) throw new Error('Stopped.');
+        const f = files[i];
+        const tag = files.length > 1 ? ` (${i + 1} of ${files.length})` : '';
+        run.step(0, `Reading sound${tag}`, i / files.length);
+        let buf = i === 0 && firstBuf ? firstBuf : await decodeAudio(f);
+        const one = files.length === 1 && tl;
+        buf = shapeAudio(buf, { start: one ? tl!.start : 0, end: one ? tl!.end : buf.duration, gain, fadeIn, fadeOut });
+        if (rate) buf = await resample(buf, rate);
+        const blob = await encodeMp3(buf, kbps, (p) => {
+          if (signal.cancelled) throw new Error('Stopped.');
+          run.step(1, `Encoding MP3${tag} ${Math.round(p * 100)}%`, (i + p) / files.length);
+        });
+        outs.push({ name: `${baseName(f.name)}.mp3`, blob });
+      }
+      run.done();
+      showResults($('results'), outs, { zipName: 'mp3-files.zip', next: NEXT, title: outs.length === 1 ? 'Your MP3 is ready' : `${outs.length} MP3 files are ready` });
+      // Play the first result with its waveform, to check it before downloading.
+      if (outUrl) URL.revokeObjectURL(outUrl);
+      outUrl = URL.createObjectURL(outs[0].blob);
+      const op = $<HTMLAudioElement>('out-player');
+      op.src = outUrl;
+      $('out-preview').hidden = false;
+      outWave?.destroy();
+      const ob = await decodeAudio(new File([outs[0].blob], 'out.mp3', { type: 'audio/mpeg' })).catch(() => null);
+      if (ob) {
+        outWave = createTimeline($('out-wave'), { duration: ob.duration, media: op, readonly: true });
+        outWave.waveform(ob);
+      }
+      setStatus(status, 'success', outs.length === 1 ? `Made ${outs[0].name} (${formatBytes(outs[0].blob.size)}). Play it below to check.` : `Made ${outs.length} MP3 files.`);
+    } catch (err) {
+      run.done();
+      setStatus(status, 'error', signal.cancelled ? 'Stopped. Nothing was saved.' : (err as Error).message || 'Could not convert.');
+    }
+    btn.disabled = false;
+  });
 </script>

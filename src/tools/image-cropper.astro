@@ -5,7 +5,7 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
   <Icon name="image-up" size={32} />
-  <b>Drop a picture here or tap to choose</b>
+  <b>Drop a picture here, paste a screenshot, or tap to choose</b>
   <span class="muted">Crop it on your device. Nothing is uploaded.</span>
 </div>
 
@@ -28,12 +28,32 @@ import Icon from '../components/Icon.astro';
       <option value="image/jpeg">JPG</option>
       <option value="image/webp">WebP</option>
     </select>
-    <span class="muted" id="size-info"></span>
+    <span class="muted" id="mask-label">Mask</span>
+    <div class="seg" role="group" aria-labelledby="mask-label" id="mask">
+      <button type="button" data-mask="none" aria-pressed="true">None</button>
+      <button type="button" data-mask="round" aria-pressed="false">Rounded</button>
+      <button type="button" data-mask="circle" aria-pressed="false">Circle</button>
+    </div>
   </div>
-  <div class="stage"><canvas id="canvas" aria-label="Drag to choose the part to keep" tabindex="0"></canvas></div>
-  <p class="muted">Drag inside the box to move it. Drag a corner to resize. Drag on the picture to draw a new box.</p>
+  <div class="controls">
+    <div class="num-grid" style="flex:1 1 360px">
+      <label class="field">X<input id="nx" class="input mono" type="number" min="0" inputmode="numeric" /></label>
+      <label class="field">Y<input id="ny" class="input mono" type="number" min="0" inputmode="numeric" /></label>
+      <label class="field">Width<input id="nw" class="input mono" type="number" min="1" inputmode="numeric" /></label>
+      <label class="field">Height<input id="nh" class="input mono" type="number" min="1" inputmode="numeric" /></label>
+    </div>
+    <div class="panel-actions">
+      <button type="button" class="btn btn-secondary btn-sm" id="rot-l" title="Turn left"><Icon name="rotate-ccw" size={16} /><span class="sr-only">Turn left</span></button>
+      <button type="button" class="btn btn-secondary btn-sm" id="rot-r" title="Turn right"><Icon name="rotate-cw" size={16} /><span class="sr-only">Turn right</span></button>
+      <button type="button" class="btn btn-secondary btn-sm" id="flip-h" title="Flip side to side"><Icon name="flip-horizontal-2" size={16} /><span class="sr-only">Flip side to side</span></button>
+      <button type="button" class="btn btn-secondary btn-sm" id="flip-v" title="Flip upside down"><Icon name="flip-vertical-2" size={16} /><span class="sr-only">Flip upside down</span></button>
+    </div>
+  </div>
+  <div class="stage" style="position:relative"><canvas id="canvas" aria-label="Crop area. Arrow keys move it, Shift with arrows moves 10 pixels, Alt with arrows changes its size, Enter downloads." tabindex="0"></canvas><span class="dim-pill" id="dim-pill" aria-hidden="true"></span></div>
+  <p class="muted">Drag inside the box to move it. Drag a corner to resize. Drag on the picture to draw a new box. On the picture, arrow keys nudge by 1 pixel (Shift for 10), Alt with arrows resizes, and Enter downloads.</p>
   <div class="controls">
     <button type="button" class="btn" id="save"><Icon name="crop" size={16} />Crop and download</button>
+    <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy</button>
     <button type="button" class="btn btn-secondary" id="all"><Icon name="maximize" size={16} />Select everything</button>
     <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
   </div>
@@ -42,6 +62,7 @@ import Icon from '../components/Icon.astro';
 
 <script>
   import { loadImage, canvasToBlob, extFor, type Loaded } from '../scripts/image-utils';
+  import { copyImage } from '../scripts/batch';
   import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName } from '../scripts/tool-utils';
 
   type Rect = { x: number; y: number; w: number; h: number };
@@ -99,8 +120,99 @@ import Icon from '../components/Icon.astro';
       ctx.fillRect(cx - 7, cy - 7, 14, 14);
       ctx.strokeRect(cx - 7, cy - 7, 14, 14);
     }
-    $('size-info').textContent = `${Math.round(crop.w)} by ${Math.round(crop.h)} px`;
+    if (mask !== 'none') {
+      ctx.strokeStyle = '#ffe14d';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      if (mask === 'circle') ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2);
+      else ctx.roundRect(r.x, r.y, r.w, r.h, Math.min(r.w, r.h) * 0.12);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const pill = $('dim-pill');
+    pill.textContent = `${Math.round(crop.w)} × ${Math.round(crop.h)}`;
+    const off = canvas.offsetLeft;
+    const top = canvas.offsetTop;
+    const k = canvas.clientWidth / canvas.width || 1;
+    pill.style.left = `${off + r.x * k + 6}px`;
+    pill.style.top = `${top + Math.max(0, r.y * k - 30)}px`;
+    const nums: [string, number][] = [['nx', crop.x], ['ny', crop.y], ['nw', crop.w], ['nh', crop.h]];
+    for (const [id, v] of nums) {
+      const el = $<HTMLInputElement>(id);
+      if (document.activeElement !== el) el.value = String(Math.round(v));
+    }
   }
+
+  let mask = 'none';
+  document.querySelectorAll<HTMLButtonElement>('#mask [data-mask]').forEach((b) =>
+    b.addEventListener('click', () => {
+      mask = b.dataset.mask!;
+      document.querySelectorAll('#mask [data-mask]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      if (mask !== 'none') $<HTMLSelectElement>('format').value = 'image/png';
+      if (mask === 'circle' && !ratio()) { ratioSel.value = '1'; fitToRatio(); }
+      paint();
+    }),
+  );
+
+  ['nx', 'ny', 'nw', 'nh'].forEach((id) =>
+    $<HTMLInputElement>(id).addEventListener('change', () => {
+      if (!img) return;
+      const v = (i: string) => Number($<HTMLInputElement>(i).value) || 0;
+      let w = clamp(v('nw'), 1, img.width);
+      let h = clamp(v('nh'), 1, img.height);
+      const r = ratio();
+      if (r) { if (id === 'nh') w = Math.min(img.width, h * r); else h = Math.min(img.height, w / r); }
+      crop = { x: clamp(v('nx'), 0, img.width - w), y: clamp(v('ny'), 0, img.height - h), w, h };
+      paint();
+    }),
+  );
+
+  // Turn or flip the picture itself, keeping the crop box in the same place on the picture.
+  function transform(kind: 'l' | 'r' | 'h' | 'v') {
+    if (!img) return;
+    const turn = kind === 'l' || kind === 'r';
+    const c = document.createElement('canvas');
+    c.width = turn ? img.height : img.width;
+    c.height = turn ? img.width : img.height;
+    const g = c.getContext('2d')!;
+    const W = img.width, H = img.height;
+    if (kind === 'r') { g.translate(c.width, 0); g.rotate(Math.PI / 2); crop = { x: H - crop.y - crop.h, y: crop.x, w: crop.h, h: crop.w }; }
+    if (kind === 'l') { g.translate(0, c.height); g.rotate(-Math.PI / 2); crop = { x: crop.y, y: W - crop.x - crop.w, w: crop.h, h: crop.w }; }
+    if (kind === 'h') { g.translate(c.width, 0); g.scale(-1, 1); crop = { ...crop, x: W - crop.x - crop.w }; }
+    if (kind === 'v') { g.translate(0, c.height); g.scale(1, -1); crop = { ...crop, y: H - crop.y - crop.h }; }
+    g.drawImage(img.source, 0, 0);
+    img.close();
+    img = { source: c, width: c.width, height: c.height, close: () => {} };
+    if (turn && ratio()) { const opt = [...ratioSel.options].find((o) => Math.abs(Number(o.value) - 1 / ratio()) < 0.01); if (opt) ratioSel.value = opt.value; }
+    layout();
+    fitToRatio();
+    paint();
+  }
+  $('rot-l').addEventListener('click', () => transform('l'));
+  $('rot-r').addEventListener('click', () => transform('r'));
+  $('flip-h').addEventListener('click', () => transform('h'));
+  $('flip-v').addEventListener('click', () => transform('v'));
+
+  canvas.addEventListener('keydown', (e) => {
+    if (!img) return;
+    const d = e.shiftKey ? 10 : 1;
+    const dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0;
+    const dy = e.key === 'ArrowUp' ? -d : e.key === 'ArrowDown' ? d : 0;
+    if (e.key === 'Enter') { e.preventDefault(); $('save').click(); return; }
+    if (!dx && !dy) return;
+    e.preventDefault();
+    if (e.altKey) {
+      let w = clamp(crop.w + dx, 4, img.width - crop.x);
+      let h = clamp(crop.h + dy, 4, img.height - crop.y);
+      const r = ratio();
+      if (r) { if (dx) h = w / r; else w = h * r; if (crop.x + w > img.width || crop.y + h > img.height) return; }
+      crop = { ...crop, w, h };
+    } else {
+      crop = { ...crop, x: clamp(crop.x + dx, 0, img.width - crop.w), y: clamp(crop.y + dy, 0, img.height - crop.h) };
+    }
+    paint();
+  });
 
   function fitToRatio() {
     if (!img) return;
@@ -226,8 +338,8 @@ import Icon from '../components/Icon.astro';
     (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
   );
 
-  $('save').addEventListener('click', async () => {
-    if (!img) return;
+  async function render(): Promise<Blob | null> {
+    if (!img) return null;
     const out = document.createElement('canvas');
     out.width = Math.max(1, Math.round(crop.w));
     out.height = Math.max(1, Math.round(crop.h));
@@ -237,8 +349,27 @@ import Icon from '../components/Icon.astro';
       octx.fillStyle = '#fff';
       octx.fillRect(0, 0, out.width, out.height);
     }
+    if (mask !== 'none') {
+      octx.beginPath();
+      if (mask === 'circle') octx.ellipse(out.width / 2, out.height / 2, out.width / 2, out.height / 2, 0, 0, Math.PI * 2);
+      else octx.roundRect(0, 0, out.width, out.height, Math.min(out.width, out.height) * 0.12);
+      octx.clip();
+    }
     octx.drawImage(img.source, crop.x, crop.y, crop.w, crop.h, 0, 0, out.width, out.height);
-    const blob = await canvasToBlob(out, type, 0.92);
+    return canvasToBlob(out, type, 0.92);
+  }
+
+  $('copy').addEventListener('click', async () => {
+    const blob = await render();
+    if (!blob) return;
+    const ok = await copyImage(blob);
+    setStatus(status, ok ? 'success' : 'error', ok ? 'Cropped picture copied.' : 'This browser could not copy pictures. Use download instead.');
+  });
+
+  $('save').addEventListener('click', async () => {
+    if (!img) return;
+    const blob = await render();
+    const out = { width: Math.round(crop.w), height: Math.round(crop.h) };
     if (!blob) return setStatus(status, 'error', 'This browser could not save that format.');
     downloadBlob(`${name}-cropped.${extFor(blob.type)}`, blob);
     setStatus(status, 'success', `Saved ${out.width} by ${out.height} px.`);

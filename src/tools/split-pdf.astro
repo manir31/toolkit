@@ -19,12 +19,23 @@ import Icon from '../components/Icon.astro';
 
     <section class="sp-side" aria-label="Split settings">
       <div class="sp-tabs" role="tablist" aria-label="How to split">
-        <button type="button" class="sp-tab" role="tab" id="tab-range" data-tab="range" aria-selected="true" aria-controls="pane-range">Range</button>
+        <button type="button" class="sp-tab" role="tab" id="tab-cut" data-tab="cut" aria-selected="true" aria-controls="pane-cut">Visual</button>
+        <button type="button" class="sp-tab" role="tab" id="tab-range" data-tab="range" aria-selected="false" aria-controls="pane-range">Range</button>
         <button type="button" class="sp-tab" role="tab" id="tab-pages" data-tab="pages" aria-selected="false" aria-controls="pane-pages">Pages</button>
         <button type="button" class="sp-tab" role="tab" id="tab-size" data-tab="size" aria-selected="false" aria-controls="pane-size">Size</button>
       </div>
 
-      <div id="pane-range" role="tabpanel" aria-labelledby="tab-range" class="sp-pane">
+      <div id="pane-cut" role="tabpanel" aria-labelledby="tab-cut" class="sp-pane">
+        <p class="muted" style="margin:0">Press the scissors between two pages to cut there. Each colour becomes its own PDF.</p>
+        <div class="chip-row" style="margin:0">
+          <button type="button" class="chip" data-every="1">Cut every page</button>
+          <button type="button" class="chip" data-every="2">Every 2</button>
+          <button type="button" class="chip" data-every="5">Every 5</button>
+          <button type="button" class="chip" data-every="0">Clear cuts</button>
+        </div>
+      </div>
+
+      <div id="pane-range" role="tabpanel" aria-labelledby="tab-range" class="sp-pane" hidden>
         <div class="sp-seg" role="group" aria-label="Range mode">
           <button type="button" class="sp-segbtn" data-rmode="custom" aria-pressed="true">Custom</button>
           <button type="button" class="sp-segbtn" data-rmode="fixed" aria-pressed="false">Fixed</button>
@@ -57,6 +68,12 @@ import Icon from '../components/Icon.astro';
           <label class="field">Pages to keep
             <input id="ranges" class="input" type="text" inputmode="text" placeholder="For example 1-3, 5, 8-" autocomplete="off" />
           </label>
+          <div class="chip-row" style="margin:0">
+            <button type="button" class="chip" data-quick="all">All</button>
+            <button type="button" class="chip" data-quick="odd">Odd</button>
+            <button type="button" class="chip" data-quick="even">Even</button>
+            <button type="button" class="chip" data-quick="none">None</button>
+          </div>
           <p class="muted">Click pages in the preview to pick them, or type them here.</p>
           <label class="field check"><input id="merge-pages" type="checkbox" checked /> Merge the picked pages in one PDF file</label>
         </div>
@@ -78,6 +95,7 @@ import Icon from '../components/Icon.astro';
         <p class="muted">Pages are packed into files that stay under this size. A single page that is bigger than the limit becomes a file of its own.</p>
       </div>
 
+      <p class="stat-pill" id="count" aria-live="polite" style="justify-self:start"></p>
       <div class="controls">
         <button type="button" class="btn" id="go"><Icon name="scissors" size={16} />Split PDF</button>
         <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
@@ -85,6 +103,7 @@ import Icon from '../components/Icon.astro';
     </section>
   </div>
 </div>
+<div id="results" hidden style="margin-top:16px"></div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
 <style is:global>
@@ -92,7 +111,8 @@ import Icon from '../components/Icon.astro';
   @media (max-width: 860px) { .sp-layout { grid-template-columns: minmax(0, 1fr); } }
   .sp-preview { background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-lg); padding: var(--space-4); min-height: 200px; max-height: 70vh; overflow: auto; }
   .sp-side { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-  .sp-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border: 2px solid var(--ink); border-radius: var(--radius-md); overflow: hidden; background: var(--paper); }
+  .sp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--ink); border-radius: var(--radius-md); overflow: hidden; background: var(--paper); }
+  .sp-tab { padding: var(--space-2) 4px !important; }
   .sp-tab { padding: var(--space-3); font-weight: 700; background: transparent; color: var(--color-text-primary); border: 0; cursor: pointer; border-right: 2px solid var(--ink); }
   .sp-tab:last-child { border-right: 0; }
   .sp-tab[aria-selected='true'] { background: var(--color-primary-light); box-shadow: inset 0 -4px 0 var(--ink); }
@@ -122,10 +142,10 @@ import Icon from '../components/Icon.astro';
 
 <script>
   import { PDFDocument } from 'pdf-lib';
-  import { zipSync } from 'fflate';
   import type { PDFDocumentProxy } from 'pdfjs-dist';
   import { parseRanges, isPdf, openPdfJs, renderPage, closePdf } from '../scripts/pdf-utils';
-  import { setupDropzone, downloadBlob, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
+  import { setupDropzone, setStatus, clearStatus, baseName, formatBytes } from '../scripts/tool-utils';
+  import { openSource, pagesOf, createPageGrid, showResults, pdfBlob, forgetThumbs, type Source, type PageGrid } from '../scripts/pdf-workspace';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const options = $('options');
@@ -134,7 +154,7 @@ import Icon from '../components/Icon.astro';
   const MAX_BOXES = 60;
 
   type Range = { from: number; to: number; label?: string };
-  type Tab = 'range' | 'pages' | 'size';
+  type Tab = 'cut' | 'range' | 'pages' | 'size';
   type RMode = 'custom' | 'fixed' | 'marks';
   type PMode = 'all' | 'select';
   type Out = { name: string; pages: number[]; bytes?: Uint8Array };
@@ -143,7 +163,10 @@ import Icon from '../components/Icon.astro';
   let src: PDFDocument | null = null;
   let viewer: PDFDocumentProxy | null = null;
   let total = 0;
-  let tab: Tab = /pdf-extract/.test(location.pathname) ? 'pages' : 'range';
+  let tab: Tab = /pdf-extract/.test(location.pathname) ? 'pages' : 'cut';
+  let cutSrc: Source | null = null;
+  let cutGrid: PageGrid | null = null;
+  const cutHost = document.createElement('div');
   let rmode: RMode = 'custom';
   let pmode: PMode = /pdf-extract/.test(location.pathname) ? 'select' : 'all';
   let ranges: Range[] = [];
@@ -321,8 +344,39 @@ import Icon from '../components/Icon.astro';
     return out;
   }
 
+  function outCount(): string {
+    try {
+      if (tab === 'cut') return String(cutGrid ? cutGrid.groups().length : 1);
+      if (tab === 'range') {
+        if (rmode === 'custom') return ($<HTMLInputElement>('merge-ranges')).checked ? '1' : String(ranges.length);
+        if (rmode === 'fixed') return String(fixedRanges().length);
+        return String(marks?.length ?? 0);
+      }
+      if (tab === 'pages') {
+        if (pmode === 'all') return String(total);
+        const n = parseRanges(($<HTMLInputElement>('ranges')).value, total).length;
+        return ($<HTMLInputElement>('merge-pages')).checked ? (n ? '1' : '0') : String(n);
+      }
+    } catch { return '0'; }
+    return '';
+  }
+  function updateCount() {
+    const n = outCount();
+    $('count').textContent = n === '' ? 'Number of files depends on the size limit' : n === '1' ? 'Will make 1 PDF' : `Will make ${n} PDFs as a ZIP`;
+  }
+
   function refresh() {
     gen++;
+    updateCount();
+    if (tab === 'cut') {
+      previewBody.replaceChildren(cutHost);
+      if (!cutGrid) {
+        cutGrid = createPageGrid(cutHost, { sources: () => (cutSrc ? [cutSrc] : []), cuts: true, onChange: updateCount });
+      }
+      if (cutSrc && cutGrid.pages.length !== total) cutGrid.set(pagesOf(cutSrc));
+      else cutGrid.render();
+      return;
+    }
     if (tab === 'range') {
       if (rmode === 'custom') renderBoxes(ranges);
       else if (rmode === 'fixed') renderBoxes(fixedRanges());
@@ -443,7 +497,7 @@ import Icon from '../components/Icon.astro';
 
   // ---------- tabs and modes ----------
   function syncTab() {
-    (['range', 'pages', 'size'] as Tab[]).forEach((t) => {
+    (['cut', 'range', 'pages', 'size'] as Tab[]).forEach((t) => {
       $(`tab-${t}`).setAttribute('aria-selected', String(t === tab));
       $(`pane-${t}`).hidden = t !== tab;
     });
@@ -465,7 +519,27 @@ import Icon from '../components/Icon.astro';
       return;
     }
     previewBody.querySelectorAll<HTMLElement>('.sp-pick').forEach((el) => el.setAttribute('aria-pressed', String(picked.has(Number(el.dataset.page)))));
+    updateCount();
   });
+  ['merge-pages', 'merge-ranges', 'fixed-n'].forEach((id) => $(id).addEventListener('input', updateCount));
+  document.querySelectorAll<HTMLButtonElement>('[data-quick]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const q = b.dataset.quick;
+      const list = Array.from({ length: total }, (_, i) => i + 1).filter((n) => q === 'all' || (q === 'odd' && n % 2) || (q === 'even' && !(n % 2)));
+      picked = new Set(q === 'none' ? [] : list);
+      ($<HTMLInputElement>('ranges')).value = compact([...picked]);
+      refresh();
+    }),
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-every]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (!cutGrid) return;
+      const n = Number(b.dataset.every);
+      const next = new Set<number>();
+      if (n) cutGrid.pages.forEach((p, i) => { if ((i + 1) % n === 0 && i < cutGrid!.pages.length - 1) next.add(p.key); });
+      cutGrid.setCuts(next);
+    }),
+  );
 
   // ---------- opening a file ----------
   async function reset() {
@@ -475,6 +549,10 @@ import Icon from '../components/Icon.astro';
     queue = Promise.resolve();
     if (viewer) await closePdf(viewer).catch(() => {});
     viewer = null;
+    if (cutSrc) { forgetThumbs(cutSrc); await closePdf(cutSrc.js!).catch(() => {}); }
+    cutSrc = null;
+    cutGrid?.set([]);
+    $('results').hidden = true;
     src = file = null;
     marks = null;
   }
@@ -491,6 +569,7 @@ import Icon from '../components/Icon.astro';
         viewer = v;
         file = f;
         total = doc.getPageCount();
+        cutSrc = await openSource(f, 0);
         ranges = [{ from: 1, to: total }];
         picked = new Set();
         ($<HTMLInputElement>('ranges')).value = '';
@@ -531,6 +610,12 @@ import Icon from '../components/Icon.astro';
   const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
   async function plan(base: string): Promise<Out[]> {
+    if (tab === 'cut') {
+      const groups = cutGrid!.groups();
+      const digits = String(groups.length).length;
+      if (groups.length === 1) return [{ name: `${base}-copy.pdf`, pages: groups[0].map((p) => p.index + 1) }];
+      return groups.map((g, i) => ({ name: `${base}-${String(i + 1).padStart(digits, '0')}.pdf`, pages: g.map((p) => p.index + 1) }));
+    }
     if (tab === 'range') {
       if (rmode === 'custom') {
         for (const r of ranges) if (r.from > r.to || r.to > total) throw new Error('Check your ranges: each one needs a first page that is not after its last page.');
@@ -591,14 +676,8 @@ import Icon from '../components/Icon.astro';
         files[outs[i].name] = outs[i].bytes ?? (await extract(outs[i].pages));
         await tick();
       }
-      if (outs.length === 1) {
-        downloadBlob(outs[0].name, new Blob([files[outs[0].name] as BlobPart], { type: 'application/pdf' }));
-        setStatus(status, 'success', `Saved ${outs[0].pages.length} page${outs[0].pages.length === 1 ? '' : 's'} as ${outs[0].name}.${note}`);
-      } else {
-        const zip = zipSync(files, { level: 0 });
-        downloadBlob(`${base}-split.zip`, new Blob([zip as BlobPart], { type: 'application/zip' }));
-        setStatus(status, 'success', `Made ${outs.length} PDF files in ${base}-split.zip.${note}`);
-      }
+      showResults($('results'), outs.map((o) => ({ name: o.name, blob: pdfBlob(files[o.name]) })), { zipName: `${base}-split.zip` });
+      setStatus(status, 'success', outs.length === 1 ? `Made ${outs[0].name} with ${outs[0].pages.length} page${outs[0].pages.length === 1 ? '' : 's'}.${note}` : `Made ${outs.length} PDF files.${note}`);
     } catch (err) {
       setStatus(status, 'error', (err as Error).message);
     }

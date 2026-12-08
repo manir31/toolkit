@@ -2,76 +2,250 @@
 import Icon from '../components/Icon.astro';
 ---
 
-<div class="panel recorder">
-  <div class="rec-time" id="time" aria-live="off">00:00</div>
-  <div class="controls">
-    <button type="button" class="btn" id="start"><Icon name="mic" size={16} />Start recording</button>
-    <button type="button" class="btn btn-secondary" id="stop" disabled><Icon name="square" size={16} />Stop</button>
+<div class="ws-split">
+  <div class="ws-main">
+    <div class="run-box" style="gap:12px">
+      <div class="run-line">
+        <span class="rec-dot" id="dot" aria-hidden="true"></span>
+        <span class="big-timer" id="time" role="timer" aria-live="off">00:00.00</span>
+        <span class="stat-pill" id="state">Ready</span>
+        <span class="grow stat-pill" id="clip" hidden>Too loud, move back a little</span>
+      </div>
+      <div class="vu" aria-hidden="true"><i id="vu"></i></div>
+      <canvas id="scope" class="timeline" style="height:96px;width:100%;display:block" aria-hidden="true"></canvas>
+      <div class="controls" style="margin:0">
+        <button type="button" class="btn" id="start"><Icon name="mic" size={16} />Start recording</button>
+        <button type="button" class="btn btn-secondary" id="pause" disabled><Icon name="pause" size={16} /><span>Pause</span></button>
+        <button type="button" class="btn btn-secondary" id="stop" disabled><Icon name="square" size={16} />Stop</button>
+        <button type="button" class="btn btn-ghost" id="discard" disabled><Icon name="trash-2" size={16} />Discard</button>
+      </div>
+    </div>
+    <div id="edit" hidden>
+      <audio id="player" class="media-player" controls></audio>
+      <div id="tl-host" style="margin-top:8px"></div>
+      <div class="ws-toolbar" style="margin-top:8px">
+        <button type="button" class="btn btn-secondary btn-sm" id="auto">Trim silence at the ends</button>
+        <span class="kbd-hint">Drag the yellow handles to cut dead air before you save.</span>
+      </div>
+      <div id="results" hidden style="margin-top:12px"></div>
+    </div>
   </div>
-  <p class="muted">Your browser will ask to use the microphone. The recording stays on this device.</p>
+  <aside class="ws-side" aria-label="Recorder settings">
+    <h2>Microphone</h2>
+    <label class="field">Use
+      <select id="device" class="select"><option value="">Default microphone</option></select>
+    </label>
+    <label class="check"><input type="checkbox" id="clean" checked /> Reduce background noise and echo</label>
+    <h2>Save as</h2>
+    <div class="seg" role="group" aria-label="File type" id="fmt">
+      <button type="button" data-f="mp3" aria-pressed="true">MP3</button>
+      <button type="button" data-f="wav" aria-pressed="false">WAV</button>
+    </div>
+    <button type="button" class="btn" id="save" disabled><Icon name="download" size={16} />Save recording</button>
+    <p class="muted" style="margin:0">Your browser asks to use the microphone. The recording stays on this device.</p>
+  </aside>
 </div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 
-<div id="result" class="result-card" hidden>
-  <audio id="player" controls></audio>
-  <div class="file-info"><b id="result-name"></b><span class="muted" id="result-meta"></span></div>
-  <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download recording</button>
-</div>
-
 <script>
-  import { downloadBlob, formatBytes, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { decodeAudio, shapeAudio, silenceBounds, createTimeline, confine, fmtClock, type Timeline } from '../scripts/media-workspace';
+  import { showResults } from '../scripts/pdf-workspace';
+  import { encodeMp3, encodeWav } from '../scripts/audio-utils';
+  import { setStatus, clearStatus, formatBytes } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const status = $('status');
-  let rec: MediaRecorder | null = null;
+  const player = $<HTMLAudioElement>('player');
+  const scope = $<HTMLCanvasElement>('scope');
   let stream: MediaStream | null = null;
+  let rec: MediaRecorder | null = null;
+  let ac: AudioContext | null = null;
+  let analyser: AnalyserNode | null = null;
   let chunks: Blob[] = [];
-  let timer = 0;
-  let began = 0;
-  let blob: Blob | null = null;
+  let elapsed = 0;
+  let since = 0;
+  let raf = 0;
+  let clipUntil = 0;
+  let buf: AudioBuffer | null = null;
+  let tl: Timeline | null = null;
   let url = '';
-  let ext = 'webm';
+  let fmt = 'mp3';
+  const history: number[] = [];
 
-  const tick = () => {
-    const s = Math.floor((Date.now() - began) / 1000);
-    $('time').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  document.querySelectorAll<HTMLButtonElement>('#fmt [data-f]').forEach((b) =>
+    b.addEventListener('click', () => {
+      fmt = b.dataset.f!;
+      document.querySelectorAll('#fmt [data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }),
+  );
+
+  async function listDevices() {
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const sel = $<HTMLSelectElement>('device');
+      const keep = sel.value;
+      sel.replaceChildren(new Option('Default microphone', ''));
+      all.filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default').forEach((d, i) => sel.append(new Option(d.label || `Microphone ${i + 1}`, d.deviceId)));
+      sel.value = keep;
+    } catch {}
+  }
+  if (navigator.mediaDevices?.enumerateDevices) listDevices();
+
+  const setState = (s: string, live = false) => {
+    $('state').textContent = s;
+    $('dot').dataset.live = live ? 'on' : 'off';
   };
+  const now = () => elapsed + (rec?.state === 'recording' ? performance.now() - since : 0);
+
+  function loop() {
+    raf = requestAnimationFrame(loop);
+    $('time').textContent = fmtClock(now() / 1000);
+    if (!analyser) return;
+    const data = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(data);
+    let peak = 0;
+    for (const v of data) peak = Math.max(peak, Math.abs(v));
+    if (peak > 0.98) clipUntil = performance.now() + 1500;
+    $('clip').hidden = performance.now() > clipUntil;
+    $('vu').style.width = `${Math.min(100, peak * 100)}%`;
+    $('vu').style.setProperty('--vu-w', `${100 / Math.max(0.01, Math.min(1, peak))}%`);
+    if (rec?.state === 'recording') history.push(peak);
+    // Scrolling waveform of the last few seconds.
+    const dpr = devicePixelRatio || 1;
+    const w = scope.clientWidth * dpr;
+    const h = scope.clientHeight * dpr;
+    if (scope.width !== w) scope.width = w;
+    if (scope.height !== h) scope.height = h;
+    const g = scope.getContext('2d')!;
+    g.fillStyle = '#1b1a25';
+    g.fillRect(0, 0, w, h);
+    const n = Math.floor(w / 3);
+    const part = history.slice(-n);
+    part.forEach((v, i) => {
+      const bh = Math.max(1, v * h * 0.95);
+      g.fillStyle = v > 0.98 ? '#ff6b6b' : v > 0.7 ? '#ffc940' : '#9be8a6';
+      g.fillRect(i * 3, (h - bh) / 2, 2, bh);
+    });
+  }
 
   $('start').addEventListener('click', async () => {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') return setStatus(status, 'error', 'This browser cannot record audio.');
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const id = $<HTMLSelectElement>('device').value;
+      const clean = $<HTMLInputElement>('clean').checked;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: id ? { exact: id } : undefined, noiseSuppression: clean, echoCancellation: clean, autoGainControl: clean } });
     } catch {
-      return setStatus(status, 'error', 'The microphone is blocked or missing. Allow it in the address bar and try again.');
+      return setStatus(status, 'error', 'The microphone could not be used. Allow it in your browser and try again.');
     }
+    listDevices();
+    ac = new AudioContext();
+    analyser = ac.createAnalyser();
+    analyser.fftSize = 2048;
+    ac.createMediaStreamSource(stream).connect(analyser);
     chunks = [];
+    history.length = 0;
+    elapsed = 0;
     rec = new MediaRecorder(stream);
-    ext = /mp4|aac/.test(rec.mimeType) ? 'm4a' : /ogg/.test(rec.mimeType) ? 'ogg' : 'webm';
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => {
-      clearInterval(timer);
-      stream?.getTracks().forEach((t) => t.stop());
-      blob = new Blob(chunks, { type: rec?.mimeType || 'audio/webm' });
-      if (url) URL.revokeObjectURL(url);
-      url = URL.createObjectURL(blob);
-      $<HTMLAudioElement>('player').src = url;
-      $('result-name').textContent = `recording.${ext}`;
-      $('result-meta').textContent = formatBytes(blob.size);
-      $('result').hidden = false;
-      $<HTMLButtonElement>('start').disabled = false;
-      $<HTMLButtonElement>('stop').disabled = true;
-      setStatus(status, 'success', 'Recording saved. Listen to it, then download.');
-    };
-    rec.start();
-    began = Date.now();
-    tick();
-    timer = window.setInterval(tick, 500);
-    $('result').hidden = true;
-    clearStatus(status);
+    rec.onstop = finish;
+    rec.start(500);
+    since = performance.now();
+    setState('Recording', true);
     $<HTMLButtonElement>('start').disabled = true;
-    $<HTMLButtonElement>('stop').disabled = false;
-    setStatus(status, 'info', 'Recording...');
+    $<HTMLButtonElement>('pause').disabled = $<HTMLButtonElement>('stop').disabled = $<HTMLButtonElement>('discard').disabled = false;
+    $('edit').hidden = true;
+    clearStatus(status);
+    cancelAnimationFrame(raf);
+    loop();
   });
-  $('stop').addEventListener('click', () => rec?.state === 'recording' && rec.stop());
-  $('download').addEventListener('click', () => blob && downloadBlob(`recording.${ext}`, blob));
+
+  $('pause').addEventListener('click', () => {
+    if (!rec) return;
+    const label = $('pause').querySelector('span')!;
+    if (rec.state === 'recording') {
+      elapsed += performance.now() - since;
+      rec.pause();
+      setState('Paused');
+      label.textContent = 'Resume';
+    } else if (rec.state === 'paused') {
+      rec.resume();
+      since = performance.now();
+      setState('Recording', true);
+      label.textContent = 'Pause';
+    }
+  });
+
+  const stopAll = () => {
+    stream?.getTracks().forEach((t) => t.stop());
+    stream = null;
+    ac?.close();
+    ac = null;
+    analyser = null;
+    $<HTMLButtonElement>('start').disabled = false;
+    $<HTMLButtonElement>('pause').disabled = $<HTMLButtonElement>('stop').disabled = true;
+    $('pause').querySelector('span')!.textContent = 'Pause';
+  };
+  $('stop').addEventListener('click', () => {
+    if (rec && rec.state !== 'inactive') {
+      if (rec.state === 'recording') elapsed += performance.now() - since;
+      rec.stop();
+    }
+    stopAll();
+    setState('Stopped');
+  });
+  $('discard').addEventListener('click', () => {
+    if (rec && rec.state !== 'inactive') { rec.onstop = null; rec.stop(); }
+    stopAll();
+    chunks = [];
+    buf = null;
+    tl?.destroy();
+    tl = null;
+    $('edit').hidden = true;
+    $<HTMLButtonElement>('save').disabled = $<HTMLButtonElement>('discard').disabled = true;
+    elapsed = 0;
+    history.length = 0;
+    setState('Ready');
+    setStatus(status, 'info', 'Recording thrown away.');
+  });
+
+  async function finish() {
+    const blob = new Blob(chunks, { type: rec?.mimeType || 'audio/webm' });
+    try {
+      buf = await decodeAudio(new File([blob], 'recording.webm', { type: blob.type }));
+    } catch {
+      return setStatus(status, 'error', 'The recording could not be read back. Try again.');
+    }
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    player.src = url;
+    tl?.destroy();
+    tl = createTimeline($('tl-host'), { duration: buf.duration, media: player });
+    tl.waveform(buf);
+    confine(player, tl, () => false);
+    $('edit').hidden = false;
+    $('results').hidden = true;
+    $<HTMLButtonElement>('save').disabled = false;
+    setStatus(status, 'success', `Recorded ${fmtClock(buf.duration)}. Trim it if you like, then save.`);
+  }
+
+  $('auto').addEventListener('click', () => {
+    if (!buf || !tl) return;
+    const [s, e] = silenceBounds(buf);
+    tl.set(s, e);
+    setStatus(status, 'info', `Kept ${fmtClock(s)} to ${fmtClock(e)}.`);
+  });
+
+  $('save').addEventListener('click', async () => {
+    if (!buf || !tl) return;
+    const part = shapeAudio(buf, { start: tl.start, end: tl.end });
+    const blob = fmt === 'mp3' ? await encodeMp3(part, 128) : encodeWav(part);
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+    const name = `recording-${stamp}.${fmt}`;
+    showResults($('results'), [{ name, blob }], { zipName: 'recording.zip', next: [{ slug: 'audio-trimmer', label: 'Open in Audio Cutter' }, { slug: 'audio-normalizer', label: 'Even out volume' }] });
+    $('results').querySelector<HTMLButtonElement>('[aria-label^="Download"]')?.click();
+    setStatus(status, 'success', `Saved ${name} (${formatBytes(blob.size)}).`);
+  });
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement || e.target instanceof HTMLSelectElement) return;
+    if (!$('edit').hidden) { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+  });
 </script>
