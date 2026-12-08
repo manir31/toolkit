@@ -1,70 +1,122 @@
 ---
+import SliderField from '../components/SliderField.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <label class="field">Units<select id="u" class="select" style="width: 100%"><option value="m">Metric (cm, kg)</option><option value="i">Imperial (inches, pounds)</option></select></label>
-    <label class="field">Height<input id="h" class="input" type="number" min="1" step="any" inputmode="decimal" value="170" /></label>
-    <label class="field">Weight<input id="w" class="input" type="number" min="1" step="any" inputmode="decimal" value="68" /></label>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="uw">
+  <div class="uw-controls">
+    <div class="seg" role="group" aria-label="Units" style="justify-self:start">
+      <button type="button" data-units="metric" aria-pressed="true">Metric (cm, kg)</button>
+      <button type="button" data-units="us" aria-pressed="false">US (ft, in, lb)</button>
+    </div>
+    <div id="metric" class="uw-controls">
+      <SliderField id="cm" label="Height (cm)" value={170} min={100} max={230} step={1} />
+      <SliderField id="kg" label="Weight (kg)" value={70} min={20} max={250} step={0.5} />
+    </div>
+    <div id="us" class="uw-controls" hidden>
+      <div class="field-grid" style="margin-top:0">
+        <SliderField id="ft" label="Feet" value={5} min={3} max={7} step={1} />
+        <SliderField id="in" label="Inches" value={7} min={0} max={11} step={1} />
+      </div>
+      <SliderField id="lb" label="Weight (lb)" value={154} min={44} max={550} step={1} />
+    </div>
+    <p class="muted" style="font-size:var(--text-body-sm)">BMI is a quick screening number for adults. It does not measure body fat directly and does not suit children, athletes or pregnancy. Talk to a doctor about your health.</p>
   </div>
-  <div class="panel">
-    <div class="stat-grid two" id="results" aria-live="polite"></div>
+
+  <div class="uw-result" aria-live="polite">
+    <div class="result-hero">
+      <span class="label">Your BMI</span>
+      <span class="big" id="bmi">0</span>
+      <span class="sub" id="cat">Category</span>
+      <div class="gauge">
+        <div class="gauge-wrap">
+          <div class="gauge-track" id="track">
+            <span style="width:14%;background:#7cc7ff" title="Underweight"></span>
+            <span style="width:26%;background:#7ddc9a" title="Healthy"></span>
+            <span style="width:20%;background:#ffe14d" title="Overweight"></span>
+            <span style="width:20%;background:#ffb36b" title="Obese class 1"></span>
+            <span style="width:20%;background:#ff8a8a" title="Obese class 2 and above"></span>
+          </div>
+          <span class="gauge-pin" id="pin" style="left:0%"></span>
+        </div>
+        <div class="gauge-labels" aria-hidden="true">
+          <span style="width:14%">Under</span><span style="width:26%">Healthy</span><span style="width:20%">Over</span><span style="width:20%">Obese 1</span><span style="width:20%">Obese 2+</span>
+        </div>
+      </div>
+    </div>
+    <div class="kv">
+      <div><b id="range">0</b><span>Healthy weight for your height</span></div>
+      <div><b id="delta">0</b><span id="delta-label">To reach the healthy range</span></div>
+    </div>
+    <details class="acc">
+      <summary>More numbers</summary>
+      <div class="kv">
+        <div><b id="prime">0</b><span>BMI Prime (BMI ÷ 25)</span></div>
+        <div><b id="ponderal">0</b><span>Ponderal index (kg/m³)</span></div>
+        <div><b id="newbmi">0</b><span>New BMI (Oxford formula)</span></div>
+      </div>
+    </details>
   </div>
 </div>
 
 <script>
-  import { setStatus, clearStatus } from '../scripts/tool-utils';
-
+  import { bindSliders } from '../scripts/finance';
+  import { load, save, pills } from '../scripts/utility';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const status = $('status');
-  const ids = ["u", "h", "w"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
+  const n = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
+  let units = 'metric';
 
-  function compute(v: Record<string, any>): Row[] {
-    const { u, h, w } = v;
-    const kg = u === 'm' ? w : w * 0.45359237;
-    const m = u === 'm' ? h / 100 : h * 0.0254;
-    if (m <= 0 || kg <= 0) throw new Error('Height and weight must be above zero.');
-    const bmi = kg / (m * m);
-    const range = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Healthy range' : bmi < 30 ? 'Overweight' : 'Obese';
-    return [['Your BMI', fmt(bmi, 1), true], ['Range', range], ['Healthy weight for this height', `${fmt(18.5 * m * m, 1)} to ${fmt(24.9 * m * m, 1)} kg`]];
-  }
+  const set = (id: string, v: number) => {
+    const el = $<HTMLInputElement>(id);
+    el.value = String(v);
+    el.closest('[data-slider]')!.querySelector<HTMLInputElement>('input[type=range]')!.value = String(v);
+  };
+  const metric = () => (units === 'metric' ? { cm: n('cm'), kg: n('kg') } : { cm: (n('ft') * 12 + (n('in') || 0)) * 2.54, kg: n('lb') * 0.45359237 });
+  const CATS: [number, string][] = [[18.5, 'Underweight'], [25, 'Healthy weight'], [30, 'Overweight'], [35, 'Obese, class 1'], [40, 'Obese, class 2'], [Infinity, 'Obese, class 3']];
 
-  function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
-        const s = document.createElement('span');
-        s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
+  function update() {
+    const { cm, kg } = metric();
+    const m = cm / 100;
+    if (!(m > 0.5) || !(kg > 5)) {
+      $('bmi').textContent = '—';
+      $('cat').textContent = 'Enter your height and weight';
+      return;
     }
+    const bmi = kg / (m * m);
+    $('bmi').textContent = bmi.toFixed(1);
+    $('cat').textContent = CATS.find(([max]) => bmi < max)![1];
+    // Gauge spans BMI 15 to 40: 15 to 18.5 is 14%, 18.5 to 25 is 26%, then 20% per 5 points.
+    const pos = bmi < 18.5 ? ((bmi - 15) / 3.5) * 14 : bmi < 25 ? 14 + ((bmi - 18.5) / 6.5) * 26 : 40 + ((bmi - 25) / 15) * 60;
+    $('pin').style.left = `${Math.min(99, Math.max(1, pos))}%`;
+    const lo = 18.5 * m * m, hi = 24.9 * m * m;
+    const w = (x: number) => (units === 'metric' ? `${x.toFixed(1)} kg` : `${(x / 0.45359237).toFixed(0)} lb`);
+    $('range').textContent = `${w(lo)} to ${w(hi)}`;
+    if (kg < lo) { $('delta').textContent = `+${w(lo - kg)}`; $('delta-label').textContent = 'To gain to reach the healthy range'; }
+    else if (kg > hi) { $('delta').textContent = `−${w(kg - hi)}`; $('delta-label').textContent = 'To lose to reach the healthy range'; }
+    else { $('delta').textContent = 'In range'; $('delta-label').textContent = 'You are in the healthy range'; }
+    $('prime').textContent = (bmi / 25).toFixed(2);
+    $('ponderal').textContent = (kg / m ** 3).toFixed(1);
+    $('newbmi').textContent = ((1.3 * kg) / m ** 2.5).toFixed(1);
+    save('bmi', { units, cm, kg });
   }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
-    });
-    el.addEventListener('change', render);
+
+  const pickUnits = pills(document, 'units', (u) => {
+    const cur = metric();
+    units = u;
+    $('metric').hidden = u !== 'metric';
+    $('us').hidden = u === 'metric';
+    if (u === 'metric') { set('cm', Math.round(cur.cm)); set('kg', Math.round(cur.kg * 2) / 2); }
+    else {
+      const inches = Math.round(cur.cm / 2.54);
+      set('ft', Math.floor(inches / 12)); set('in', inches % 12); set('lb', Math.round(cur.kg / 0.45359237));
+    }
+    update();
   });
-  render();
+  bindSliders(document, update);
+  const saved = load<{ units: string; cm: number; kg: number } | null>('bmi', null);
+  if (saved) {
+    set('cm', Math.round(saved.cm));
+    set('kg', Math.round(saved.kg * 2) / 2);
+    if (saved.units === 'us') pickUnits('us');
+  }
+  update();
 </script>

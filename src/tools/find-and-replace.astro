@@ -2,97 +2,150 @@
 import Icon from '../components/Icon.astro';
 ---
 
-<div class="field-grid">
-  <label class="field">Find
-    <input id="find" class="input" type="text" value="cat" placeholder="" autocomplete="off" spellcheck="false" />
-  </label>
-  <label class="field">Replace with
-    <input id="rep" class="input" type="text" value="dog" placeholder="" autocomplete="off" spellcheck="false" />
-  </label>
-  <label class="field check"><input id="cs" type="checkbox" /> Match capital letters</label>
-  <label class="field check"><input id="rx" type="checkbox" /> Use a pattern (regular expression)</label>
-</div>
-<div class="split">
+<div class="wb" id="wb">
+  <div class="wb-find" role="search" aria-label="Find and replace">
+    <label class="sr-only" for="find">Find</label>
+    <input id="find" class="input" type="text" value="" placeholder="Find" autocomplete="off" spellcheck="false" />
+    <label class="sr-only" for="rep">Replace with</label>
+    <input id="rep" class="input" type="text" value="" placeholder="Replace with" autocomplete="off" spellcheck="false" />
+    <span class="wb-count" id="count" aria-live="polite">0 matches</span>
+  </div>
+  <div class="wb-bar">
+    <button type="button" class="pill" id="cs" aria-pressed="false" title="Match capital letters"><span class="k">Aa</span>Match case</button>
+    <button type="button" class="pill" id="ww" aria-pressed="false" title="Whole words only"><span class="k">ab</span>Whole word</button>
+    <button type="button" class="pill" id="rx" aria-pressed="false" title="Use a regular expression"><span class="k">.*</span>Regex</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="prev" aria-label="Previous match">Previous</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="next" aria-label="Next match">Next</button>
+    <div class="panel-actions grow">
+      <button type="button" class="btn btn-secondary btn-sm" id="one">Replace</button>
+      <button type="button" class="btn btn-sm" id="all"><Icon name="replace" size={16} />Replace all</button>
+    </div>
+  </div>
+
   <div class="panel">
     <div class="panel-head">
-      <label for="input">Text</label>
+      <label for="input">Your text</label>
       <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="example"><Icon name="sparkles" size={16} />Sample</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="redo"><Icon name="redo-2" size={16} />Redo</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
         <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
       </div>
     </div>
-    <textarea id="input" class="textarea prose" placeholder="Type or paste here" spellcheck="false"></textarea>
-  </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">Output</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
-      </div>
+    <div class="hl drop-text" id="hl">
+      <div class="hl-back" id="back" aria-hidden="true"></div>
+      <textarea id="input" class="textarea" rows="14" placeholder="Type or paste here. Matches are highlighted as you type in Find." spellcheck="false"></textarea>
     </div>
-    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+    <p class="muted" id="preview" style="font-size:var(--text-body-sm)"></p>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
 </div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
   import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { TextHistory, autosave, buildFind, findRanges, linkScroll, paintHighlights, textFileDrop, toast, fmt } from '../scripts/text-workbench';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const input = $<HTMLTextAreaElement>('input');
-  const output = $<HTMLTextAreaElement>('output');
+  const find = $<HTMLInputElement>('find');
+  const rep = $<HTMLInputElement>('rep');
+  const back = $('back');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const on = (id: string) => $(id).getAttribute('aria-pressed') === 'true';
+  let ranges: [number, number][] = [];
+  let cur = -1;
 
-  async function transform(text: string): Promise<string> {
-    const f = val('find');
-    if (!f) return text;
-    const flags = chk('cs') ? 'g' : 'gi';
-    const re = new RegExp(chk('rx') ? f : f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
-    return text.replace(re, val('rep'));
+  function regex() {
+    return buildFind(find.value, { regex: on('rx'), caseSensitive: on('cs'), wholeWord: on('ww') });
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+  function run() {
+    clearStatus(status);
+    const re = regex();
+    if (typeof re === 'string') {
+      ranges = [];
+      $('count').textContent = 'Bad pattern';
+      setStatus(status, 'error', `That pattern does not work: ${re}`);
+      back.textContent = '';
+      return;
     }
+    ranges = re ? findRanges(input.value, re) : [];
+    if (cur >= ranges.length) cur = ranges.length - 1;
+    $('count').textContent = ranges.length ? (cur >= 0 ? `${cur + 1} of ${fmt(ranges.length)}` : `${fmt(ranges.length)} match${ranges.length > 1 ? 'es' : ''}`) : '0 matches';
+    paintHighlights(back, input.value, ranges.map(([s, e], i) => [s, e, i === cur ? 'cur' : undefined]));
+    // Preview of the first replacement
+    if (re && ranges.length) {
+      const [s, e] = ranges[Math.max(cur, 0)];
+      const one = input.value.slice(s, e).replace(new RegExp(re.source, re.flags.replace('g', '')), on('rx') ? rep.value : rep.value.replace(/\$/g, '$$$$'));
+      $('preview').textContent = `Preview: “${input.value.slice(s, e)}” becomes “${one}”`;
+    } else $('preview').textContent = '';
   }
 
-  input.addEventListener('input', update);
-  ['find', 'rep', 'cs', 'rx'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
-  });
-  $('example')!.addEventListener('click', () => {
-    input.value = "The cat sat on the mat. The cat is happy.";
-    update();
-  });
-  $('copy').addEventListener('click', () => copyText(output.value, status));
-  $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('replaced.txt', output.value);
-  });
-  $('clear').addEventListener('click', () => {
-    input.value = '';
-    update();
+  function go(step: number) {
+    if (!ranges.length) return;
+    cur = (cur + step + ranges.length) % ranges.length;
+    const [s, e] = ranges[cur];
     input.focus();
+    input.setSelectionRange(s, e);
+    // Scroll the match into view by measuring line position
+    const line = input.value.slice(0, s).split('\n').length;
+    input.scrollTop = Math.max(0, (line - 4) * 25);
+    run();
+  }
+
+  const history = new TextHistory(input, run, $('undo'), $('redo'));
+  autosave('find-and-replace', input, () => history.push(input.value));
+  linkScroll(input, back);
+  textFileDrop($('hl'), (t) => history.set(t));
+
+  input.addEventListener('input', run);
+  find.addEventListener('input', () => { cur = -1; run(); });
+  rep.addEventListener('input', run);
+  find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } });
+  ['cs', 'ww', 'rx'].forEach((id) =>
+    $(id).addEventListener('click', () => {
+      $(id).setAttribute('aria-pressed', String(!on(id)));
+      run();
+    }),
+  );
+  $('next').addEventListener('click', () => go(1));
+  $('prev').addEventListener('click', () => go(-1));
+
+  $('all').addEventListener('click', () => {
+    const re = regex();
+    if (!re || typeof re === 'string' || !ranges.length) return setStatus(status, 'error', 'Nothing matches yet. Type what to find.');
+    const n = ranges.length;
+    const before = input.value;
+    history.set(input.value.replace(re, on('rx') ? rep.value : () => rep.value));
+    cur = -1;
+    run();
+    toast(`Replaced ${fmt(n)} match${n > 1 ? 'es' : ''}.`, () => history.set(before));
   });
-  update();
+  $('one').addEventListener('click', () => {
+    const re = regex();
+    if (!re || typeof re === 'string' || !ranges.length) return;
+    const i = Math.max(cur, 0);
+    const [s, e] = ranges[i];
+    const piece = input.value.slice(s, e).replace(new RegExp(re.source, re.flags.replace('g', '')), on('rx') ? rep.value : () => rep.value);
+    history.set(input.value.slice(0, s) + piece + input.value.slice(e));
+    cur = i - 1;
+    run();
+    go(1);
+  });
+
+  $('example').addEventListener('click', () => {
+    history.set('The cat sat on the mat. A cat is not a dog.\nCats like boxes. The category list has 3 cats and 12 dogs.');
+    find.value = 'cat';
+    rep.value = 'dog';
+    run();
+  });
+  $('clear').addEventListener('click', () => { history.set(''); input.focus(); });
+  $('copy').addEventListener('click', () => copyText(input.value, status));
+  $('download').addEventListener('click', () => {
+    if (!input.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('replaced-text.txt', input.value);
+  });
+  run();
 </script>

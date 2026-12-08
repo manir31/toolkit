@@ -2,75 +2,112 @@
 import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <div class="panel-head"><h2>From</h2></div>
-    <label class="field">Your business or name<input id="from-name" class="input" type="text" autocomplete="organization" /></label>
-    <label class="field">Address and contact<textarea id="from-info" class="textarea" style="min-height: 80px" autocomplete="off"></textarea></label>
-  </div>
-  <div class="panel">
-    <div class="panel-head"><h2 id="bill-title">Bill to</h2></div>
-    <label class="field">Client name<input id="to-name" class="input" type="text" /></label>
-    <label class="field">Client address<textarea id="to-info" class="textarea" style="min-height: 80px"></textarea></label>
-  </div>
-</div>
-
-<div class="field-grid three" style="margin-top: var(--space-4)">
-  <label class="field"><span id="number-label">Invoice number</span><input id="number" class="input" type="text" value="INV-001" /></label>
-  <label class="field"><span id="issued-label">Issue date</span><input id="issued" class="input" type="date" /></label>
-  <label class="field"><span id="due-label">Due date</span><input id="due" class="input" type="date" /></label>
-</div>
-<div class="field-grid three">
-  <label class="field">Currency
-    <select id="currency" class="select" style="width: 100%">
-      <option value="USD">US dollar (USD)</option>
-      <option value="EUR">Euro (EUR)</option>
-      <option value="GBP">British pound (GBP)</option>
-      <option value="INR">Indian rupee (INR)</option>
-      <option value="CAD">Canadian dollar (CAD)</option>
-      <option value="AUD">Australian dollar (AUD)</option>
-      <option value="JPY">Japanese yen (JPY)</option>
-      <option value="AED">UAE dirham (AED)</option>
-      <option value="SGD">Singapore dollar (SGD)</option>
-    </select>
-  </label>
-  <label class="field">Tax rate (%)<input id="tax" class="input" type="number" min="0" max="100" step="any" value="0" inputmode="decimal" /></label>
-  <label class="field">Discount (%)<input id="discount" class="input" type="number" min="0" max="100" step="any" value="0" inputmode="decimal" /></label>
-</div>
-
-<div class="panel" style="margin-top: var(--space-4)">
-  <div class="panel-head">
-    <h2>Items</h2>
-    <button type="button" class="btn btn-secondary btn-sm" id="add"><Icon name="plus" size={16} />Add item</button>
-  </div>
-  <div id="items" class="item-list"></div>
-</div>
-
-<div class="split" style="margin-top: var(--space-4)">
-  <label class="field">Notes or payment details<textarea id="notes" class="textarea" style="min-height: 110px" placeholder="Bank details, payment terms, thank you note"></textarea></label>
-  <div class="panel">
-    <div class="totals">
-      <div><span>Subtotal</span><b id="subtotal">0</b></div>
-      <div id="discount-row"><span>Discount</span><b id="discount-total">0</b></div>
-      <div><span>Tax</span><b id="tax-total">0</b></div>
-      <div class="grand"><span>Total</span><b id="total">0</b></div>
+<div class="inv">
+  <div class="inv-form">
+    <div class="wb-card">
+      <h2>Look</h2>
+      <div class="pill-row">
+        <div class="seg" role="group" aria-label="Template">
+          <button type="button" data-tpl="minimal" aria-pressed="true">Minimal</button>
+          <button type="button" data-tpl="modern" aria-pressed="false">Modern</button>
+          <button type="button" data-tpl="classic" aria-pressed="false">Classic</button>
+        </div>
+        <div class="seg" role="group" aria-label="Paper size">
+          <button type="button" data-size="a4" aria-pressed="true">A4</button>
+          <button type="button" data-size="letter" aria-pressed="false">Letter</button>
+        </div>
+        <label class="field inline">Accent<input id="accent" type="color" class="color-input small" value="#7c5cf0" /></label>
+      </div>
+      <div class="logo-drop" id="logo-zone">
+        <label class="btn btn-secondary btn-sm file-btn"><Icon name="image-plus" size={16} />Add logo<input type="file" class="dz-input" id="logo" accept="image/png,image/jpeg" /></label>
+        <img id="logo-img" alt="Your logo" hidden />
+        <button type="button" class="btn btn-ghost btn-sm" id="logo-clear" hidden>Remove logo</button>
+        <span class="muted" style="font-size:var(--text-caption)">PNG or JPG. Drop it here.</span>
+      </div>
     </div>
-    <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download PDF</button>
-    <p class="muted">The PDF is made on your device. It supports Latin letters, so accents work but other alphabets will show as question marks.</p>
+
+    <div class="wb-card">
+      <div class="panel-head"><h2>From</h2><span class="muted" style="font-size:var(--text-caption)">Saved in this browser</span></div>
+      <label class="field">Your business or name<input id="from-name" class="input" type="text" autocomplete="organization" /></label>
+      <label class="field">Address and contact<textarea id="from-info" class="textarea" style="min-height: 72px" autocomplete="off"></textarea></label>
+    </div>
+    <div class="wb-card">
+      <div class="panel-head">
+        <h2 id="bill-title">Bill to</h2>
+        <label class="field inline" id="recent-wrap" hidden>Recent<select id="recent" class="select"><option value="">Pick a client</option></select></label>
+      </div>
+      <label class="field">Client name<input id="to-name" class="input" type="text" /></label>
+      <label class="field">Client address<textarea id="to-info" class="textarea" style="min-height: 72px"></textarea></label>
+    </div>
+
+    <div class="wb-card">
+      <div class="field-grid three" style="margin-top:0">
+        <label class="field"><span id="number-label">Invoice number</span><input id="number" class="input" type="text" value="INV-001" /></label>
+        <label class="field"><span id="issued-label">Issue date</span><input id="issued" class="input" type="date" /></label>
+        <label class="field" id="due-wrap"><span id="due-label">Due date</span><input id="due" class="input" type="date" /></label>
+      </div>
+      <div class="field-grid three">
+        <label class="field">Currency<select id="currency" class="select"></select></label>
+        <label class="field">Tax
+          <select id="tax-kind" class="select">
+            <option value="">No tax</option>
+            <option value="GST">GST</option>
+            <option value="VAT">VAT</option>
+            <option value="Sales tax">Sales tax</option>
+            <option value="Tax">Other tax</option>
+          </select>
+        </label>
+        <label class="field">Tax rate (%)<input id="tax" class="input" type="number" min="0" max="100" step="any" value="0" inputmode="decimal" /></label>
+      </div>
+      <div class="field-grid">
+        <label class="field">Discount (%)<input id="discount" class="input" type="number" min="0" max="100" step="any" value="0" inputmode="decimal" /></label>
+      </div>
+    </div>
+
+    <div class="wb-card">
+      <div class="panel-head">
+        <h2>Items</h2>
+        <button type="button" class="btn btn-secondary btn-sm" id="add"><Icon name="plus" size={16} />Add item</button>
+      </div>
+      <div id="items" class="inv-items"></div>
+    </div>
+
+    <div class="wb-card">
+      <label class="field">Notes or payment details<textarea id="notes" class="textarea" style="min-height: 90px" placeholder="Bank details, payment terms, thank you note"></textarea></label>
+    </div>
+  </div>
+
+  <div class="inv-paper-wrap">
+    <div class="inv-paper" id="paper" data-tpl="minimal" data-size="a4" aria-hidden="true"></div>
+    <div class="fin-hero" style="padding:var(--space-4)">
+      <span class="label">Total</span>
+      <span class="big" id="total" style="font-size:32px">0</span>
+    </div>
+    <div class="export-bar">
+      <button type="button" class="btn" id="download"><Icon name="download" size={16} />Download PDF</button>
+      <button type="button" class="btn btn-secondary" id="print"><Icon name="printer" size={16} />Print</button>
+      <button type="button" class="btn btn-ghost" id="reset">New document</button>
+    </div>
+    <p class="muted" style="font-size:var(--text-caption)">The PDF is made on your device. It supports Latin letters, so accents work but other alphabets show as question marks.</p>
     <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
 </div>
 
 <script>
-  import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+  import { PDFDocument, StandardFonts, rgb, PageSizes, type PDFFont, type PDFImage } from 'pdf-lib';
   import { downloadBlob, setStatus } from '../scripts/tool-utils';
+  import { currencySelect } from '../scripts/finance';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const val = (id: string) => $<HTMLInputElement>(id).value;
   const status = $('status');
   const itemsEl = $('items');
-  type Item = { desc: string; qty: number; price: number };
-  let items: Item[] = [{ desc: '', qty: 1, price: 0 }];
+  const paper = $('paper');
+  type Item = { desc: string; qty: number; price: number; tax: boolean };
+  let items: Item[] = [{ desc: 'Website design', qty: 1, price: 1200, tax: true }, { desc: 'Hosting setup, per month', qty: 3, price: 25, tax: true }];
+  let tpl = 'minimal';
+  let size = 'a4';
+  let logo = '';
 
   // This page also serves the receipt, quote, purchase order and freelance invoice pages. The address tells which one it is.
   const KINDS: Record<string, { title: string; number: string; code: string; issued: string; due: string | null; bill: string; file: string }> = {
@@ -82,134 +119,235 @@ import Icon from '../components/Icon.astro';
   };
   const kind = KINDS[location.pathname.split('/').filter(Boolean).pop() ?? ''] ?? KINDS['invoice-generator'];
   $('bill-title').textContent = kind.bill; $('number-label').textContent = kind.number; $<HTMLInputElement>('number').value = kind.code; $('issued-label').textContent = kind.issued;
-  if (kind.due) $('due-label').textContent = kind.due; else $<HTMLElement>('due').closest('label')!.hidden = true;
+  if (kind.due) $('due-label').textContent = kind.due; else $('due-wrap').hidden = true;
 
-  const today = new Date();
   const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const today = new Date();
   $<HTMLInputElement>('issued').value = iso(today);
   $<HTMLInputElement>('due').value = iso(new Date(today.getTime() + 14 * 86400000));
 
   const money = (n: number, display: 'symbol' | 'code' = 'symbol') =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: val('currency'), currencyDisplay: display, maximumFractionDigits: val('currency') === 'JPY' ? 0 : 2 }).format(n).replace(/ /g, ' ');
+    new Intl.NumberFormat(val('currency') === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: val('currency') || 'USD', currencyDisplay: display, maximumFractionDigits: ['JPY', 'KRW', 'IDR'].includes(val('currency')) ? 0 : 2 }).format(n).replace(/ /g, ' ');
 
   function totals() {
     const sub = items.reduce((s, i) => s + i.qty * i.price, 0);
-    const disc = sub * ((Number(val('discount')) || 0) / 100);
-    const tax = (sub - disc) * ((Number(val('tax')) || 0) / 100);
+    const dRate = (Number(val('discount')) || 0) / 100;
+    const taxable = items.filter((i) => i.tax).reduce((s, i) => s + i.qty * i.price, 0) * (1 - dRate);
+    const disc = sub * dRate;
+    const tRate = val('tax-kind') ? (Number(val('tax')) || 0) / 100 : 0;
+    const tax = taxable * tRate;
     return { sub, disc, tax, total: sub - disc + tax };
   }
 
-  function updateTotals() {
+  /* ---------- Saved profile and recent clients ---------- */
+  const PROFILE = 'toolkit:invoice-profile';
+  const CLIENTS = 'toolkit:invoice-clients';
+  const profileIds = ['from-name', 'from-info', 'currency', 'tax-kind', 'tax', 'notes', 'accent'];
+  function saveProfile() {
+    const data: Record<string, string> = { tpl, size, logo };
+    profileIds.forEach((id) => (data[id] = val(id)));
+    try { localStorage.setItem(PROFILE, JSON.stringify(data)); } catch { /* logo too large or blocked */ }
+  }
+  function loadProfile() {
+    try {
+      const d = JSON.parse(localStorage.getItem(PROFILE) || 'null');
+      if (!d) return;
+      profileIds.forEach((id) => { if (d[id] !== undefined) $<HTMLInputElement>(id).value = d[id]; });
+      if (d.tpl) setTpl(d.tpl);
+      if (d.size) setSize(d.size);
+      if (d.logo) setLogo(d.logo);
+    } catch { /* ignore */ }
+  }
+  type Client = { name: string; info: string };
+  const clients = (): Client[] => { try { return JSON.parse(localStorage.getItem(CLIENTS) || '[]'); } catch { return []; } };
+  function fillRecent() {
+    const list = clients();
+    $('recent-wrap').hidden = !list.length;
+    const sel = $<HTMLSelectElement>('recent');
+    sel.replaceChildren(new Option('Pick a client', ''), ...list.map((c, i) => new Option(c.name, String(i))));
+  }
+  function rememberClient() {
+    const name = val('to-name').trim();
+    if (!name) return;
+    const list = [{ name, info: val('to-info') }, ...clients().filter((c) => c.name !== name)].slice(0, 8);
+    try { localStorage.setItem(CLIENTS, JSON.stringify(list)); } catch {}
+    fillRecent();
+  }
+  $('recent').addEventListener('change', () => {
+    const c = clients()[Number(val('recent'))];
+    if (!c) return;
+    $<HTMLInputElement>('to-name').value = c.name;
+    $<HTMLTextAreaElement>('to-info').value = c.info;
+    paint();
+  });
+
+  /* ---------- Preview ---------- */
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+  function paint() {
     const t = totals();
-    $('subtotal').textContent = money(t.sub);
-    $('discount-total').textContent = '-' + money(t.disc);
-    $('tax-total').textContent = money(t.tax);
+    paper.style.setProperty('--accent', val('accent'));
+    const taxLabel = val('tax-kind');
+    paper.innerHTML = `
+      <div class="ip-head">
+        <div>${logo ? `<img class="ip-logo" src="${logo}" alt="">` : ''}<div class="ip-title">${esc(kind.title)}</div></div>
+        <div class="ip-meta"><b>${esc(val('number'))}</b><br>${esc(kind.issued)}: ${esc(val('issued'))}${kind.due ? `<br>${esc(kind.due)}: ${esc(val('due'))}` : ''}</div>
+      </div>
+      <div class="ip-parties">
+        <div><div class="ip-lbl">From</div><b>${esc(val('from-name')) || '<span style="color:#6b6b6b">Your business</span>'}</b><br>${esc(val('from-info'))}</div>
+        <div><div class="ip-lbl">${esc(kind.bill)}</div><b>${esc(val('to-name')) || '<span style="color:#6b6b6b">Client name</span>'}</b><br>${esc(val('to-info'))}</div>
+      </div>
+      <table><thead><tr><th>Description</th><th>Qty</th><th>Price</th><th>Amount</th></tr></thead><tbody>
+        ${items.map((i) => `<tr><td>${esc(i.desc || '-')}${i.tax && taxLabel ? '' : taxLabel ? ' <span style="color:#666">(no tax)</span>' : ''}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.qty * i.price)}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="ip-totals">
+        <div><span>Subtotal</span><span>${money(t.sub)}</span></div>
+        ${t.disc ? `<div><span>Discount (${val('discount')}%)</span><span>-${money(t.disc)}</span></div>` : ''}
+        ${taxLabel && t.tax ? `<div><span>${esc(taxLabel)} (${val('tax')}%)</span><span>${money(t.tax)}</span></div>` : ''}
+        <div class="g"><span>Total</span><span>${money(t.total)}</span></div>
+      </div>
+      ${val('notes').trim() ? `<div class="ip-notes">${esc(val('notes'))}</div>` : ''}`;
     $('total').textContent = money(t.total);
-    $('discount-row').hidden = t.disc === 0;
     itemsEl.querySelectorAll<HTMLElement>('[data-line]').forEach((el, i) => (el.textContent = money(items[i].qty * items[i].price)));
+    saveProfile();
   }
 
   function renderItems() {
     itemsEl.replaceChildren();
     items.forEach((it, i) => {
       const row = document.createElement('div');
-      row.className = 'item-row';
-      const desc = document.createElement('input');
-      desc.className = 'input';
+      row.className = 'inv-item';
+      const mk = (type: string, value: string, label: string, cls = 'input') => {
+        const inp = document.createElement('input');
+        inp.className = cls;
+        inp.type = type;
+        inp.value = value;
+        inp.setAttribute('aria-label', `${label} of item ${i + 1}`);
+        if (type === 'number') { inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; }
+        return inp;
+      };
+      const desc = mk('text', it.desc, 'Description', 'input desc');
       desc.placeholder = 'Description';
-      desc.value = it.desc;
-      desc.setAttribute('aria-label', `Description of item ${i + 1}`);
-      desc.addEventListener('input', () => (it.desc = desc.value));
-      const qty = document.createElement('input');
-      qty.className = 'input';
-      qty.type = 'number';
-      qty.min = '0';
-      qty.step = 'any';
-      qty.inputMode = 'decimal';
-      qty.value = String(it.qty);
-      qty.setAttribute('aria-label', `Quantity of item ${i + 1}`);
-      qty.addEventListener('input', () => {
-        it.qty = Number(qty.value) || 0;
-        updateTotals();
-      });
-      const price = document.createElement('input');
-      price.className = 'input';
-      price.type = 'number';
-      price.min = '0';
-      price.step = 'any';
-      price.inputMode = 'decimal';
-      price.value = String(it.price);
-      price.setAttribute('aria-label', `Price of item ${i + 1}`);
-      price.addEventListener('input', () => {
-        it.price = Number(price.value) || 0;
-        updateTotals();
-      });
+      desc.addEventListener('input', () => { it.desc = desc.value; paint(); });
+      const qty = mk('number', String(it.qty), 'Quantity');
+      qty.addEventListener('input', () => { it.qty = Number(qty.value) || 0; paint(); });
+      const price = mk('number', String(it.price), 'Price');
+      price.addEventListener('input', () => { it.price = Number(price.value) || 0; paint(); });
+      const taxL = document.createElement('label');
+      taxL.className = 'check';
+      const tax = document.createElement('input');
+      tax.type = 'checkbox';
+      tax.checked = it.tax;
+      tax.addEventListener('change', () => { it.tax = tax.checked; paint(); });
+      taxL.append(tax, 'Tax');
       const line = document.createElement('b');
       line.dataset.line = '';
-      line.className = 'item-line';
+      line.className = 'amt';
       const del = document.createElement('button');
       del.type = 'button';
-      del.className = 'icon-btn sm';
+      del.className = 'icon-btn';
       del.textContent = '×';
       del.setAttribute('aria-label', `Remove item ${i + 1}`);
       del.disabled = items.length === 1;
-      del.addEventListener('click', () => {
-        items.splice(i, 1);
-        renderItems();
-        updateTotals();
-      });
-      row.append(desc, qty, price, line, del);
+      del.addEventListener('click', () => { items.splice(i, 1); renderItems(); });
+      row.append(desc, qty, price, taxL, line, del);
       itemsEl.append(row);
     });
-    updateTotals();
+    paint();
   }
 
-  const header = document.createElement('div');
-  header.className = 'item-row item-head';
-  for (const t of ['Description', 'Qty', 'Price', 'Amount', '']) {
-    const s = document.createElement('span');
-    s.textContent = t;
-    header.append(s);
+  /* ---------- Look ---------- */
+  function setTpl(t: string) {
+    tpl = t;
+    paper.dataset.tpl = t;
+    document.querySelectorAll('[data-tpl]:not(#paper)').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.tpl === t)));
   }
-  itemsEl.before(header);
+  function setSize(s: string) {
+    size = s;
+    paper.dataset.size = s;
+    document.querySelectorAll('[data-size]:not(#paper)').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.size === s)));
+  }
+  function setLogo(src: string) {
+    logo = src;
+    const img = $<HTMLImageElement>('logo-img');
+    img.hidden = !src;
+    $('logo-clear').hidden = !src;
+    if (src) img.src = src; else img.removeAttribute('src');
+  }
+  document.querySelectorAll<HTMLButtonElement>('button[data-tpl]').forEach((b) => b.addEventListener('click', () => { setTpl(b.dataset.tpl!); paint(); }));
+  document.querySelectorAll<HTMLButtonElement>('button[data-size]').forEach((b) => b.addEventListener('click', () => { setSize(b.dataset.size!); paint(); }));
+
+  async function readLogo(file: File) {
+    if (!/^image\/(png|jpeg)$/.test(file.type)) return setStatus(status, 'error', 'Pick a PNG or JPG logo.');
+    // Shrink big logos so they fit in this browser's storage.
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 400 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    setLogo(c.toDataURL('image/png'));
+    paint();
+  }
+  $<HTMLInputElement>('logo').addEventListener('change', (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (f) readLogo(f);
+    (e.target as HTMLInputElement).value = '';
+  });
+  const zone = $('logo-zone');
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); });
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const f = e.dataTransfer?.files?.[0];
+    if (f) readLogo(f);
+  });
+  $('logo-clear').addEventListener('click', () => { setLogo(''); paint(); });
 
   $('add').addEventListener('click', () => {
-    items.push({ desc: '', qty: 1, price: 0 });
+    items.push({ desc: '', qty: 1, price: 0, tax: true });
     renderItems();
-    (itemsEl.querySelectorAll('input.input')[(items.length - 1) * 3] as HTMLInputElement).focus();
+    itemsEl.querySelector<HTMLInputElement>('.inv-item:last-child .desc')?.focus();
   });
-  ['currency', 'tax', 'discount'].forEach((id) => {
-    $(id).addEventListener('input', updateTotals);
-    $(id).addEventListener('change', updateTotals);
+  document.querySelectorAll<HTMLElement>('.inv-form input:not([type=file]), .inv-form textarea, .inv-form select').forEach((el) => {
+    if (el.closest('#items') || el.id === 'recent') return;
+    el.addEventListener('input', paint);
+    el.addEventListener('change', paint);
+  });
+  $('tax-kind').addEventListener('change', () => {
+    const presets: Record<string, string> = { GST: '18', VAT: '20', 'Sales tax': '8' };
+    if (Number(val('tax')) === 0 && presets[val('tax-kind')]) $<HTMLInputElement>('tax').value = presets[val('tax-kind')];
+    paint();
   });
 
-  /* PDF */
+  /* ---------- PDF ---------- */
+  const hex = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
   async function buildPdf(): Promise<Uint8Array> {
     const doc = await PDFDocument.create();
-    const font = await doc.embedFont(StandardFonts.Helvetica);
-    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-    const W = 595.28;
-    const H = 841.89;
+    const serif = tpl === 'classic';
+    const font = await doc.embedFont(serif ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
+    const bold = await doc.embedFont(serif ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold);
+    const [W, H] = size === 'letter' ? PageSizes.Letter : PageSizes.A4;
     const M = 48;
     const ink = rgb(0.07, 0.07, 0.1);
     const grey = rgb(0.4, 0.4, 0.45);
     const line = rgb(0.8, 0.8, 0.85);
+    const accent = hex(val('accent') || '#7c5cf0');
+    const white = rgb(1, 1, 1);
+    let logoImg: PDFImage | null = null;
+    if (logo) logoImg = await doc.embedPng(logo);
 
     const safe = (text: string, f: PDFFont) => {
       const set = new Set(f.getCharacterSet());
       return [...text].map((c) => (c === '\n' || set.has(c.codePointAt(0)!) ? c : '?')).join('');
     };
-    const wrap = (text: string, f: PDFFont, size: number, width: number) => {
+    const wrap = (text: string, f: PDFFont, sz: number, width: number) => {
       const out: string[] = [];
       for (const para of safe(text, f).split('\n')) {
         let cur = '';
         for (const word of para.split(' ')) {
           const test = cur ? `${cur} ${word}` : word;
-          if (f.widthOfTextAtSize(test, size) <= width || !cur) cur = test;
-          else {
-            out.push(cur);
-            cur = word;
-          }
+          if (f.widthOfTextAtSize(test, sz) <= width || !cur) cur = test;
+          else { out.push(cur); cur = word; }
         }
         out.push(cur);
       }
@@ -218,91 +356,87 @@ import Icon from '../components/Icon.astro';
 
     let page = doc.addPage([W, H]);
     let y = H - M;
-    const text = (s: string, x: number, yy: number, size = 10, f = font, color = ink) => page.drawText(safe(s, f), { x, y: yy, size, font: f, color });
-    const right = (s: string, xr: number, yy: number, size = 10, f = font, color = ink) => {
+    const text = (s: string, x: number, yy: number, sz = 10, f = font, color = ink) => page.drawText(safe(s, f), { x, y: yy, size: sz, font: f, color });
+    const right = (s: string, xr: number, yy: number, sz = 10, f = font, color = ink) => {
       const t = safe(s, f);
-      page.drawText(t, { x: xr - f.widthOfTextAtSize(t, size), y: yy, size, font: f, color });
+      page.drawText(t, { x: xr - f.widthOfTextAtSize(t, sz), y: yy, size: sz, font: f, color });
     };
 
-    text(kind.title, M, y - 22, 26, bold);
-    right(val('number'), W - M, y - 8, 12, bold);
-    right(`${kind.issued}: ${val('issued')}`, W - M, y - 24, 10, font, grey);
-    if (kind.due) right(`${kind.due}: ${val('due')}`, W - M, y - 38, 10, font, grey);
-    y -= 70;
+    const modern = tpl === 'modern';
+    if (modern) page.drawRectangle({ x: 0, y: H - 130, width: W, height: 130, color: accent });
+    const headInk = modern ? white : ink;
+    const headGrey = modern ? white : grey;
+    let titleY = y - 22;
+    if (logoImg) {
+      const s = logoImg.scaleToFit(140, 44);
+      page.drawImage(logoImg, { x: M, y: y - s.height, width: s.width, height: s.height });
+      titleY = y - s.height - 26;
+    }
+    text(kind.title, M, titleY, 24, bold, modern ? white : tpl === 'classic' ? ink : accent);
+    if (tpl === 'classic') page.drawLine({ start: { x: M, y: titleY - 6 }, end: { x: M + bold.widthOfTextAtSize(kind.title, 24), y: titleY - 6 }, thickness: 2, color: accent });
+    right(val('number'), W - M, y - 8, 12, bold, headInk);
+    right(`${kind.issued}: ${val('issued')}`, W - M, y - 24, 10, font, headGrey);
+    if (kind.due) right(`${kind.due}: ${val('due')}`, W - M, y - 38, 10, font, headGrey);
+    y = Math.min(titleY, y - 40) - (modern ? 52 : 40);
 
     const block = (title: string, name: string, info: string, x: number, width: number) => {
       let yy = y;
       text(title, x, yy, 9, bold, grey);
       yy -= 14;
-      if (name.trim()) {
-        text(name, x, yy, 11, bold);
-        yy -= 14;
-      }
-      for (const l of wrap(info, font, 10, width)) {
-        if (l) text(l, x, yy, 10);
-        yy -= 13;
-      }
+      if (name.trim()) { text(name, x, yy, 11, bold); yy -= 14; }
+      for (const l of wrap(info, font, 10, width)) { if (l) text(l, x, yy, 10); yy -= 13; }
       return yy;
     };
     const left = block('FROM', val('from-name'), val('from-info'), M, 230);
     const bill = block(kind.bill.toUpperCase(), val('to-name'), val('to-info'), W / 2 + 10, 230);
     y = Math.min(left, bill) - 22;
 
-    const cols = { qty: 340, price: 420, amount: W - M };
+    const cols = { qty: W - 255, price: W - 175, amount: W - M };
     const tableHead = () => {
-      page.drawLine({ start: { x: M, y: y + 14 }, end: { x: W - M, y: y + 14 }, thickness: 1, color: ink });
+      if (tpl === 'classic') page.drawLine({ start: { x: M, y: y + 14 }, end: { x: W - M, y: y + 14 }, thickness: 1, color: ink });
       text('Description', M, y, 9, bold, grey);
       right('Qty', cols.qty, y, 9, bold, grey);
       right('Price', cols.price, y, 9, bold, grey);
       right('Amount', cols.amount, y, 9, bold, grey);
       y -= 12;
-      page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.5, color: line });
+      page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 2, color: tpl === 'classic' ? ink : accent });
       y -= 16;
     };
     tableHead();
     for (const it of items) {
-      const lines = wrap(it.desc || '-', font, 10, 260);
+      const lines = wrap(it.desc || '-', font, 10, cols.qty - M - 60);
       const need = lines.length * 13 + 8;
-      if (y - need < M + 140) {
-        page = doc.addPage([W, H]);
-        y = H - M - 10;
-        tableHead();
-      }
+      if (y - need < M + 140) { page = doc.addPage([W, H]); y = H - M - 10; tableHead(); }
       lines.forEach((l, i) => text(l, M, y - i * 13, 10));
       right(String(it.qty), cols.qty, y, 10);
       right(money(it.price, 'code'), cols.price, y, 10);
       right(money(it.qty * it.price, 'code'), cols.amount, y, 10);
       y -= need;
-      page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.3, color: line });
+      page.drawLine({ start: { x: M, y: y + 14 }, end: { x: W - M, y: y + 14 }, thickness: 0.3, color: line });
     }
 
     const t = totals();
-    if (y < M + 130) {
-      page = doc.addPage([W, H]);
-      y = H - M;
-    }
+    if (y < M + 130) { page = doc.addPage([W, H]); y = H - M; }
     y -= 12;
-    const row = (label: string, value: string, f = font, size = 10) => {
-      text(label, 370, y, size, f, grey);
-      right(value, W - M, y, size, f);
-      y -= size + 8;
+    const tx = W - M - 190;
+    const row = (label: string, value: string, f = font, sz = 10, color = ink) => {
+      text(label, tx, y, sz, f, color === ink ? grey : color);
+      right(value, W - M, y, sz, f, color);
+      y -= sz + 8;
     };
     row('Subtotal', money(t.sub, 'code'));
     if (t.disc > 0) row(`Discount (${val('discount')}%)`, '-' + money(t.disc, 'code'));
-    if (Number(val('tax')) > 0) row(`Tax (${val('tax')}%)`, money(t.tax, 'code'));
-    page.drawLine({ start: { x: 370, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 1, color: ink });
+    if (val('tax-kind') && t.tax > 0) row(`${val('tax-kind')} (${val('tax')}%)`, money(t.tax, 'code'));
+    page.drawLine({ start: { x: tx, y: y + 10 }, end: { x: W - M, y: y + 10 }, thickness: 1.5, color: accent });
     y -= 4;
-    row('Total', money(t.total, 'code'), bold, 13);
+    row('Total', money(t.total, 'code'), bold, 13, tpl === 'classic' ? ink : accent);
 
     if (val('notes').trim()) {
       y -= 18;
       text('NOTES', M, y, 9, bold, grey);
       y -= 14;
       for (const l of wrap(val('notes'), font, 10, W - M * 2)) {
-        if (y < M) {
-          page = doc.addPage([W, H]);
-          y = H - M;
-        }
+        if (y < M) { page = doc.addPage([W, H]); y = H - M; }
         if (l) text(l, M, y, 10);
         y -= 13;
       }
@@ -315,11 +449,30 @@ import Icon from '../components/Icon.astro';
       const bytes = await buildPdf();
       const name = (val('number').trim() || kind.file).replace(/[^\w.-]+/g, '-');
       downloadBlob(`${name}.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      rememberClient();
       setStatus(status, 'success', `Saved ${name}.pdf.`);
     } catch {
       setStatus(status, 'error', 'Could not create the PDF.');
     }
   });
+  $('print').addEventListener('click', async () => {
+    const bytes = await buildPdf();
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+    const w = window.open(url, '_blank');
+    if (!w) setStatus(status, 'error', 'Your browser blocked the print window. Use Download PDF and print that file.');
+    rememberClient();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  });
+  $('reset').addEventListener('click', () => {
+    items = [{ desc: '', qty: 1, price: 0, tax: true }];
+    ['to-name', 'to-info'].forEach((id) => ($<HTMLInputElement>(id).value = ''));
+    const n = val('number').match(/^(.*?)(\d+)$/);
+    if (n) $<HTMLInputElement>('number').value = n[1] + String(Number(n[2]) + 1).padStart(n[2].length, '0');
+    renderItems();
+  });
 
+  currencySelect($<HTMLSelectElement>('currency'), paint);
+  loadProfile();
+  fillRecent();
   renderItems();
 </script>

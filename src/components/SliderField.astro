@@ -1,0 +1,22 @@
+---
+// A number box and a range slider that share one value. Wire it up with bindSliders() from scripts/finance.ts.
+interface Props {
+  id: string;
+  label: string;
+  value: number;
+  min?: number;
+  max: number;
+  step?: number;
+  hint?: string;
+}
+const { id, label, value, min = 0, max, step = 1, hint } = Astro.props;
+---
+
+<div class="slider-field" data-slider>
+  <div class="sf-top">
+    <label for={id}>{label}</label>
+    <input id={id} class="input sf-num" type="number" min={min} step="any" inputmode="decimal" value={value} />
+  </div>
+  <input type="range" min={min} max={max} step={step} value={value} aria-label={`${label} slider`} />
+  {hint && <span class="sf-hint">{hint}</span>}
+</div>
