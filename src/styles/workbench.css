@@ -157,6 +157,7 @@ html[data-focus="on"] .fin-result, html[data-focus="on"] .uw-result { top: 12px;
 .fin-hero, .result-hero {
   border: 2px solid var(--ink); border-radius: var(--radius-lg); background: #c9b8ff; color: #0a0a0a; padding: var(--space-5);
   box-shadow: 4px 4px 0 var(--shadow-ink); display: grid; gap: var(--space-2);
+  --color-text-primary: #0a0a0a; --color-text-secondary: #26252d; --paper: #ffffff; --ink: #0a0a0a;
 }
 .fin-hero .label, .result-hero .label { font-weight: 700; font-size: var(--text-body-sm); color: #26252d; }
 .fin-hero .big, .result-hero .big { font: 800 clamp(30px, 4.6vw, 46px)/1.08 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; overflow-wrap: anywhere; color: #0a0a0a; }
