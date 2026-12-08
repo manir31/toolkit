@@ -5,8 +5,16 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
   <Icon name="image-up" size={32} />
-  <b>Drop pictures here or tap to choose</b>
+  <b>Drop pictures here, paste one, or tap to choose</b>
   <span class="muted">JPG, PNG, WebP, HEIC and more. Nothing is uploaded.</span>
+</div>
+
+<div class="chip-row" role="radiogroup" aria-label="Preset">
+  <span class="chip-label">Preset</span>
+  <button type="button" class="chip" role="radio" aria-checked="true" data-preset="balanced">Balanced <small>80%</small></button>
+  <button type="button" class="chip" role="radio" aria-checked="false" data-preset="max">Max compression</button>
+  <button type="button" class="chip" role="radio" aria-checked="false" data-preset="lossless">Lossless PNG</button>
+  <button type="button" class="chip" role="radio" aria-checked="false" data-preset="custom">Custom</button>
 </div>
 
 <div class="controls">
@@ -14,6 +22,8 @@ import Icon from '../components/Icon.astro';
   <select id="format" class="select">
     <option value="image/webp">WebP (smallest)</option>
     <option value="image/jpeg">JPG (works everywhere)</option>
+    <option value="png8">PNG, fewer colours (like TinyPNG)</option>
+    <option value="image/png">PNG, lossless</option>
   </select>
   <label class="muted" for="width">Largest width</label>
   <select id="width" class="select">
@@ -25,10 +35,21 @@ import Icon from '../components/Icon.astro';
     <option value="1024">1024 px</option>
     <option value="800">800 px</option>
   </select>
+  <label class="muted" for="target">Target size</label>
+  <select id="target" class="select">
+    <option value="0">Off, use quality</option>
+    <option value="51200">Under 50 KB</option>
+    <option value="102400">Under 100 KB</option>
+    <option value="204800">Under 200 KB</option>
+    <option value="512000">Under 500 KB</option>
+    <option value="1048576">Under 1 MB</option>
+    <option value="2097152">Under 2 MB</option>
+  </select>
 </div>
-<div class="controls">
+<div class="controls" id="quality-row">
   <label class="muted" for="quality">Quality: <b id="quality-label">80</b></label>
   <input id="quality" class="range" type="range" min="10" max="100" step="5" value="80" />
+  <span class="muted" id="quality-note" hidden>Lossless keeps every pixel, so quality does not apply.</span>
   <div class="grow panel-actions">
     <button type="button" class="btn btn-secondary btn-sm" id="zip" disabled><Icon name="package" size={16} />Download all</button>
     <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
@@ -39,34 +60,89 @@ import Icon from '../components/Icon.astro';
 
 <script>
   import { setupBatch } from '../scripts/batch';
-  import { loadImage, drawToCanvas, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { loadImage, drawToCanvas, canvasToBlob, extFor, encodeIndexedPng, encodeToTarget } from '../scripts/image-utils';
   import { baseName } from '../scripts/tool-utils';
 
-  const format = document.getElementById('format') as HTMLSelectElement;
-  const width = document.getElementById('width') as HTMLSelectElement;
-  const quality = document.getElementById('quality') as HTMLInputElement;
-  const label = document.getElementById('quality-label')!;
-  quality.addEventListener('input', () => (label.textContent = quality.value));
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const format = $<HTMLSelectElement>('format');
+  const width = $<HTMLSelectElement>('width');
+  const quality = $<HTMLInputElement>('quality');
+  const target = $<HTMLSelectElement>('target');
+  const label = $('quality-label');
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('[data-preset]')];
+
+  const presets: Record<string, { format: string; width: string; quality: string; target: string }> = {
+    balanced: { format: 'image/webp', width: '0', quality: '80', target: '0' },
+    max: { format: 'image/webp', width: '1920', quality: '55', target: '0' },
+    lossless: { format: 'image/png', width: '0', quality: '100', target: '0' },
+  };
+  const pick = (name: string) => chips.forEach((c) => c.setAttribute('aria-checked', String(c.dataset.preset === name)));
+  const syncUi = () => {
+    label.textContent = quality.value;
+    const lossless = format.value === 'image/png' || format.value === 'png8';
+    const targeted = target.value !== '0';
+    quality.disabled = lossless || targeted;
+    $('quality-note').hidden = !lossless;
+    $('quality-note').textContent = format.value === 'png8' ? 'Fewer colours: the picture keeps up to 256 colours, which makes PNG files much smaller.' : 'Lossless keeps every pixel, so quality does not apply.';
+    target.disabled = lossless;
+    if (lossless && targeted) target.value = '0';
+  };
+  chips.forEach((c) =>
+    c.addEventListener('click', () => {
+      pick(c.dataset.preset!);
+      const p = presets[c.dataset.preset!];
+      if (!p) return;
+      format.value = p.format;
+      width.value = p.width;
+      quality.value = p.quality;
+      target.value = p.target;
+      syncUi();
+      format.dispatchEvent(new Event('change'));
+    }),
+  );
+  [format, width, quality, target].forEach((el) =>
+    el.addEventListener('input', (e) => {
+      if (e.isTrusted) pick('custom');
+      syncUi();
+    }),
+  );
+  syncUi();
 
   setupBatch({
-    zone: document.getElementById('zone')!,
-    list: document.getElementById('list')!,
-    status: document.getElementById('status')!,
-    zipButton: document.getElementById('zip') as HTMLButtonElement,
-    clearButton: document.getElementById('clear') as HTMLButtonElement,
-    watch: [format, width, quality],
+    zone: $('zone'),
+    list: $('list'),
+    status: $('status'),
+    zipButton: $<HTMLButtonElement>('zip'),
+    clearButton: $<HTMLButtonElement>('clear'),
+    watch: [format, width, quality, target],
     zipName: 'compressed-images.zip',
     accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
     async process(file) {
       const img = await loadImage(file);
       try {
         const max = Number(width.value);
-        const scale = max && img.width > max ? max / img.width : 1;
-        const type = format.value;
-        const canvas = drawToCanvas(img, img.width * scale, img.height * scale, type === 'image/jpeg' ? '#ffffff' : undefined);
-        const blob = await canvasToBlob(canvas, type, Number(quality.value) / 100);
+        const base = max && img.width > max ? max / img.width : 1;
+        const fmt = format.value;
+        const name = (b: Blob) => `${baseName(file.name)}-small.${extFor(b.type)}`;
+        // Keep the original when the new file would not be smaller and nothing else changed.
+        const keep = async (out: { name: string; blob: Blob }) =>
+          out.blob.size >= file.size && base === 1 && out.blob.type === file.type ? { name: file.name, blob: file as Blob } : out;
+        if (fmt === 'png8') {
+          const blob = await encodeIndexedPng(drawToCanvas(img, img.width * base, img.height * base));
+          return keep({ name: name(blob), blob });
+        }
+        const bg = fmt === 'image/jpeg' ? '#ffffff' : undefined;
+        const limit = Number(target.value);
+        if (limit && fmt !== 'image/png') {
+          const r = await encodeToTarget((s) => drawToCanvas(img, img.width * base * s, img.height * base * s, bg), fmt, limit);
+          if (r.blob.type !== fmt) throw new Error('This browser could not save that format.');
+          if (r.blob.size > limit) throw new Error(`Could not get under the target size. The smallest was ${Math.round(r.blob.size / 1024)} KB.`);
+          return keep({ name: name(r.blob), blob: r.blob });
+        }
+        const canvas = drawToCanvas(img, img.width * base, img.height * base, bg);
+        const blob = await canvasToBlob(canvas, fmt, Number(quality.value) / 100);
         if (!blob) throw new Error('This browser could not save that format.');
-        return { name: `${baseName(file.name)}-small.${extFor(blob.type)}`, blob };
+        return keep({ name: name(blob), blob });
       } finally {
         img.close();
       }

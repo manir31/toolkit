@@ -32,7 +32,7 @@ export const aliasDefs: [string, string, string, string][] = [
   ['images-to-pdf', 'Images to PDF', 'Put many pictures into one PDF.', 'jpg-to-pdf'],
   ['meme-generator', 'Meme Generator', 'Add top and bottom text to a picture to make a meme.', 'meme-maker'],
   ['placeholder-image', 'Placeholder Image', 'Make a plain picture in any size for your mockups.', 'placeholder-image-generator'],
-  ['remove-background', 'Remove Image Background', 'Take away a picture background by colour.', 'remove-color-background'],
+  ['remove-background', 'Remove Image Background', 'Cut out the subject with on device AI, or remove a colour.', 'remove-color-background'],
   ['remove-white-background', 'Remove White Background', 'Turn the white parts of a picture see through.', 'remove-color-background'],
   ['green-screen-remover', 'Green Screen Remover', 'Cut out a green background from a picture.', 'remove-color-background'],
   ['signature-extractor', 'Signature Extractor', 'Lift a signature off paper so it has no background.', 'remove-color-background'],

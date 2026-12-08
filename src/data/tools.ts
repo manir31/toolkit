@@ -671,10 +671,10 @@ const baseTools: Tool[] = [
     icon: 'eraser',
     status: 'ready',
     howTo: [
-      'Drop a picture with a plain background onto the box.',
-      'Choose the colour to remove, such as white.',
-      'Raise how close counts until the background is gone.',
-      'Download the transparent PNG.',
+      'Drop, paste or choose a picture.',
+      'AI subject finds the person, pet or product for you. Colour key removes one colour, such as white or green.',
+      'Pick a see through, white, black or any colour background, and drag the split line to compare.',
+      'Use Touch up to erase or bring back any part, then download or copy the PNG.',
     ],
   },
   {
@@ -6848,7 +6848,7 @@ const baseTools: Tool[] = [
     slug: 'photo-editor',
     name: "Photo Editor",
     category: 'images',
-    description: "Fix light and colour, turn or flip a photo and save it.",
+    description: "Fix light and colour, add a filter look, crop, turn and hide private parts.",
     icon: 'sliders-horizontal',
     status: 'ready',
     howTo: [

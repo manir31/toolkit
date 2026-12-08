@@ -5,25 +5,48 @@ import Icon from '../components/Icon.astro';
 <div class="dropzone" id="zone">
   <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
   <Icon name="image-up" size={32} />
-  <b>Drop pictures here or tap to choose</b>
+  <b>Drop pictures here, paste one, or tap to choose</b>
   <span class="muted">Resize one or many. Nothing is uploaded.</span>
+</div>
+
+<div class="chip-row" aria-label="Quick sizes" role="group">
+  <span class="chip-label">Quick sizes</span>
+  <button type="button" class="chip" data-pct="25">25%</button>
+  <button type="button" class="chip" data-pct="50">50%</button>
+  <button type="button" class="chip" data-pct="75">75%</button>
+  <button type="button" class="chip" data-w="1920" data-h="" data-fit="fit">HD 1920 px</button>
+  <button type="button" class="chip" data-w="1080" data-h="1080" data-fit="cover">Instagram 1080×1080</button>
+  <button type="button" class="chip" data-w="1200" data-h="630" data-fit="cover">Link preview 1200×630</button>
+  <button type="button" class="chip" data-w="1280" data-h="720" data-fit="cover">YouTube 1280×720</button>
 </div>
 
 <div class="controls">
   <label class="muted" for="mode">Resize by</label>
   <select id="mode" class="select">
-    <option value="px">Pixels (fit inside a box)</option>
+    <option value="px">Pixels</option>
     <option value="pct">Percent of the original</option>
   </select>
-  <label class="field inline" id="w-field">Width (px)
+  <label class="field inline" id="w-field">Width
     <input id="w" class="input" type="number" min="1" max="12000" value="1200" inputmode="numeric" />
   </label>
-  <label class="field inline" id="h-field">Height (px)
+  <button type="button" class="icon-btn btn btn-secondary btn-sm" id="lock" aria-pressed="true" title="Keep the shape">
+    <span class="lock-on"><Icon name="lock" size={16} /></span><span class="lock-off" hidden><Icon name="lock-open" size={16} /></span>
+    <span class="sr-only">Keep the shape</span>
+  </button>
+  <label class="field inline" id="h-field">Height
     <input id="h" class="input" type="number" min="1" max="12000" placeholder="Auto" inputmode="numeric" />
   </label>
   <label class="field inline" id="pct-field" hidden>Percent
     <input id="pct" class="input" type="number" min="1" max="400" value="50" inputmode="numeric" />
   </label>
+</div>
+<div class="controls" id="fit-row">
+  <span class="muted" id="fit-label">When both sizes are set</span>
+  <div class="seg" role="group" aria-labelledby="fit-label">
+    <button type="button" data-fit="fit" aria-pressed="true">Fit inside</button>
+    <button type="button" data-fit="cover" aria-pressed="false">Fill and crop</button>
+    <button type="button" data-fit="stretch" aria-pressed="false">Stretch exactly</button>
+  </div>
 </div>
 <div class="controls">
   <label class="muted" for="format">Save as</label>
@@ -39,13 +62,19 @@ import Icon from '../components/Icon.astro';
     <button type="button" class="btn btn-ghost btn-sm" id="clear" disabled><Icon name="trash-2" size={16} />Clear</button>
   </div>
 </div>
-<p class="muted" id="hint">Leave height empty to keep the shape. When both are set, the picture fits inside the box and keeps its shape.</p>
+<details class="drawer">
+  <summary>Rename files</summary>
+  <label class="field">Name pattern
+    <input id="pattern" class="input mono" type="text" value={'{name}-{w}x{h}'} spellcheck="false" />
+  </label>
+  <p class="muted" style="margin:0">{'Use {name} for the original name, {w} and {h} for the new size, and {n} for 1, 2, 3.'}</p>
+</details>
 <p class="status" id="status" role="status" aria-live="polite"></p>
 <ul class="file-list" id="list"></ul>
 
 <script>
   import { setupBatch } from '../scripts/batch';
-  import { loadImage, drawToCanvas, canvasToBlob, extFor } from '../scripts/image-utils';
+  import { loadImage, canvasToBlob, extFor } from '../scripts/image-utils';
   import { baseName } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -55,42 +84,116 @@ import Icon from '../components/Icon.astro';
   const pct = $<HTMLInputElement>('pct');
   const format = $<HTMLSelectElement>('format');
   const enlarge = $<HTMLInputElement>('enlarge');
+  const lock = $<HTMLButtonElement>('lock');
+  const pattern = $<HTMLInputElement>('pattern');
+  const fitBtns = [...document.querySelectorAll<HTMLButtonElement>('#fit-row [data-fit]')];
+  let fit = 'fit';
+  // Shape of the first picture, used to fill the other box when the lock is on.
+  let ratio = 0;
+
+  const setFit = (f: string) => {
+    fit = f;
+    fitBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fit === f)));
+  };
+  fitBtns.forEach((b) => b.addEventListener('click', () => { setFit(b.dataset.fit!); w.dispatchEvent(new Event('change')); }));
 
   const sync = () => {
     const px = mode.value === 'px';
-    $('w-field').hidden = $('h-field').hidden = $('hint').hidden = !px;
+    $('w-field').hidden = $('h-field').hidden = lock.hidden = $('fit-row').hidden = !px;
     $('pct-field').hidden = px;
+    const on = lock.getAttribute('aria-pressed') === 'true';
+    lock.querySelector<HTMLElement>('.lock-on')!.hidden = !on;
+    lock.querySelector<HTMLElement>('.lock-off')!.hidden = on;
   };
   mode.addEventListener('change', sync);
+  lock.addEventListener('click', () => {
+    lock.setAttribute('aria-pressed', String(lock.getAttribute('aria-pressed') !== 'true'));
+    sync();
+  });
+  w.addEventListener('input', () => {
+    if (lock.getAttribute('aria-pressed') === 'true' && ratio && h.value) h.value = String(Math.round(Number(w.value) / ratio));
+  });
+  h.addEventListener('input', () => {
+    if (lock.getAttribute('aria-pressed') === 'true' && ratio && w.value && h.value) w.value = String(Math.round(Number(h.value) * ratio));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.chip-row [data-pct], .chip-row [data-w]').forEach((c) =>
+    c.addEventListener('click', () => {
+      if (c.dataset.pct) {
+        mode.value = 'pct';
+        pct.value = c.dataset.pct;
+      } else {
+        mode.value = 'px';
+        w.value = c.dataset.w!;
+        h.value = c.dataset.h!;
+        setFit(c.dataset.fit!);
+        if (c.dataset.h) lock.setAttribute('aria-pressed', 'false');
+      }
+      sync();
+      mode.dispatchEvent(new Event('change'));
+    }),
+  );
   sync();
 
-  setupBatch({
+  const batch = setupBatch({
     zone: $('zone'),
     list: $('list'),
     status: $('status'),
     zipButton: $<HTMLButtonElement>('zip'),
     clearButton: $<HTMLButtonElement>('clear'),
-    watch: [mode, w, h, pct, format, enlarge],
+    watch: [mode, w, h, pct, format, enlarge, pattern],
     zipName: 'resized-images.zip',
     accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
     async process(file) {
       const img = await loadImage(file);
+      if (!ratio) ratio = img.width / img.height;
+      const n = batch.files().indexOf(file) + 1;
       try {
-        let scale: number;
+        let tw: number, th: number;
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
         if (mode.value === 'pct') {
-          scale = Math.max(1, Number(pct.value) || 100) / 100;
+          const s = Math.max(1, Number(pct.value) || 100) / 100;
+          tw = img.width * s;
+          th = img.height * s;
         } else {
-          const tw = Number(w.value) || 0;
-          const th = Number(h.value) || 0;
-          if (!tw && !th) throw new Error('Type a width or a height.');
-          scale = Math.min(tw ? tw / img.width : Infinity, th ? th / img.height : Infinity);
+          const bw = Number(w.value) || 0;
+          const bh = Number(h.value) || 0;
+          if (!bw && !bh) throw new Error('Type a width or a height.');
+          if (!bw || !bh || fit === 'fit') {
+            const s = Math.min(bw ? bw / img.width : Infinity, bh ? bh / img.height : Infinity);
+            tw = img.width * s;
+            th = img.height * s;
+          } else {
+            tw = bw;
+            th = bh;
+            if (fit === 'cover') {
+              const r = bw / bh;
+              if (img.width / img.height > r) { sw = img.height * r; sx = (img.width - sw) / 2; }
+              else { sh = img.width / r; sy = (img.height - sh) / 2; }
+            }
+          }
         }
-        if (!enlarge.checked && scale > 1) scale = 1;
+        if (!enlarge.checked && (tw > sw || th > sh)) {
+          const s = Math.min(sw / tw, sh / th);
+          tw *= s;
+          th *= s;
+        }
         const type = format.value === 'same' ? (['image/png', 'image/webp', 'image/jpeg'].includes(file.type) ? file.type : 'image/png') : format.value;
-        const canvas = drawToCanvas(img, img.width * scale, img.height * scale, type === 'image/jpeg' ? '#ffffff' : undefined);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(tw));
+        canvas.height = Math.max(1, Math.round(th));
+        const ctx = canvas.getContext('2d')!;
+        ctx.imageSmoothingQuality = 'high';
+        if (type === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+        ctx.drawImage(img.source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
         const blob = await canvasToBlob(canvas, type, 0.92);
         if (!blob) throw new Error('This browser could not save that format.');
-        return { name: `${baseName(file.name)}-${canvas.width}x${canvas.height}.${extFor(blob.type)}`, blob };
+        const stem = (pattern.value || '{name}-{w}x{h}')
+          .replace(/\{name\}/g, baseName(file.name))
+          .replace(/\{w\}/g, String(canvas.width))
+          .replace(/\{h\}/g, String(canvas.height))
+          .replace(/\{n\}/g, String(n))
+          .replace(/[\\/:*?"<>|]/g, '-');
+        return { name: `${stem}.${extFor(blob.type)}`, blob };
       } finally {
         img.close();
       }

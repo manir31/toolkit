@@ -4,12 +4,21 @@ import sitemap from '@astrojs/sitemap';
 
 // Fully static site: every tool is its own page and runs in the visitor's browser.
 // `site` is used for canonical links and the sitemap.
+// The AI background remover loads its ONNX runtime files from a CDN at run time, so the bundler copy
+// (27 MB, over the Cloudflare Pages 25 MB file limit) is left out of the build.
+const dropOrtWasm = {
+  name: 'drop-ort-wasm',
+  generateBundle(_, bundle) {
+    for (const key of Object.keys(bundle)) if (/ort-wasm.*\.wasm$/.test(key)) delete bundle[key];
+  },
+};
+
 export default defineConfig({
   site: 'https://pebblebox.site',
   integrations: [sitemap()],
   // Pages start loading when a link is hovered or touched, so moving around feels instant.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), dropOrtWasm],
   },
 });
