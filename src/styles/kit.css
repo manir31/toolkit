@@ -311,9 +311,10 @@ a.sec-step:hover { background: var(--color-surface-hover); }
 .crop-wrap .focus-dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #0a0a0a; background: #ffe14d; pointer-events: none; }
 .style-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .style-list { display: grid; gap: var(--space-2); }
+.style-row > div { min-width: 0; }
 .style-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); padding: 8px 10px; border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
 .style-row .name { font-size: var(--text-caption); font-weight: 700; color: var(--color-text-secondary); min-width: 90px; }
-.style-row output { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.style-row output { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
 .star[aria-pressed="true"] { color: #b7791f; }
 .fmt-bar { display: flex; flex-wrap: wrap; gap: 6px; }
 .fmt-bar button { min-width: 40px; }
