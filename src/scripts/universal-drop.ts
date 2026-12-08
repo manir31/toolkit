@@ -1,6 +1,7 @@
 // Home page drop box: drop, choose or paste anything and get the tools that fit it.
 import { putHandoff } from './handoff';
 import { formatBytes } from './tool-utils';
+import { modKey, modName, applyShortcutHints } from './platform';
 
 type Pick = { slug: string; verb: string; name: string; category: string; icon: string };
 type Kind = { label: string; picks: Pick[] };
@@ -45,7 +46,8 @@ if (zone) {
   let previewUrl = '';
 
   const mod = zone.querySelector<HTMLElement>('[data-ud-mod]');
-  if (mod && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent)) mod.textContent = '⌘';
+  if (mod) mod.textContent = modKey;
+  applyShortcutHints(zone);
 
   const clearPreview = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -173,7 +175,7 @@ if (zone) {
         return;
       }
     } catch {
-      live.textContent = 'Your browser blocked clipboard access. Press Ctrl V or Cmd V instead.';
+      live.textContent = `Your browser blocked clipboard access. Press ${modName} V instead.`;
     }
   });
   zone.querySelector('[data-ud-clear]')?.addEventListener('click', reset);

@@ -146,8 +146,8 @@ const searchIndex = tools.map((t) => ({
             <div class="header-context" aria-hidden="false">
               <span class="ctx-label">{contextLabel}</span>
               <span class="ctx-sep" aria-hidden="true"></span>
-              <span class="ctx-hint"><kbd data-mod>Ctrl</kbd><kbd>K</kbd> search</span>
-              <span class="ctx-hint"><kbd>/</kbd> {hasFilter ? 'filter tools' : 'quick search'}</span>
+              <span class="ctx-hint" data-kbd-hint><kbd data-mod>Ctrl</kbd><kbd>K</kbd> search</span>
+              <span class="ctx-hint" data-kbd-hint><kbd>/</kbd> {hasFilter ? 'filter tools' : 'quick search'}</span>
             </div>
           )}
           <div class="header-actions">
@@ -197,6 +197,7 @@ const searchIndex = tools.map((t) => ({
     {dynamicCards && <CardTemplates />}
     <script>
       import '../scripts/app';
+      import { applyShortcutHints } from '../scripts/platform';
       import { getSettings, saveSettings } from '../scripts/store';
       const tt = document.getElementById('theme-toggle')!;
       const isDark = () => document.documentElement.dataset.theme === 'dark';
@@ -240,7 +241,7 @@ const searchIndex = tools.map((t) => ({
       document.getElementById('tab-search')!.addEventListener('click', () => window.dispatchEvent(new Event('open-palette')));
       document.getElementById('rail-search')?.addEventListener('click', () => window.dispatchEvent(new Event('open-palette')));
       // Show the right modifier key for this computer.
-      if (/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelectorAll('[data-mod]').forEach((k) => (k.textContent = '⌘'));
+      applyShortcutHints();
       // The hover card can be dismissed with Escape.
       const wrap = document.querySelector<HTMLElement>('.local-wrap');
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wrap) { wrap.dataset.dismissed = 'true'; } });

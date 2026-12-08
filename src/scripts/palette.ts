@@ -1,5 +1,6 @@
 // Floating tool search (the Cmd K or Ctrl K window). Opens on every page.
 import { getRecent } from './store';
+import { applyShortcutHints } from './platform';
 
 type IndexTool = { slug: string; name: string; description: string; category: string; categoryName: string; status: 'ready' | 'planned' };
 
@@ -27,9 +28,10 @@ export function setupPalette() {
       </div>
       <div class="cmdk-filters" role="group" aria-label="Filter by category"></div>
       <div class="cmdk-list" id="cmdk-list" role="listbox" aria-label="Results"></div>
-      <div class="cmdk-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> next category</span><span><kbd>Esc</kbd> close</span></div>
+      <div class="cmdk-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Tab</kbd> next category</span><span><kbd>Esc</kbd> close</span><span data-kbd-hint><kbd data-mod>Ctrl</kbd><kbd>K</kbd> toggle</span></div>
     </div>`;
   document.body.append(root);
+  applyShortcutHints(root);
 
   const input = root.querySelector<HTMLInputElement>('.cmdk-input')!;
   const list = root.querySelector<HTMLElement>('.cmdk-list')!;
