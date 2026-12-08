@@ -185,7 +185,7 @@ html[data-focus="on"] .fin-result, html[data-focus="on"] .uw-result { top: 12px;
 .legend-list b { font-variant-numeric: tabular-nums; }
 .scenario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .scenario > div { border: 2px solid var(--ink); border-radius: var(--radius-md); padding: var(--space-3); background: var(--paper); display: grid; gap: 4px; }
-.scenario h4 { font: 800 var(--text-body-sm) var(--font-display); text-transform: uppercase; letter-spacing: 0.05em; }
+.scenario h3, .scenario h4 { font: 800 var(--text-body-sm) var(--font-display); text-transform: uppercase; letter-spacing: 0.05em; }
 .scenario .row { display: flex; justify-content: space-between; gap: var(--space-2); font-size: var(--text-body-sm); }
 .scenario .row b { font-variant-numeric: tabular-nums; }
 .scenario .better { color: var(--color-success); }
@@ -215,7 +215,7 @@ html[data-focus="on"] .fin-result, html[data-focus="on"] .uw-result { top: 12px;
 .inv-paper img.ip-logo { max-height: 48px; max-width: 140px; object-fit: contain; }
 .inv-paper .ip-meta { text-align: right; }
 .inv-paper .ip-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.inv-paper .ip-parties h5 { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: #666; margin-bottom: 2px; }
+.inv-paper .ip-parties .ip-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: #666; margin-bottom: 2px; }
 .inv-paper table { width: 100%; border-collapse: collapse; }
 .inv-paper th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; padding: 5px 4px; border-bottom: 2px solid var(--accent); color: #444; }
 .inv-paper td { padding: 5px 4px; border-bottom: 1px solid #e6e6e6; }
@@ -320,3 +320,12 @@ html[data-focus="on"] .fin-result, html[data-focus="on"] .uw-result { top: 12px;
   .tz-hours span { font-size: 9px; }
   .slider-field .sf-num { width: 120px; }
 }
+
+/* Invoice item rows (narrow form column) */
+.inv-items { display: grid; gap: var(--space-3); }
+.inv-item { display: grid; gap: var(--space-2); grid-template-columns: 76px minmax(0, 1fr) auto auto 40px; align-items: center; padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.inv-item .desc { grid-column: 1 / -1; }
+.inv-item .amt { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; min-width: 90px; }
+.inv-item .check { min-height: 40px; gap: 6px; font-size: var(--text-body-sm); font-weight: 600; }
+.inv-form { display: grid; gap: var(--space-4); }
+.inv-form h2 { font: 800 var(--text-body-lg) var(--font-display); }

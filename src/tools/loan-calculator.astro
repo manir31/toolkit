@@ -1,152 +1,231 @@
 ---
+import SliderField from '../components/SliderField.astro';
+import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <div class="field-grid">
-      <label class="field">Loan amount<input id="amount" class="input" type="number" min="0" step="any" inputmode="decimal" value="250000" /></label>
-      <label class="field">Interest rate per year (%)<input id="rate" class="input" type="number" min="0" max="100" step="any" inputmode="decimal" value="6.5" /></label>
+<div class="fin">
+  <div class="fin-controls">
+    <div class="fin-top">
+      <label class="cur-switch">Currency <select id="currency" class="select"></select></label>
     </div>
-    <div class="field-grid">
-      <label class="field">Loan term<input id="term" class="input" type="number" min="1" step="1" inputmode="numeric" value="30" /></label>
-      <label class="field">Term in
-        <select id="unit" class="select" style="width: 100%">
-          <option value="years">Years</option>
-          <option value="months">Months</option>
-        </select>
-      </label>
+    <SliderField id="amount" label="Loan amount" value={250000} max={2000000} step={1000} />
+    <SliderField id="rate" label="Interest rate per year (%)" value={6.5} max={30} step={0.05} />
+    <div class="slider-field">
+      <div class="sf-top">
+        <span>Loan term</span>
+        <div class="seg" role="group" aria-label="Term unit">
+          <button type="button" id="u-years" aria-pressed="true">Years</button>
+          <button type="button" id="u-months" aria-pressed="false">Months</button>
+        </div>
+      </div>
     </div>
-    <div class="field-grid">
-      <label class="field">Extra payment each month (optional)<input id="extra" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
-      <label class="field">Currency
-        <select id="currency" class="select" style="width: 100%">
-          <option value="USD">US dollar</option>
-          <option value="EUR">Euro</option>
-          <option value="GBP">British pound</option>
-          <option value="INR">Indian rupee</option>
-          <option value="CAD">Canadian dollar</option>
-          <option value="AUD">Australian dollar</option>
-          <option value="JPY">Japanese yen</option>
-        </select>
-      </label>
-    </div>
+    <SliderField id="term" label="Term length" value={30} min={1} max={40} step={1} />
+    <details class="acc" open>
+      <summary>Extra payments</summary>
+      <div>
+        <SliderField id="extra" label="Extra every month" value={0} max={5000} step={10} />
+        <div class="field-grid">
+          <label class="field">One time extra<input id="lump" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+          <label class="field">Paid in month<input id="lump-month" class="input" type="number" min="1" step="1" inputmode="numeric" value="12" /></label>
+        </div>
+      </div>
+    </details>
+    <details class="acc">
+      <summary>Compare with scenario B</summary>
+      <div>
+        <p class="muted" style="font-size:var(--text-body-sm)">Same amount, a different rate or term. The comparison shows on the right.</p>
+        <div class="field-grid">
+          <label class="field">Rate B (%)<input id="rate-b" class="input" type="number" min="0" step="any" inputmode="decimal" value="5.5" /></label>
+          <label class="field">Term B<input id="term-b" class="input" type="number" min="1" step="1" inputmode="numeric" value="15" /></label>
+        </div>
+        <label class="check"><input type="checkbox" id="use-b" />Show the comparison</label>
+      </div>
+    </details>
     <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
-  <div class="panel">
-    <div class="stat-grid two">
-      <div class="stat wide-stat"><b id="monthly">0</b><span>Monthly payment</span></div>
-      <div class="stat"><b id="total">0</b><span>Total you pay</span></div>
-      <div class="stat"><b id="interest">0</b><span>Total interest</span></div>
-      <div class="stat"><b id="months">0</b><span>Months to pay off</span></div>
-      <div class="stat"><b id="saved">0</b><span>Interest saved by extra</span></div>
+
+  <div class="fin-result" aria-live="polite">
+    <div class="fin-hero">
+      <span class="label">Monthly payment</span>
+      <span class="big" id="monthly">0</span>
+      <span class="sub" id="hero-sub"></span>
+    </div>
+    <div class="kv">
+      <div><b id="total">0</b><span>Total you pay</span></div>
+      <div><b id="interest">0</b><span>Total interest</span></div>
+      <div><b id="payoff">0</b><span>Paid off in</span></div>
+      <div class="good"><b id="saved">0</b><span id="saved-label">Interest saved by extras</span></div>
+    </div>
+    <div class="chart-card">
+      <h2>Where your money goes</h2>
+      <div class="donut-wrap">
+        <svg id="donut" class="chart" role="img" aria-label="Principal compared with interest"></svg>
+        <ul class="legend-list" id="legend"></ul>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h2>Balance over time</h2>
+      <svg id="bal" class="chart" role="img" aria-label="Loan balance by year"></svg>
+      <div class="legend" id="bal-legend"></div>
+    </div>
+    <div class="scenario" id="scen" hidden>
+      <div><h3>Scenario A</h3><div id="scen-a"></div></div>
+      <div><h3>Scenario B</h3><div id="scen-b"></div></div>
     </div>
   </div>
 </div>
 
-<div class="panel" style="margin-top: var(--space-5)">
-  <div class="panel-head">
-    <h2>Payment schedule</h2>
-    <label class="check"><input type="checkbox" id="monthly-rows" />Show every month</label>
+<details class="sched acc" style="margin-top:var(--space-5)">
+  <summary>
+    Amortization schedule
+  </summary>
+  <div>
+    <div class="wb-bar">
+      <label class="check"><input type="checkbox" id="monthly-rows" />Show every month</label>
+      <span class="grow"></span><button type="button" class="btn btn-secondary btn-sm" id="csv"><Icon name="download" size={16} />Download CSV</button>
+    </div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Payment schedule">
+      <table class="data-table">
+        <thead><tr><th scope="col" id="period-head">Year</th><th scope="col">Paid</th><th scope="col">Principal</th><th scope="col">Interest</th><th scope="col">Balance left</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
   </div>
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead><tr><th scope="col" id="period-head">Year</th><th scope="col">Paid</th><th scope="col">Principal</th><th scope="col">Interest</th><th scope="col">Balance left</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </div>
-</div>
+</details>
 
 <script>
   import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { bindSliders, chart, currencySelect, donut, downloadCsv, legend, money, rememberInputs } from '../scripts/finance';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const amount = $<HTMLInputElement>('amount');
-  const rate = $<HTMLInputElement>('rate');
-  const term = $<HTMLInputElement>('term');
-  const unit = $<HTMLSelectElement>('unit');
-  const extra = $<HTMLInputElement>('extra');
+  const v = (id: string) => $<HTMLInputElement>(id).valueAsNumber;
   const currency = $<HTMLSelectElement>('currency');
-  const everyMonth = $<HTMLInputElement>('monthly-rows');
   const status = $('status');
+  let years = true;
+  type Row = { month: number; paid: number; principal: number; interest: number; balance: number };
+  let rows: Row[] = [];
 
-  const money = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.value, maximumFractionDigits: currency.value === 'JPY' ? 0 : 2 }).format(n);
-
-  function schedule(P: number, annual: number, n: number, add: number) {
+  function schedule(P: number, annual: number, n: number, add: number, lump = 0, lumpMonth = 0) {
     const r = annual / 100 / 12;
     const base = r === 0 ? P / n : (P * r) / (1 - (1 + r) ** -n);
-    const rows: { month: number; paid: number; principal: number; interest: number; balance: number }[] = [];
+    const out: Row[] = [];
     let balance = P;
     let month = 0;
     while (balance > 0.005 && month < n + 1) {
       month++;
       const interest = balance * r;
-      let pay = Math.min(base + add, balance + interest);
+      let pay = Math.min(base + add + (month === lumpMonth ? lump : 0), balance + interest);
       let principal = pay - interest;
-      if (principal > balance) {
-        principal = balance;
-        pay = principal + interest;
-      }
+      if (principal > balance) { principal = balance; pay = principal + interest; }
       balance -= principal;
-      rows.push({ month, paid: pay, principal, interest, balance: Math.max(balance, 0) });
+      out.push({ month, paid: pay, principal, interest, balance: Math.max(balance, 0) });
     }
-    return { base, rows };
+    return { base, rows: out, interest: out.reduce((s, x) => s + x.interest, 0) };
   }
+  const span = (m: number) => {
+    const y = Math.floor(m / 12), r = m % 12;
+    return [y ? `${y} yr` : '', r ? `${r} mo` : ''].filter(Boolean).join(' ') || '0 mo';
+  };
 
   function update() {
-    const P = amount.valueAsNumber;
-    const annual = rate.valueAsNumber;
-    const t = term.valueAsNumber;
-    const add = extra.valueAsNumber || 0;
-    const n = Math.round(unit.value === 'years' ? t * 12 : t);
+    const cur = currency.value;
+    const m = (n: number) => money(n, cur);
+    const P = v('amount'), annual = v('rate'), t = v('term');
+    const add = v('extra') || 0, lump = v('lump') || 0, lumpMonth = v('lump-month') || 0;
+    const n = Math.round(years ? t * 12 : t);
     if (!(P > 0) || !(annual >= 0) || !(n > 0) || n > 1200) {
       setStatus(status, 'error', 'Enter an amount above zero, a rate of zero or more and a term up to 100 years.');
       return;
     }
     clearStatus(status);
-    const plan = schedule(P, annual, n, add);
-    const plain = add > 0 ? schedule(P, annual, n, 0) : plan;
-    const totalPaid = plan.rows.reduce((s, r) => s + r.paid, 0);
-    const totalInterest = totalPaid - P;
-    const plainInterest = plain.rows.reduce((s, r) => s + r.interest, 0);
+    const plan = schedule(P, annual, n, add, lump, lumpMonth);
+    const plain = schedule(P, annual, n, 0);
+    rows = plan.rows;
+    const totalPaid = rows.reduce((s, r) => s + r.paid, 0);
+    $('monthly').textContent = m(plan.base + add);
+    $('hero-sub').textContent = add > 0 ? `${m(plan.base)} plus ${m(add)} extra` : `for ${span(n)} at ${annual}%`;
+    $('total').textContent = m(totalPaid);
+    $('interest').textContent = m(plan.interest);
+    const end = new Date();
+    end.setMonth(end.getMonth() + rows.length);
+    $('payoff').textContent = span(rows.length);
+    $('payoff').title = `About ${end.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
+    const saved = Math.max(plain.interest - plan.interest, 0);
+    $('saved').textContent = m(saved);
+    $('saved-label').textContent = saved > 0 ? `Saved by extras, done ${span(plain.rows.length - rows.length)} sooner` : 'Interest saved by extras';
 
-    $('monthly').textContent = money(plan.base + add);
-    $('total').textContent = money(totalPaid);
-    $('interest').textContent = money(totalInterest);
-    $('months').textContent = String(plan.rows.length);
-    $('saved').textContent = add > 0 ? money(Math.max(plainInterest - totalInterest, 0)) : money(0);
+    donut($<any>('donut'), [{ value: P, cls: 'c1', label: 'Principal' }, { value: plan.interest, cls: 'c2', label: 'Interest' }], [`${Math.round((plan.interest / totalPaid) * 100)}%`, 'is interest']);
+    legend($('legend'), [['c1', 'Principal', m(P)], ['c2', 'Interest', m(plan.interest)]]);
 
+    // Balance by year, with and without extras
+    const yearsN = Math.ceil(plain.rows.length / 12);
+    const at = (rs: Row[], y: number) => (y === 0 ? P : rs[Math.min(y * 12, rs.length) - 1]?.balance ?? 0);
+    const labels = Array.from({ length: yearsN + 1 }, (_, y) => String(y));
+    const series = [{ values: labels.map((_, y) => at(plain.rows, y)), cls: 'c2', label: 'Without extras', dashed: add > 0 || lump > 0 }];
+    if (add > 0 || lump > 0) series.push({ values: labels.map((_, y) => (y * 12 > rows.length ? 0 : at(rows, y))), cls: 'c1', label: 'With extras', dashed: false });
+    chart($<any>('bal'), labels, series, { mode: 'line', fmtY: (x) => money(x, cur, true) });
+    $('bal-legend').innerHTML = series.map((s) => `<span><i class="swatch-dot ${s.cls}"></i>${s.label}</span>`).join('');
+
+    // Scenario compare
+    const useB = $<HTMLInputElement>('use-b').checked;
+    $('scen').hidden = !useB;
+    if (useB) {
+      const rb = v('rate-b'), tb = Math.round((v('term-b') || 1) * (years ? 12 : 1));
+      const b = schedule(P, rb, tb, 0);
+      const a = plain;
+      const line = (label: string, x: number, y: number, fmt: (n: number) => string, lowerBetter = true) =>
+        `<div class="row"><span>${label}</span><b class="${(lowerBetter ? x < y : x > y) ? 'better' : ''}">${fmt(x)}</b></div>`;
+      $('scen-a').innerHTML = line('Monthly', a.base, b.base, m) + line('Interest', a.interest, b.interest, m) + line('Total', P + a.interest, P + b.interest, m) + `<div class="row"><span>Term</span><b>${span(n)} at ${annual}%</b></div>`;
+      $('scen-b').innerHTML = line('Monthly', b.base, a.base, m) + line('Interest', b.interest, a.interest, m) + line('Total', P + b.interest, P + a.interest, m) + `<div class="row"><span>Term</span><b>${span(tb)} at ${rb}%</b></div>`;
+    }
+    table();
+  }
+
+  function table() {
+    const m = (n: number) => money(n, currency.value);
     const body = $('rows');
     body.replaceChildren();
-    const add_row = (label: string, paid: number, principal: number, interest: number, balance: number) => {
+    const add = (label: string, cells: number[]) => {
       const tr = document.createElement('tr');
-      for (const c of [label, money(paid), money(principal), money(interest), money(balance)]) {
-        const td = document.createElement('td');
-        td.textContent = c;
-        tr.append(td);
-      }
+      [label, ...cells.map(m)].forEach((c) => { const td = document.createElement('td'); td.textContent = c; tr.append(td); });
       body.append(tr);
     };
-    if (everyMonth.checked) {
+    if ($<HTMLInputElement>('monthly-rows').checked) {
       $('period-head').textContent = 'Month';
-      plan.rows.forEach((r) => add_row(String(r.month), r.paid, r.principal, r.interest, r.balance));
+      rows.forEach((r) => add(String(r.month), [r.paid, r.principal, r.interest, r.balance]));
     } else {
       $('period-head').textContent = 'Year';
-      for (let y = 0; y * 12 < plan.rows.length; y++) {
-        const chunk = plan.rows.slice(y * 12, y * 12 + 12);
-        add_row(
-          String(y + 1),
-          chunk.reduce((s, r) => s + r.paid, 0),
-          chunk.reduce((s, r) => s + r.principal, 0),
-          chunk.reduce((s, r) => s + r.interest, 0),
-          chunk[chunk.length - 1].balance,
-        );
+      for (let y = 0; y * 12 < rows.length; y++) {
+        const c = rows.slice(y * 12, y * 12 + 12);
+        add(String(y + 1), [c.reduce((s, r) => s + r.paid, 0), c.reduce((s, r) => s + r.principal, 0), c.reduce((s, r) => s + r.interest, 0), c[c.length - 1].balance]);
       }
     }
   }
 
-  [amount, rate, term, unit, extra, currency, everyMonth].forEach((el) => {
-    el.addEventListener('input', update);
-    el.addEventListener('change', update);
+  function setUnit(y: boolean) {
+    if (y === years) return;
+    years = y;
+    const term = $<HTMLInputElement>('term');
+    const range = term.closest('[data-slider]')!.querySelector<HTMLInputElement>('input[type=range]')!;
+    term.value = String(y ? Math.max(1, Math.round(term.valueAsNumber / 12)) : term.valueAsNumber * 12);
+    range.max = y ? '40' : '480';
+    range.value = term.value;
+    $('u-years').setAttribute('aria-pressed', String(y));
+    $('u-months').setAttribute('aria-pressed', String(!y));
+    update();
+  }
+  $('u-years').addEventListener('click', () => setUnit(true));
+  $('u-months').addEventListener('click', () => setUnit(false));
+
+  currencySelect(currency, update);
+  bindSliders(document, update);
+  ['lump', 'lump-month', 'rate-b', 'term-b'].forEach((id) => $(id).addEventListener('input', update));
+  $('use-b').addEventListener('change', update);
+  $('monthly-rows').addEventListener('change', table);
+  $('csv').addEventListener('click', () => {
+    const head = ['Month', 'Paid', 'Principal', 'Interest', 'Balance'];
+    downloadCsv('loan-schedule.csv', [head, ...rows.map((r) => [r.month, r.paid.toFixed(2), r.principal.toFixed(2), r.interest.toFixed(2), r.balance.toFixed(2)])]);
   });
+  rememberInputs('loan', ['amount', 'rate', 'term', 'extra', 'lump', 'lump-month', 'rate-b', 'term-b']);
   update();
 </script>
