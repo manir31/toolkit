@@ -27,7 +27,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
 
   <div class="sb-scroll">
     <nav class="nav" aria-label="Main">
-      <button type="button" class="nav-link rail-search" id="rail-search" title="Search tools"><span class="nav-ico"><Icon name="search" size={16} /></span><span class="label">Search</span><kbd class="rail-kbd" aria-hidden="true">Ctrl K</kbd></button>
+      <button type="button" class="nav-link rail-search" id="rail-search" title="Search tools (Ctrl K)" data-hint-title="Search tools" aria-keyshortcuts="Control+K Meta+K"><span class="nav-ico"><Icon name="search" size={16} /></span><span class="label">Search</span><kbd class="rail-kbd" aria-hidden="true" data-kbd-hint><span data-mod>Ctrl</span> K</kbd></button>
       <a class="nav-link" href="/" title="Home" aria-current={here('/')}><span class="nav-ico"><ArtIcon name="nav-home" size={18} /></span><span class="label">Home</span></a>
       <a class="nav-link" href="/tools/" title="Explore tools" aria-current={here('/tools/')}><span class="nav-ico"><ArtIcon name="nav-explore" size={18} /></span><span class="label">Explore tools</span></a>
       <a class="nav-link" href="/recent/" title="Recent tools" aria-current={here('/recent/')}><span class="nav-ico"><ArtIcon name="nav-recent" size={18} /></span><span class="label">Recent tools</span></a>

@@ -22,7 +22,7 @@ const { id, placeholder = 'Search tools' } = Astro.props;
       placeholder={placeholder}
       aria-label="Search all tools"
     />
-    <kbd aria-hidden="true">Ctrl K</kbd>
+    <kbd aria-hidden="true" data-kbd-hint><span data-mod>Ctrl</span> K</kbd>
   </div>
   <div class="search-panel" id={`${id}-list`} role="listbox" hidden></div>
 </div>

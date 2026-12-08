@@ -1363,3 +1363,6 @@ body.cmdk-open { overflow: hidden; }
   .support-copy { font-size: 0.8125rem; margin-bottom: var(--space-3); }
   .support-x { top: 4px; right: 4px; }
 }
+
+/* Shortcut hints need a keyboard, so hide them on touch only devices. */
+html.no-kbd [data-kbd-hint] { display: none !important; }
