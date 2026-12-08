@@ -5,7 +5,7 @@ import { zipSync } from 'fflate';
 import { downloadBlob, formatBytes, setupDropzone, setStatus, clearStatus } from './tool-utils';
 import { openCompareDialog } from './compare';
 import { putHandoff } from './handoff';
-import '../styles/workbench.css';
+import '../styles/studio.css';
 
 type Output = { name: string; blob: Blob };
 
@@ -182,18 +182,18 @@ export function setupBatch(o: Options) {
     const name = document.createElement('b');
     name.textContent = out.name;
     const pills = document.createElement('div');
-    pills.className = 'pill-row';
+    pills.className = 'stat-row';
     const change = file.size ? Math.round((1 - out.blob.size / file.size) * 100) : 0;
     const p1 = document.createElement('span');
-    p1.className = 'pill';
+    p1.className = 'stat-pill';
     p1.textContent = `${formatBytes(file.size)} → ${formatBytes(out.blob.size)}`;
     const p2 = document.createElement('span');
-    p2.className = `pill ${change > 0 ? 'good' : change < 0 ? 'bad' : ''}`;
+    p2.className = `stat-pill ${change > 0 ? 'good' : change < 0 ? 'bad' : ''}`;
     p2.textContent = change > 0 ? `${change}% smaller` : change < 0 ? `${-change}% bigger` : 'same size';
     pills.append(p1, p2);
     if (d1) {
       const p3 = document.createElement('span');
-      p3.className = 'pill';
+      p3.className = 'stat-pill';
       p3.textContent = d0 && (d0[0] !== d1[0] || d0[1] !== d1[1]) ? `${d0[0]}×${d0[1]} → ${d1[0]}×${d1[1]}` : `${d1[0]}×${d1[1]}`;
       pills.append(p3);
     }

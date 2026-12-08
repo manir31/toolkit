@@ -2,36 +2,65 @@
 import Icon from '../components/Icon.astro';
 ---
 
-<div class="controls" role="group" aria-label="What to convert">
-  <label class="muted" for="category">Convert</label>
-  <select id="category" class="select"></select>
-</div>
+<div class="uw">
+  <div class="uw-controls">
+    <div class="uw-section">
+      <span class="uw-h" id="cat-label">What are you converting</span>
+      <div class="pill-scroll" role="group" aria-labelledby="cat-label" id="cats"></div>
+    </div>
+    <div class="uw-section">
+      <label class="field">From
+        <span class="regex-row">
+          <input id="a-val" class="input tnum" type="number" step="any" inputmode="decimal" value="1" aria-label="From value" />
+          <select id="a-unit" class="select" aria-label="From unit"></select>
+        </span>
+      </label>
+      <div style="display:flex;justify-content:center">
+        <button type="button" class="btn btn-secondary btn-sm" id="swap" aria-label="Swap units"><Icon name="arrow-left-right" size={16} />Swap</button>
+      </div>
+      <label class="field">To
+        <span class="regex-row">
+          <input id="b-val" class="input tnum" type="number" step="any" inputmode="decimal" aria-label="To value" />
+          <select id="b-unit" class="select" aria-label="To unit"></select>
+        </span>
+      </label>
+      <p class="muted" style="font-size:var(--text-body-sm)">Type in either box. The other one updates.</p>
+    </div>
+    <div class="uw-section">
+      <span class="uw-h" id="pop-label">Popular</span>
+      <div class="pill-row" role="group" aria-labelledby="pop-label" id="popular"></div>
+    </div>
+    <div class="uw-section">
+      <span class="uw-h">Decimal places</span>
+      <div class="pill-row">
+        <button type="button" class="btn btn-secondary btn-sm" id="dec-minus" aria-label="Fewer decimal places">−</button>
+        <b class="tnum" id="dec" aria-live="polite">4</b>
+        <button type="button" class="btn btn-secondary btn-sm" id="dec-plus" aria-label="More decimal places">+</button>
+      </div>
+    </div>
+  </div>
 
-<div class="convert-row">
-  <label class="field">Value
-    <input id="value" class="input" type="number" inputmode="decimal" value="1" step="any" />
-  </label>
-  <label class="field">From
-    <select id="from" class="select" style="width: 100%"></select>
-  </label>
-  <button type="button" class="icon-btn" id="swap" aria-label="Swap units"><Icon name="arrow-left-right" size={18} /></button>
-  <label class="field">To
-    <select id="to" class="select" style="width: 100%"></select>
-  </label>
+  <div class="uw-result">
+    <div class="result-hero" aria-live="polite">
+      <span class="label" id="sentence">1 meter equals</span>
+      <span class="big" id="result">0</span>
+      <span class="sub mono" id="formula"></span>
+      <div class="export-bar">
+        <button type="button" class="chip-btn" id="copy"><Icon name="copy" size={14} /> Copy result</button>
+        <button type="button" class="chip-btn" id="share"><Icon name="share-2" size={14} /> Copy link</button>
+      </div>
+    </div>
+    <div class="uw-section">
+      <span class="uw-h">Every unit · click to copy</span>
+      <div class="unit-grid" id="all"></div>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
 </div>
-
-<div class="result-box" aria-live="polite">
-  <span class="muted" id="sentence"></span>
-  <b id="result">0</b>
-  <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy result</button>
-</div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
-
-<h2 class="small-heading">All units at once</h2>
-<div class="stat-grid" id="all"></div>
 
 <script>
   import { copyText } from '../scripts/tool-utils';
+  import { readHash, writeHash, load, save } from '../scripts/utility';
 
   type Unit = { name: string; f: number };
   /** Each unit's f is how many base units one of it equals. Temperature is handled separately. */
@@ -46,74 +75,142 @@ import Icon from '../components/Icon.astro';
     'Digital storage': { base: 'B', units: { B: { name: 'Bytes', f: 1 }, KB: { name: 'Kilobytes (1000)', f: 1e3 }, MB: { name: 'Megabytes (1000²)', f: 1e6 }, GB: { name: 'Gigabytes (1000³)', f: 1e9 }, TB: { name: 'Terabytes (1000⁴)', f: 1e12 }, KiB: { name: 'Kibibytes (1024)', f: 1024 }, MiB: { name: 'Mebibytes (1024²)', f: 1024 ** 2 }, GiB: { name: 'Gibibytes (1024³)', f: 1024 ** 3 }, bit: { name: 'Bits', f: 0.125 } } },
   };
 
+  const POPULAR: Record<string, [string, string][]> = {
+    Length: [['km', 'mi'], ['m', 'ft'], ['cm', 'in'], ['in', 'cm'], ['mi', 'km']],
+    Weight: [['kg', 'lb'], ['lb', 'kg'], ['g', 'oz'], ['st', 'kg']],
+    Temperature: [['C', 'F'], ['F', 'C'], ['C', 'K']],
+    Volume: [['l', 'gal'], ['gal', 'l'], ['cup', 'ml'], ['tbsp', 'ml']],
+    Area: [['m2', 'ft2'], ['ac', 'ha'], ['ha', 'ac'], ['km2', 'mi2']],
+    Speed: [['kmh', 'mph'], ['mph', 'kmh'], ['kn', 'kmh']],
+    Time: [['h', 'min'], ['d', 'h'], ['wk', 'd'], ['yr', 'd']],
+    'Digital storage': [['GB', 'GiB'], ['MB', 'KB'], ['GiB', 'GB'], ['TB', 'GB']],
+  };
+  const SHORT: Record<string, string> = { C: '°C', F: '°F', K: 'K', m2: 'm²', km2: 'km²', cm2: 'cm²', ft2: 'ft²', in2: 'in²', mi2: 'mi²', m3: 'm³', kmh: 'km/h', ms: 'm/s', fts: 'ft/s' };
+  const short = (k: string) => SHORT[k] ?? k;
+
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const category = $<HTMLSelectElement>('category');
-  const value = $<HTMLInputElement>('value');
-  const from = $<HTMLSelectElement>('from');
-  const to = $<HTMLSelectElement>('to');
-  const result = $('result');
-  const sentence = $('sentence');
-  const all = $('all');
+  const aVal = $<HTMLInputElement>('a-val'), bVal = $<HTMLInputElement>('b-val');
+  const aUnit = $<HTMLSelectElement>('a-unit'), bUnit = $<HTMLSelectElement>('b-unit');
   const status = $('status');
+  let cat = 'Length';
+  let dec = load<number>('unit-dec', 4);
 
-  const toCelsius = (v: number, u: string) => (u === 'F' ? ((v - 32) * 5) / 9 : u === 'K' ? v - 273.15 : v);
-  const fromCelsius = (c: number, u: string) => (u === 'F' ? (c * 9) / 5 + 32 : u === 'K' ? c + 273.15 : c);
-
+  const toC = (v: number, u: string) => (u === 'F' ? ((v - 32) * 5) / 9 : u === 'K' ? v - 273.15 : v);
+  const fromC = (c: number, u: string) => (u === 'F' ? (c * 9) / 5 + 32 : u === 'K' ? c + 273.15 : c);
   function convert(v: number, a: string, b: string): number {
-    if (category.value === 'Temperature') return fromCelsius(toCelsius(v, a), b);
-    const u = sets[category.value].units;
+    if (cat === 'Temperature') return fromC(toC(v, a), b);
+    const u = sets[cat].units;
     return (v * u[a].f) / u[b].f;
   }
   const fmt = (n: number) => {
-    if (!Number.isFinite(n)) return '0';
-    if (n !== 0 && (Math.abs(n) >= 1e12 || Math.abs(n) < 1e-6)) return n.toExponential(6);
-    return Number(n.toPrecision(10)).toLocaleString('en-US', { maximumFractionDigits: 10 });
+    if (!Number.isFinite(n)) return '—';
+    if (n !== 0 && (Math.abs(n) >= 1e15 || Math.abs(n) < 10 ** -dec)) return n.toExponential(Math.max(dec, 2));
+    return n.toLocaleString('en-US', { maximumFractionDigits: dec });
   };
+  const raw = (n: number) => (Number.isFinite(n) ? String(Number(n.toFixed(Math.min(dec + 4, 12)))) : '');
 
-  function fillUnits() {
-    const units = sets[category.value].units;
-    for (const sel of [from, to]) {
-      sel.replaceChildren(...Object.entries(units).map(([k, u]) => new Option(u.name, k)));
+  function formula(a: string, b: string) {
+    if (cat === 'Temperature') {
+      const f: Record<string, string> = { CF: '°F = °C × 9/5 + 32', FC: '°C = (°F − 32) × 5/9', CK: 'K = °C + 273.15', KC: '°C = K − 273.15', FK: 'K = (°F − 32) × 5/9 + 273.15', KF: '°F = (K − 273.15) × 9/5 + 32' };
+      return f[a + b] ?? 'Same unit';
     }
-    const keys = Object.keys(units);
-    from.value = keys[0];
-    to.value = keys[1] ?? keys[0];
-    update();
+    const k = convert(1, a, b);
+    return `1 ${short(a)} = ${fmt(k)} ${short(b)} · multiply by ${fmt(k)}`;
   }
 
-  function update() {
-    const v = value.valueAsNumber;
-    if (Number.isNaN(v)) {
-      result.textContent = '';
-      sentence.textContent = 'Enter a number to convert.';
-      all.replaceChildren();
-      return;
-    }
-    const units = sets[category.value].units;
-    const out = convert(v, from.value, to.value);
-    result.textContent = `${fmt(out)} ${units[to.value].name.toLowerCase()}`;
-    sentence.textContent = `${fmt(v)} ${units[from.value].name.toLowerCase()} equals`;
-    all.replaceChildren(
-      ...Object.entries(units).map(([k, u]) => {
-        const box = document.createElement('div');
-        box.className = 'stat';
-        const b = document.createElement('b');
-        b.textContent = fmt(convert(v, from.value, k));
-        const s = document.createElement('span');
-        s.textContent = u.name;
-        box.append(b, s);
-        return box;
+  function fillUnits(a?: string, b?: string) {
+    const units = sets[cat].units;
+    for (const sel of [aUnit, bUnit]) sel.replaceChildren(...Object.entries(units).map(([k, u]) => new Option(`${u.name} (${short(k)})`, k)));
+    const keys = Object.keys(units);
+    aUnit.value = a && units[a] ? a : POPULAR[cat]?.[0]?.[0] ?? keys[0];
+    bUnit.value = b && units[b] ? b : POPULAR[cat]?.[0]?.[1] ?? keys[1];
+    document.querySelectorAll<HTMLButtonElement>('#cats .pill').forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.cat === cat)));
+    $('popular').replaceChildren(
+      ...(POPULAR[cat] ?? []).map(([x, y]) => {
+        const p = document.createElement('button');
+        p.type = 'button';
+        p.className = 'pill';
+        p.textContent = `${short(x)} → ${short(y)}`;
+        p.addEventListener('click', () => { aUnit.value = x; bUnit.value = y; fromA(); });
+        return p;
       }),
     );
   }
 
-  category.replaceChildren(...Object.keys(sets).map((k) => new Option(k, k)));
-  category.addEventListener('change', fillUnits);
-  [value, from, to].forEach((el) => el.addEventListener('input', update));
+  function paint(v: number) {
+    const units = sets[cat].units;
+    const out = convert(v, aUnit.value, bUnit.value);
+    $('sentence').textContent = `${fmt(v)} ${units[aUnit.value].name.toLowerCase()} equals`;
+    $('result').textContent = `${fmt(out)} ${short(bUnit.value)}`;
+    $('formula').textContent = formula(aUnit.value, bUnit.value);
+    $('all').replaceChildren(
+      ...Object.entries(units).map(([k, u]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'unit-cell';
+        const val = fmt(convert(v, aUnit.value, k));
+        b.innerHTML = '<b></b><span></span>';
+        b.querySelector('b')!.textContent = `${val} ${short(k)}`;
+        b.querySelector('span')!.textContent = u.name;
+        b.setAttribute('aria-label', `Copy ${val} ${u.name}`);
+        b.addEventListener('click', () => copyText(val, status));
+        return b;
+      }),
+    );
+    writeHash({ c: cat, v, a: aUnit.value, b: bUnit.value });
+  }
+
+  function fromA() {
+    const v = aVal.valueAsNumber;
+    if (Number.isNaN(v)) { bVal.value = ''; return; }
+    bVal.value = raw(convert(v, aUnit.value, bUnit.value));
+    paint(v);
+  }
+  function fromB() {
+    const w = bVal.valueAsNumber;
+    if (Number.isNaN(w)) return;
+    const v = convert(w, bUnit.value, aUnit.value);
+    aVal.value = raw(v);
+    paint(v);
+  }
+
+  $('cats').replaceChildren(
+    ...Object.keys(sets).map((k) => {
+      const p = document.createElement('button');
+      p.type = 'button';
+      p.className = 'pill';
+      p.dataset.cat = k;
+      p.textContent = k;
+      p.addEventListener('click', () => { cat = k; fillUnits(); fromA(); });
+      return p;
+    }),
+  );
+  aVal.addEventListener('input', fromA);
+  bVal.addEventListener('input', fromB);
+  aUnit.addEventListener('change', fromA);
+  bUnit.addEventListener('change', fromA);
   $('swap').addEventListener('click', () => {
-    [from.value, to.value] = [to.value, from.value];
-    update();
+    const a = aUnit.value;
+    aUnit.value = bUnit.value;
+    bUnit.value = a;
+    aVal.value = bVal.value || aVal.value;
+    fromA();
   });
-  $('copy').addEventListener('click', () => copyText(result.textContent || '', status));
-  fillUnits();
+  const setDec = (d: number) => {
+    dec = Math.min(10, Math.max(0, d));
+    $('dec').textContent = String(dec);
+    save('unit-dec', dec);
+    fromA();
+  };
+  $('dec-minus').addEventListener('click', () => setDec(dec - 1));
+  $('dec-plus').addEventListener('click', () => setDec(dec + 1));
+  $('copy').addEventListener('click', () => copyText($('result').textContent ?? '', status));
+  $('share').addEventListener('click', () => copyText(location.href, status));
+
+  const h = readHash();
+  if (h.c && sets[h.c]) cat = h.c;
+  if (h.v) aVal.value = h.v;
+  fillUnits(h.a, h.b);
+  $('dec').textContent = String(dec);
+  fromA();
 </script>

@@ -2,57 +2,230 @@
 import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <label class="field">Original<textarea id="a" class="textarea mono" rows="10"></textarea></label>
-  <label class="field">Changed<textarea id="b" class="textarea mono" rows="10"></textarea></label>
+<div class="wb" id="wb">
+  <div class="wb-bar">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" id="v-side" aria-pressed="true">Side by side</button>
+      <button type="button" id="v-uni" aria-pressed="false">Unified</button>
+    </div>
+    <label class="check"><input id="ws" type="checkbox" />Ignore whitespace</label>
+    <label class="check"><input id="ic" type="checkbox" />Ignore case</label>
+    <label class="check"><input id="fold" type="checkbox" checked />Hide unchanged lines</label>
+    <div class="panel-actions grow">
+      <button type="button" class="btn btn-secondary btn-sm" id="sample"><Icon name="sparkles" size={16} />Sample</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="swap"><Icon name="arrow-left-right" size={16} />Swap</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+    </div>
+  </div>
+
+  <div class="split">
+    <div class="panel">
+      <div class="panel-head">
+        <label for="a">Original</label>
+        <label class="btn btn-ghost btn-sm file-btn">Open file<input type="file" class="dz-input" id="fa" accept=".txt,.md,.json,.csv,.js,.ts,.html,.css,.xml,.yml,.yaml,text/*" /></label>
+      </div>
+      <textarea id="a" class="textarea mono drop-text" rows="10" placeholder="Paste or drop the original text"></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <label for="b">Changed</label>
+        <label class="btn btn-ghost btn-sm file-btn">Open file<input type="file" class="dz-input" id="fb" accept=".txt,.md,.json,.csv,.js,.ts,.html,.css,.xml,.yml,.yaml,text/*" /></label>
+      </div>
+      <textarea id="b" class="textarea mono drop-text" rows="10" placeholder="Paste or drop the changed text"></textarea>
+    </div>
+  </div>
+
+  <div class="wb-bar">
+    <span class="diff-stats" aria-live="polite"><span class="minus" id="n-del">0 removed</span><span class="plus" id="n-add">0 added</span></span>
+    <span class="muted" id="summary">Paste two texts. The comparison updates as you type.</span>
+    <div class="panel-actions grow">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy diff</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="patch"><Icon name="file-down" size={16} />Export patch</button>
+    </div>
+  </div>
+  <div class="diff-view" id="out" tabindex="0" role="region" aria-label="Differences"></div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </div>
-<div class="controls">
-  <button type="button" class="btn" id="go"><Icon name="git-compare" size={16} />Compare</button>
-  <label class="field check"><input id="ws" type="checkbox" /> Ignore spaces at the ends of lines</label>
-</div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
-<pre class="result-box" id="out" hidden style="white-space:pre-wrap"></pre>
 
 <script>
-  import { setStatus } from '../scripts/tool-utils';
-  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  import { copyText, downloadText, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { autosave, textFileDrop } from '../scripts/text-workbench';
 
-  /** Line by line diff using the longest common subsequence. */
-  function diff(a: string[], b: string[]) {
-    const n = a.length, m = b.length;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const A = $<HTMLTextAreaElement>('a');
+  const B = $<HTMLTextAreaElement>('b');
+  const out = $('out');
+  const status = $('status');
+  const ws = $<HTMLInputElement>('ws');
+  const ic = $<HTMLInputElement>('ic');
+  const fold = $<HTMLInputElement>('fold');
+  let unified = false;
+  let lastPatch = '';
+
+  type Op = { k: ' ' | '-' | '+'; a?: number; b?: number };
+
+  function lcs<T>(a: T[], b: T[]): Op[] {
+    // Trim the common start and end first: fast for typical edits.
+    let s = 0;
+    while (s < a.length && s < b.length && a[s] === b[s]) s++;
+    let ea = a.length, eb = b.length;
+    while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
+    const n = ea - s, m = eb - s;
+    const ops: Op[] = [];
+    for (let i = 0; i < s; i++) ops.push({ k: ' ', a: i, b: i });
     const t: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
-    const out: [string, string][] = [];
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[s + i] === b[s + j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
     let i = 0, j = 0;
     while (i < n && j < m) {
-      if (a[i] === b[j]) { out.push([' ', a[i]]); i++; j++; }
-      else if (t[i + 1][j] >= t[i][j + 1]) out.push(['-', a[i++]]);
-      else out.push(['+', b[j++]]);
+      if (a[s + i] === b[s + j]) { ops.push({ k: ' ', a: s + i, b: s + j }); i++; j++; }
+      else if (t[i + 1][j] >= t[i][j + 1]) ops.push({ k: '-', a: s + i++ });
+      else ops.push({ k: '+', b: s + j++ });
     }
-    while (i < n) out.push(['-', a[i++]]);
-    while (j < m) out.push(['+', b[j++]]);
-    return out;
+    while (i < n) ops.push({ k: '-', a: s + i++ });
+    while (j < m) ops.push({ k: '+', b: s + j++ });
+    for (let x = 0; x < a.length - ea; x++) ops.push({ k: ' ', a: ea + x, b: eb + x });
+    return ops;
   }
 
-  $('go').addEventListener('click', () => {
-    const trim = $<HTMLInputElement>('ws').checked;
-    const split = (s: string) => s.split('\n').map((l) => (trim ? l.trimEnd() : l));
-    const a = split($<HTMLTextAreaElement>('a').value);
-    const b = split($<HTMLTextAreaElement>('b').value);
-    if (a.length * b.length > 4_000_000) return setStatus($('status'), 'error', 'The texts are too long to compare here. Try fewer lines.');
-    const rows = diff(a, b);
-    const out = $('out');
-    out.replaceChildren();
-    let add = 0, del = 0;
-    for (const [k, line] of rows) {
-      const s = document.createElement('span');
-      s.style.display = 'block';
-      s.textContent = `${k} ${line}`;
-      if (k === '+') { add++; s.style.background = 'color-mix(in srgb, #22c55e 28%, transparent)'; }
-      if (k === '-') { del++; s.style.background = 'color-mix(in srgb, #ef4444 28%, transparent)'; }
-      out.append(s);
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  /** Word level highlight inside a changed pair of lines. */
+  function inline(x: string, y: string): [string, string] {
+    const ta = x.match(/\s+|[\p{L}\p{N}_]+|./gu) ?? [];
+    const tb = y.match(/\s+|[\p{L}\p{N}_]+|./gu) ?? [];
+    if (ta.length * tb.length > 250_000) return [esc(x), esc(y)];
+    const ops = lcs(ta, tb);
+    let l = '', r = '';
+    for (const o of ops) {
+      if (o.k === ' ') { l += esc(ta[o.a!]); r += esc(tb[o.b!]); }
+      else if (o.k === '-') l += `<del>${esc(ta[o.a!])}</del>`;
+      else r += `<ins>${esc(tb[o.b!])}</ins>`;
     }
-    out.hidden = false;
-    setStatus($('status'), add || del ? 'info' : 'success', add || del ? `${add} lines added, ${del} lines removed.` : 'The two texts are the same.');
+    return [l, r];
+  }
+
+  function run() {
+    clearStatus(status);
+    const la = A.value.split('\n');
+    const lb = B.value.split('\n');
+    if (!A.value && !B.value) {
+      out.innerHTML = '';
+      $('n-del').textContent = '0 removed';
+      $('n-add').textContent = '0 added';
+      $('summary').textContent = 'Paste two texts. The comparison updates as you type.';
+      lastPatch = '';
+      return;
+    }
+    const norm = (l: string) => {
+      let v = ws.checked ? l.replace(/\s+/g, ' ').trim() : l;
+      if (ic.checked) v = v.toLowerCase();
+      return v;
+    };
+    if (la.length * lb.length > 9_000_000) {
+      setStatus(status, 'error', 'These texts are too long to compare here. Try fewer lines.');
+      return;
+    }
+    const ops = lcs(la.map(norm), lb.map(norm));
+
+    // Group into blocks and pair removed lines with added lines.
+    type Row = { k: 'same' | 'chg' | 'del' | 'add'; a?: number; b?: number };
+    const rows: Row[] = [];
+    for (let i = 0; i < ops.length; ) {
+      if (ops[i].k === ' ') { rows.push({ k: 'same', a: ops[i].a, b: ops[i].b }); i++; continue; }
+      const dels: number[] = [], adds: number[] = [];
+      while (i < ops.length && ops[i].k !== ' ') { if (ops[i].k === '-') dels.push(ops[i].a!); else adds.push(ops[i].b!); i++; }
+      const n = Math.max(dels.length, adds.length);
+      for (let x = 0; x < n; x++) {
+        if (x < dels.length && x < adds.length) rows.push({ k: 'chg', a: dels[x], b: adds[x] });
+        else if (x < dels.length) rows.push({ k: 'del', a: dels[x] });
+        else rows.push({ k: 'add', b: adds[x] });
+      }
+    }
+    const nDel = ops.filter((o) => o.k === '-').length;
+    const nAdd = ops.filter((o) => o.k === '+').length;
+    $('n-del').textContent = `−${nDel} removed`;
+    $('n-add').textContent = `+${nAdd} added`;
+    $('summary').textContent = nDel || nAdd ? `${rows.filter((r) => r.k !== 'same').length} changed lines` : 'The two texts match.';
+
+    // Which rows to show when folding: changes plus 3 lines around them.
+    const show = rows.map((r) => r.k !== 'same' || !fold.checked);
+    if (fold.checked) rows.forEach((r, i) => { if (r.k !== 'same') for (let d = -3; d <= 3; d++) if (rows[i + d]) show[i + d] = true; });
+
+    let html = '<table class="diff-table">';
+    let hidden = 0;
+    const flush = () => {
+      if (hidden) html += `<tr class="fold"><td colspan="${unified ? 4 : 6}">${hidden} unchanged line${hidden > 1 ? 's' : ''} hidden</td></tr>`;
+      hidden = 0;
+    };
+    rows.forEach((r, i) => {
+      if (!show[i]) { hidden++; return; }
+      flush();
+      const a = r.a !== undefined ? la[r.a] : '';
+      const b = r.b !== undefined ? lb[r.b] : '';
+      const [ha, hb] = r.k === 'chg' ? inline(a, b) : [esc(a), esc(b)];
+      const na = r.a !== undefined ? r.a + 1 : '';
+      const nb = r.b !== undefined ? r.b + 1 : '';
+      if (unified) {
+        if (r.k === 'same') html += `<tr><td class="ln">${na}</td><td class="ln">${nb}</td><td class="sg"></td><td class="tx">${ha}</td></tr>`;
+        if (r.k === 'chg' || r.k === 'del') html += `<tr class="del"><td class="ln">${na}</td><td class="ln"></td><td class="sg">−</td><td class="tx">${ha}</td></tr>`;
+        if (r.k === 'chg' || r.k === 'add') html += `<tr class="add"><td class="ln"></td><td class="ln">${nb}</td><td class="sg">+</td><td class="tx">${hb}</td></tr>`;
+      } else {
+        const left = r.k === 'add' ? '<td class="ln"></td><td class="sg"></td><td class="tx blank"></td>' : `<td class="ln">${na}</td><td class="sg">${r.k === 'same' ? '' : '−'}</td><td class="tx ${r.k === 'same' ? '' : 'del'}">${ha}</td>`;
+        const right = r.k === 'del' ? '<td class="ln"></td><td class="sg"></td><td class="tx blank"></td>' : `<td class="ln">${nb}</td><td class="sg">${r.k === 'same' ? '' : '+'}</td><td class="tx ${r.k === 'same' ? '' : 'add'}">${hb}</td>`;
+        html += `<tr>${left}${right}</tr>`;
+      }
+    });
+    flush();
+    out.innerHTML = html + '</table>';
+    if (!unified) {
+      const t = out.querySelector('table')!;
+      const cg = document.createElement('colgroup');
+      cg.innerHTML = '<col style="width:46px"><col style="width:18px"><col><col style="width:46px"><col style="width:18px"><col>';
+      t.prepend(cg);
+    }
+
+    // Unified patch text
+    const lines = [`--- original`, `+++ changed`];
+    for (const o of ops) lines.push(o.k === '+' ? `+${lb[o.b!]}` : o.k === '-' ? `-${la[o.a!]}` : ` ${la[o.a!]}`);
+    lastPatch = lines.join('\n') + '\n';
+  }
+
+  let t = 0;
+  const later = () => { clearTimeout(t); t = window.setTimeout(run, 180); };
+  [A, B].forEach((el) => el.addEventListener('input', later));
+  [ws, ic, fold].forEach((el) => el.addEventListener('change', run));
+  autosave('diff-a', A);
+  autosave('diff-b', B);
+  textFileDrop(A, (s) => { A.value = s; run(); });
+  textFileDrop(B, (s) => { B.value = s; run(); });
+  const fileIn = (input: HTMLInputElement, area: HTMLTextAreaElement) =>
+    input.addEventListener('change', async () => {
+      const f = input.files?.[0];
+      if (f) { area.value = await f.text(); run(); }
+      input.value = '';
+    });
+  fileIn($('fa'), A);
+  fileIn($('fb'), B);
+
+  function setView(u: boolean) {
+    unified = u;
+    $('v-side').setAttribute('aria-pressed', String(!u));
+    $('v-uni').setAttribute('aria-pressed', String(u));
+    run();
+  }
+  $('v-side').addEventListener('click', () => setView(false));
+  $('v-uni').addEventListener('click', () => setView(true));
+  $('swap').addEventListener('click', () => { [A.value, B.value] = [B.value, A.value]; run(); });
+  $('clear').addEventListener('click', () => { A.value = ''; B.value = ''; run(); A.focus(); });
+  $('sample').addEventListener('click', () => {
+    A.value = 'Pebblebox tools run in your browser.\nNothing is uploaded to a server.\nThe Diff Checker compares two texts.\nIt shows lines that were removed.\nEnjoy the tools.';
+    B.value = 'Pebblebox tools run on your device.\nNothing is uploaded to a server.\nThe Diff Checker compares two texts live.\nIt shows lines that were removed and added.\nEnjoy the tools.\nShare it with a friend.';
+    run();
   });
+  $('copy').addEventListener('click', () => copyText(lastPatch, status));
+  $('patch').addEventListener('click', () => {
+    if (!lastPatch) return setStatus(status, 'error', 'Paste two texts first.');
+    downloadText('changes.patch', lastPatch, 'text/x-diff');
+  });
+  run();
 </script>

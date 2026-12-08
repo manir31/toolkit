@@ -19,7 +19,7 @@ import Icon from '../components/Icon.astro';
           <button type="button" data-ab="before" aria-pressed="false">Before</button>
           <button type="button" data-ab="after" aria-pressed="true">After</button>
         </div>
-        <span class="pill" id="ab-info"></span>
+        <span class="stat-pill" id="ab-info"></span>
       </div>
       <video id="player" class="media-player" controls playsinline></video>
       <div id="run-host"></div>
@@ -59,7 +59,7 @@ import Icon from '../components/Icon.astro';
         </select>
       </label>
       <label class="check"><input type="checkbox" id="mute" /> Remove the sound</label>
-      <p class="pill" id="estimate" aria-live="polite" style="justify-self:start"></p>
+      <p class="stat-pill" id="estimate" aria-live="polite" style="justify-self:start"></p>
       <button type="button" class="btn" id="go"><Icon name="minimize-2" size={16} />Compress video</button>
       <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
     </aside>

@@ -8,7 +8,7 @@ import { openPdfJs, isPdf } from './pdf-utils';
 import { loadImage, drawToCanvas, canvasToBlob } from './image-utils';
 import { downloadBlob, formatBytes } from './tool-utils';
 import { putHandoff } from './handoff';
-import '../styles/workbench.css';
+import '../styles/studio.css';
 
 export const COLORS = ['#c9b8ff', '#9be8ff', '#ffb36b', '#9be8a6', '#ffb3c7', '#ffe14d', '#b8dccf', '#f2d8c5'];
 
@@ -656,7 +656,7 @@ export function showResults(host: HTMLElement, outs: Out[], o: { before?: number
   if (o.before) {
     const pct = Math.round((1 - total / o.before) * 100);
     const d = document.createElement('span');
-    d.className = `pill ${pct > 0 ? 'good' : pct < 0 ? 'bad' : ''}`;
+    d.className = `stat-pill ${pct > 0 ? 'good' : pct < 0 ? 'bad' : ''}`;
     d.textContent = `${formatBytes(o.before)} → ${formatBytes(total)}${pct ? `, ${Math.abs(pct)}% ${pct > 0 ? 'smaller' : 'bigger'}` : ''}`;
     head.append(d);
   }
@@ -685,7 +685,7 @@ export function showResults(host: HTMLElement, outs: Out[], o: { before?: number
     const b = document.createElement('b');
     b.textContent = x.name;
     const size = document.createElement('span');
-    size.className = 'pill';
+    size.className = 'stat-pill';
     size.textContent = formatBytes(x.blob.size);
     const dl = document.createElement('button');
     dl.type = 'button';

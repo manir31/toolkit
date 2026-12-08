@@ -1,6 +1,6 @@
 // Before and after compare: a split slider over two pictures, checkerboard behind, fit or 100% zoom,
 // and hold Space to peek at the original. Used inline by editors and in a dialog by the batch queue.
-import '../styles/workbench.css';
+import '../styles/studio.css';
 
 type Src = Blob | HTMLCanvasElement | string;
 

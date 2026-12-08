@@ -1,7 +1,7 @@
 // Shared media workspace: reads video and audio with Mediabunny (WebCodecs, on this device),
 // shows a metadata strip, a large file warning, a timeline with a filmstrip or waveform and two trim handles,
 // and helps pick an output format this browser can encode.
-import '../styles/workbench.css';
+import '../styles/studio.css';
 import { formatBytes } from './tool-utils';
 
 export const mb = () => import('mediabunny');
@@ -58,7 +58,7 @@ export function metaStrip(host: HTMLElement, file: File, info: MediaInfo) {
   host.className = 'media-meta';
   const add = (t: string) => {
     const s = document.createElement('span');
-    s.className = 'pill';
+    s.className = 'stat-pill';
     s.textContent = t;
     host.append(s);
   };
@@ -286,7 +286,7 @@ export function createTimeline(
   const si = mkInput('Start');
   const ei = mkInput('End');
   const len = document.createElement('span');
-  len.className = 'pill';
+  len.className = 'stat-pill';
   times.append(si.l, ei.l, len);
   if (o.zoomable) {
     const zl = document.createElement('label');

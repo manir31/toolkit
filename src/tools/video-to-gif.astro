@@ -49,7 +49,7 @@ import Icon from '../components/Icon.astro';
           <option value="2">Double</option>
         </select>
       </label>
-      <p><span class="pill" id="estimate">Estimated size appears here</span></p>
+      <p><span class="stat-pill" id="estimate">Estimated size appears here</span></p>
       <button type="button" class="btn" id="go"><Icon name="film" size={16} />Make GIF</button>
       <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Start over</button>
     </aside>
@@ -157,11 +157,11 @@ import Icon from '../components/Icon.astro';
     const n = frameCount();
     const pill = $('estimate');
     if (n > MAX_FRAMES) {
-      pill.className = 'pill bad';
+      pill.className = 'stat-pill bad';
       pill.textContent = `${n} frames is too many. Make the part shorter or lower the frames a second.`;
       return;
     }
-    pill.className = 'pill';
+    pill.className = 'stat-pill';
     pill.textContent = 'Working out the size...';
     const token = ++estToken;
     estTimer = window.setTimeout(async () => {

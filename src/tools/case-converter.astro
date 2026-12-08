@@ -1,79 +1,185 @@
 ---
 import Icon from '../components/Icon.astro';
+const prose = [
+  ['sentence', 'Sentence case'],
+  ['title', 'Title Case'],
+  ['upper', 'UPPER CASE'],
+  ['lower', 'lower case'],
+  ['capital', 'Capitalized Each Word'],
+  ['alternate', 'aLtErNaTiNg'],
+];
+const code = [
+  ['camel', 'camelCase'],
+  ['pascal', 'PascalCase'],
+  ['snake', 'snake_case'],
+  ['constant', 'SCREAMING_SNAKE'],
+  ['kebab', 'kebab-case'],
+  ['dot', 'dot.case'],
+  ['path', 'path/case'],
+];
 ---
 
-<div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">Input</label>
+<div class="wb" id="wb">
+  <div class="wb-kpis" aria-label="Live counts">
+    <div class="wb-kpi accent"><b data-kpi="words">0</b><span>Words</span></div>
+    <div class="wb-kpi"><b data-kpi="chars">0</b><span>Characters</span></div>
+    <div class="wb-kpi"><b data-kpi="sentences">0</b><span>Sentences</span></div>
+    <div class="wb-kpi"><b data-kpi="lines">0</b><span>Lines</span></div>
+  </div>
+
+  <div class="wb-card" style="gap:var(--space-3)">
+    <div class="pill-row" role="group" aria-label="Prose cases">
+      <span class="pill-label">Prose</span>
+      {prose.map(([m, l]) => <button type="button" class="pill" data-mode={m} aria-pressed="false">{l}</button>)}
+    </div>
+    <div class="pill-row" role="group" aria-label="Code cases">
+      <span class="pill-label">Code</span>
+      {code.map(([m, l]) => <button type="button" class="pill mono" data-mode={m} aria-pressed="false">{l}</button>)}
+    </div>
+    <div class="pill-row">
+      <label class="check"><input type="checkbox" id="clean" />Clean extra spaces and blank lines</label>
+      <label class="check" id="ap-wrap"><input type="checkbox" id="ap" checked />Keep small words lower in titles (a, of, the)</label>
+    </div>
+  </div>
+
+  <div class="wb-bar">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" id="v-split" aria-pressed="true">Side by side</button>
+      <button type="button" id="v-place" aria-pressed="false">Change in place</button>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" id="sample"><Icon name="sparkles" size={16} />Sample text</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="redo"><Icon name="redo-2" size={16} />Redo</button>
+    <div class="panel-actions grow">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy result</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
       <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
     </div>
-    <textarea id="input" class="textarea prose" placeholder="Type or paste your text here"></textarea>
   </div>
 
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">Output</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
-      </div>
+  <div class="split" id="panes">
+    <div class="panel">
+      <label for="input" class="pill-label">Your text</label>
+      <textarea id="input" class="textarea prose drop-text" placeholder="Type or paste your text here, then pick a case above"></textarea>
     </div>
-    <textarea id="output" class="textarea prose" readonly placeholder="Your converted text appears here"></textarea>
+    <div class="panel" id="out-panel">
+      <label for="output" class="pill-label">Result <span id="mode-name"></span></label>
+      <textarea id="output" class="textarea prose" readonly placeholder="Pick a case. The result updates as you type."></textarea>
+    </div>
   </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </div>
-
-<div class="controls" role="group" aria-label="Case style" id="modes">
-  <button type="button" class="btn btn-secondary" data-mode="upper">UPPER CASE</button>
-  <button type="button" class="btn btn-secondary" data-mode="lower">lower case</button>
-  <button type="button" class="btn btn-secondary" data-mode="title">Title Case</button>
-  <button type="button" class="btn btn-secondary" data-mode="sentence">Sentence case</button>
-  <button type="button" class="btn btn-secondary" data-mode="camel">camelCase</button>
-  <button type="button" class="btn btn-secondary" data-mode="snake">snake_case</button>
-  <button type="button" class="btn btn-secondary" data-mode="kebab">kebab-case</button>
-</div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
   import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { TextHistory, autosave, paintKpis, toast, textFileDrop } from '../scripts/text-workbench';
 
-  const input = document.getElementById('input') as HTMLTextAreaElement;
-  const output = document.getElementById('output') as HTMLTextAreaElement;
-  const status = document.getElementById('status')!;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+  const clean = $<HTMLInputElement>('clean');
+  const ap = $<HTMLInputElement>('ap');
+  const pills = [...document.querySelectorAll<HTMLButtonElement>('.pill[data-mode]')];
+  let mode = '';
+  let inPlace = false;
 
-  const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const SMALL = new Set('a an and as at but by en for if in nor of on or per the to v vs via up yet so'.split(' '));
+  const words = (s: string) => s.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+  const perLine = (s: string, f: (line: string) => string) => s.split('\n').map(f).join('\n');
 
-  const modes: Record<string, (s: string) => string> = {
-    upper: (s) => s.toUpperCase(),
-    lower: (s) => s.toLowerCase(),
-    title: (s) => s.toLowerCase().replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase()),
-    sentence: (s) => s.toLowerCase().replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()),
-    camel: (s) => words(s).map((w, i) => (i === 0 ? w : cap(w))).join(''),
-    snake: (s) => words(s).join('_'),
-    kebab: (s) => words(s).join('-'),
+  const title = (s: string) =>
+    perLine(s, (line) => {
+      const parts = line.toLowerCase().split(/(\s+)/);
+      const idx = parts.map((p, i) => (/\S/.test(p) ? i : -1)).filter((i) => i >= 0);
+      return parts
+        .map((p, i) => {
+          if (!/\S/.test(p)) return p;
+          const first = i === idx[0], last = i === idx[idx.length - 1];
+          const bare = p.replace(/[^\p{L}]/gu, '');
+          if (ap.checked && !first && !last && SMALL.has(bare)) return p;
+          return p.replace(/\p{L}/u, (c) => c.toUpperCase());
+        })
+        .join('');
+    });
+
+  const modes: Record<string, [string, (s: string) => string]> = {
+    sentence: ['Sentence case', (s) => s.toLowerCase().replace(/(^\s*|[.!?]\s+|\n\s*)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\bi\b/g, 'I')],
+    title: ['Title Case', title],
+    upper: ['UPPER CASE', (s) => s.toUpperCase()],
+    lower: ['lower case', (s) => s.toLowerCase()],
+    capital: ['Capitalized', (s) => s.toLowerCase().replace(/(^|[\s(\["'-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase())],
+    alternate: ['aLtErNaTiNg', (s) => { let i = 0; return s.replace(/\p{L}/gu, (c) => (i++ % 2 ? c.toUpperCase() : c.toLowerCase())); }],
+    camel: ['camelCase', (s) => perLine(s, (l) => words(l).map((w, i) => (i === 0 ? w : cap(w))).join(''))],
+    pascal: ['PascalCase', (s) => perLine(s, (l) => words(l).map(cap).join(''))],
+    snake: ['snake_case', (s) => perLine(s, (l) => words(l).join('_'))],
+    constant: ['SCREAMING_SNAKE', (s) => perLine(s, (l) => words(l).join('_').toUpperCase())],
+    kebab: ['kebab-case', (s) => perLine(s, (l) => words(l).join('-'))],
+    dot: ['dot.case', (s) => perLine(s, (l) => words(l).join('.'))],
+    path: ['path/case', (s) => perLine(s, (l) => words(l).join('/'))],
   };
 
-  document.getElementById('modes')!.addEventListener('click', (event) => {
-    const mode = (event.target as HTMLElement).closest('button')?.dataset.mode;
-    if (!mode) return;
-    if (!input.value.trim()) {
-      setStatus(status, 'error', 'Type or paste some text first.');
-      return;
-    }
-    output.value = modes[mode](input.value);
-    setStatus(status, 'success', 'Converted. Copy or download the output.');
-  });
+  const tidy = (s: string) => (clean.checked ? s.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim() : s);
+  const convert = (s: string) => (mode ? modes[mode][1](tidy(s)) : tidy(s));
 
-  document.getElementById('copy')!.addEventListener('click', () => copyText(output.value, status));
-  document.getElementById('download')!.addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('converted-text.txt', output.value);
+  function render() {
+    paintKpis($('wb'), inPlace ? input.value : output.value || input.value);
+    if (!inPlace) output.value = input.value ? convert(input.value) : '';
+    $('mode-name').textContent = mode ? `· ${modes[mode][0]}` : '';
+    $('ap-wrap').hidden = mode !== 'title';
+  }
+
+  const history = new TextHistory(input, render, $('undo'), $('redo'));
+  autosave('case-converter', input, () => history.push(input.value));
+  textFileDrop(input, (t) => history.set(t));
+
+  function pick(m: string, apply = true) {
+    mode = m;
+    pills.forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.mode === m)));
+    if (inPlace && apply && input.value) {
+      const before = input.value;
+      history.set(convert(before));
+      toast(`Changed to ${modes[m][0]}.`, () => history.set(before));
+    }
+    render();
+  }
+
+  pills.forEach((p) => p.addEventListener('click', () => pick(p.dataset.mode!)));
+  // Alias pages such as /tools/camel-case/ open with that case picked.
+  const slugMode: Record<string, string> = { 'camel-case': 'camel', 'pascal-case': 'pascal', 'snake-case': 'snake', 'kebab-case': 'kebab', 'constant-case': 'constant', 'dot-case': 'dot', 'path-case': 'path', lowercase: 'lower', uppercase: 'upper', 'title-case': 'title', 'sentence-case': 'sentence' };
+  const fromSlug = slugMode[location.pathname.split('/').filter(Boolean).pop() ?? ''];
+  pick(fromSlug ?? 'sentence', false);
+
+  function setView(place: boolean) {
+    inPlace = place;
+    $('v-split').setAttribute('aria-pressed', String(!place));
+    $('v-place').setAttribute('aria-pressed', String(place));
+    $('out-panel').hidden = place;
+    $('panes').classList.toggle('split', !place);
+    render();
+  }
+  $('v-split').addEventListener('click', () => setView(false));
+  $('v-place').addEventListener('click', () => setView(true));
+
+  input.addEventListener('input', () => { clearStatus(status); render(); });
+  clean.addEventListener('change', render);
+  ap.addEventListener('change', render);
+  $('sample').addEventListener('click', () => history.set('the quick brown fox jumps over the lazy dog.  this is A SAMPLE line\nuser profile settings page'));
+  const result = () => (inPlace ? input.value : output.value);
+  $('copy').addEventListener('click', async () => {
+    await copyText(result(), status);
+    if (result()) toast('Copied to your clipboard.');
   });
-  document.getElementById('clear')!.addEventListener('click', () => {
-    input.value = '';
-    output.value = '';
-    clearStatus(status);
+  $('download').addEventListener('click', () => {
+    if (!result()) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText('converted-text.txt', result());
+  });
+  $('clear').addEventListener('click', () => {
+    const before = input.value;
+    history.set('');
+    if (before) toast('Text cleared.', () => history.set(before));
     input.focus();
   });
+  render();
 </script>

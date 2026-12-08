@@ -1,78 +1,196 @@
 ---
+import Icon from '../components/Icon.astro';
 ---
 
-<div class="split">
-  <div class="panel">
-    <label class="field">Date<input id="date" class="input" type="date" value="" /></label>
-    <label class="field">Time (24 hour, HH:MM)<input id="time" class="input" type="text" value="09:00" autocomplete="off" spellcheck="false" /></label>
-    <label class="field">From<select id="from" class="select" style="width: 100%"><option value="America/New_York">America / New York</option><option value="UTC">UTC</option><option value="America/Los_Angeles">America / Los Angeles</option><option value="America/Denver">America / Denver</option><option value="America/Chicago">America / Chicago</option><option value="America/Sao_Paulo">America / Sao Paulo</option><option value="Europe/London">Europe / London</option><option value="Europe/Paris">Europe / Paris</option><option value="Europe/Berlin">Europe / Berlin</option><option value="Europe/Moscow">Europe / Moscow</option><option value="Africa/Cairo">Africa / Cairo</option><option value="Africa/Lagos">Africa / Lagos</option><option value="Africa/Johannesburg">Africa / Johannesburg</option><option value="Asia/Dubai">Asia / Dubai</option><option value="Asia/Karachi">Asia / Karachi</option><option value="Asia/Kolkata">Asia / Kolkata</option><option value="Asia/Dhaka">Asia / Dhaka</option><option value="Asia/Bangkok">Asia / Bangkok</option><option value="Asia/Singapore">Asia / Singapore</option><option value="Asia/Shanghai">Asia / Shanghai</option><option value="Asia/Tokyo">Asia / Tokyo</option><option value="Asia/Seoul">Asia / Seoul</option><option value="Australia/Sydney">Australia / Sydney</option><option value="Pacific/Auckland">Pacific / Auckland</option></select></label>
-    <label class="field">To<select id="to" class="select" style="width: 100%"><option value="Asia/Kolkata">Asia / Kolkata</option><option value="UTC">UTC</option><option value="America/Los_Angeles">America / Los Angeles</option><option value="America/Denver">America / Denver</option><option value="America/Chicago">America / Chicago</option><option value="America/New_York">America / New York</option><option value="America/Sao_Paulo">America / Sao Paulo</option><option value="Europe/London">Europe / London</option><option value="Europe/Paris">Europe / Paris</option><option value="Europe/Berlin">Europe / Berlin</option><option value="Europe/Moscow">Europe / Moscow</option><option value="Africa/Cairo">Africa / Cairo</option><option value="Africa/Lagos">Africa / Lagos</option><option value="Africa/Johannesburg">Africa / Johannesburg</option><option value="Asia/Dubai">Asia / Dubai</option><option value="Asia/Karachi">Asia / Karachi</option><option value="Asia/Dhaka">Asia / Dhaka</option><option value="Asia/Bangkok">Asia / Bangkok</option><option value="Asia/Singapore">Asia / Singapore</option><option value="Asia/Shanghai">Asia / Shanghai</option><option value="Asia/Tokyo">Asia / Tokyo</option><option value="Asia/Seoul">Asia / Seoul</option><option value="Australia/Sydney">Australia / Sydney</option><option value="Pacific/Auckland">Pacific / Auckland</option></select></label>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="wb">
+  <div class="wb-bar">
+    <label class="field inline">Date<input id="date" class="input" type="date" style="width:170px" /></label>
+    <label class="field inline" style="flex:1 1 260px">Add a city
+      <input id="add" class="input" style="width:auto;flex:1" type="text" list="zones" placeholder="Type a city or time zone, for example Tokyo" autocomplete="off" />
+    </label>
+    <datalist id="zones"></datalist>
+    <button type="button" class="btn btn-secondary btn-sm" id="add-btn"><Icon name="plus" size={16} />Add</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="now">Now</button>
   </div>
-  <div class="panel">
-    <div class="stat-grid two" id="results" aria-live="polite"></div>
+
+  <div class="tz-rows" id="rows" aria-live="polite"></div>
+  <div class="tz-row">
+    <span class="muted" style="font-size:var(--text-caption)">Drag to pick a time</span>
+    <div class="tz-track">
+      <label class="sr-only" for="scrub">Time of day in the first city</label>
+      <input id="scrub" class="tz-range" type="range" min="0" max="95" step="1" value="36" />
+    </div>
+    <span></span>
   </div>
+  <div class="legend">
+    <span><i style="background:#9be8a6"></i>Work hours 9 to 17</span>
+    <span><i style="background:#c9b8ff"></i>Morning and evening</span>
+    <span><i style="background:#3b3a52"></i>Night</span>
+    <span><i style="background:#ffe14d"></i>Everyone at work</span>
+  </div>
+
+  <div class="result-hero">
+    <span class="label">Meeting time</span>
+    <span class="big" id="hero" style="font-size:clamp(22px,3vw,32px)">—</span>
+    <div class="export-bar">
+      <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy times</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="share"><Icon name="share-2" size={16} />Copy link</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="ics"><Icon name="calendar-plus" size={16} />Calendar file</button>
+    </div>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </div>
 
 <script>
-  import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { copyText, downloadText, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { readHash, writeHash, load, save } from '../scripts/utility';
+
+  const CITIES: Record<string, string> = {
+    'New York': 'America/New_York', 'Los Angeles': 'America/Los_Angeles', 'San Francisco': 'America/Los_Angeles', Chicago: 'America/Chicago', Denver: 'America/Denver', Toronto: 'America/Toronto', Vancouver: 'America/Vancouver', 'Mexico City': 'America/Mexico_City', 'São Paulo': 'America/Sao_Paulo', 'Buenos Aires': 'America/Argentina/Buenos_Aires', Bogotá: 'America/Bogota', Lima: 'America/Lima', London: 'Europe/London', Dublin: 'Europe/Dublin', Lisbon: 'Europe/Lisbon', Paris: 'Europe/Paris', Berlin: 'Europe/Berlin', Madrid: 'Europe/Madrid', Rome: 'Europe/Rome', Amsterdam: 'Europe/Amsterdam', Stockholm: 'Europe/Stockholm', Warsaw: 'Europe/Warsaw', Athens: 'Europe/Athens', Istanbul: 'Europe/Istanbul', Moscow: 'Europe/Moscow', Kyiv: 'Europe/Kyiv', Cairo: 'Africa/Cairo', Lagos: 'Africa/Lagos', Nairobi: 'Africa/Nairobi', Johannesburg: 'Africa/Johannesburg', Dubai: 'Asia/Dubai', Riyadh: 'Asia/Riyadh', Tehran: 'Asia/Tehran', Karachi: 'Asia/Karachi', Mumbai: 'Asia/Kolkata', Delhi: 'Asia/Kolkata', Bengaluru: 'Asia/Kolkata', Chennai: 'Asia/Kolkata', Kolkata: 'Asia/Kolkata', Colombo: 'Asia/Colombo', Kathmandu: 'Asia/Kathmandu', Dhaka: 'Asia/Dhaka', Bangkok: 'Asia/Bangkok', Jakarta: 'Asia/Jakarta', Singapore: 'Asia/Singapore', 'Kuala Lumpur': 'Asia/Kuala_Lumpur', Manila: 'Asia/Manila', 'Hong Kong': 'Asia/Hong_Kong', Shanghai: 'Asia/Shanghai', Beijing: 'Asia/Shanghai', Taipei: 'Asia/Taipei', Seoul: 'Asia/Seoul', Tokyo: 'Asia/Tokyo', Sydney: 'Australia/Sydney', Melbourne: 'Australia/Melbourne', Brisbane: 'Australia/Brisbane', Perth: 'Australia/Perth', Adelaide: 'Australia/Adelaide', Auckland: 'Pacific/Auckland', Honolulu: 'Pacific/Honolulu', Anchorage: 'America/Anchorage', UTC: 'UTC',
+  };
+  const ZONES: string[] = (Intl as any).supportedValuesOf?.('timeZone') ?? Object.values(CITIES);
+  type City = { name: string; zone: string };
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const status = $('status');
-  const ids = ["date", "time", "from", "to"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
-  /** Offset of a zone from UTC at a given moment, in minutes. */
-  function offset(zone: string, t: number) {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
-    return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - t) / 60000;
+  const scrub = $<HTMLInputElement>('scrub');
+  const dateEl = $<HTMLInputElement>('date');
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const localName = Object.entries(CITIES).find(([, z]) => z === local)?.[0] ?? local.split('/').pop()!.replace(/_/g, ' ');
+  let cities: City[] = load<City[]>('tz-cities', [{ name: localName, zone: local }, { name: 'London', zone: 'Europe/London' }, { name: 'New York', zone: 'America/New_York' }]);
+
+  $('zones').replaceChildren(...[...Object.keys(CITIES).map((c) => `${c} (${CITIES[c]})`), ...ZONES].map((v) => new Option(v)));
+
+  const partsCache = new Map<string, Intl.DateTimeFormat>();
+  function wall(zone: string, t: number) {
+    let f = partsCache.get(zone);
+    if (!f) { f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }); partsCache.set(zone, f); }
+    const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, x.value]));
+    return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute };
   }
-  function compute(v: Record<string, any>): Row[] {
-    if (!v.date) throw new Error('Pick the date.');
-    const m = /^(\d{1,2}):(\d{2})$/.exec(v.time.trim());
-    if (!m || +m[1] > 23 || +m[2] > 59) throw new Error('Type the time like 09:30 or 18:45.');
-    const [y, mo, d] = v.date.split('-').map(Number);
-    const wall = Date.UTC(y, mo - 1, d, +m[1], +m[2]);
-    let t = wall - offset(v.from, wall) * 60000;
-    t = wall - offset(v.from, t) * 60000;
-    const out = new Intl.DateTimeFormat('en', { timeZone: v.to, weekday: 'short', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' }).format(new Date(t));
-    const diff = (offset(v.to, t) - offset(v.from, t)) / 60;
-    return [['Time there', out, true], ['Difference', `${diff >= 0 ? '+' : ''}${fmt(diff, 2)} hours`]];
+  const offsetMin = (zone: string, t: number) => {
+    const w = wall(zone, t);
+    return Math.round((Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi) - Math.floor(t / 60000) * 60000) / 60000);
+  };
+  const fmtOff = (m: number) => `UTC${m >= 0 ? '+' : '−'}${Math.floor(Math.abs(m) / 60)}${Math.abs(m) % 60 ? ':' + String(Math.abs(m) % 60).padStart(2, '0') : ''}`;
+  /** UTC time of midnight on the picked date in the first city. */
+  function dayStart() {
+    const [y, m, d] = dateEl.value.split('-').map(Number);
+    const guess = Date.UTC(y, m - 1, d);
+    let t = guess - offsetMin(cities[0].zone, guess) * 60000;
+    t = guess - offsetMin(cities[0].zone, t) * 60000;
+    return t;
   }
+  const kindOf = (h: number) => (h >= 9 && h < 17 ? 'work' : (h >= 7 && h < 9) || (h >= 17 && h < 22) ? 'eve' : 'night');
+  const timeFmt = (zone: string, t: number) => new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', weekday: 'short', month: 'short', day: 'numeric' }).format(t);
 
   function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
-        const s = document.createElement('span');
-        s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
-    }
+    clearStatus(status);
+    if (!cities.length) return;
+    const start = dayStart();
+    const at = start + Number(scrub.value) * 15 * 60000;
+    const allWork = Array.from({ length: 24 }, (_, i) => cities.every((c) => kindOf(wall(c.zone, start + i * 3600000).h) === 'work'));
+    const rows = $('rows');
+    rows.replaceChildren(
+      ...cities.map((c, idx) => {
+        const row = document.createElement('div');
+        row.className = 'tz-row';
+        const w = wall(c.zone, at);
+        const name = document.createElement('div');
+        name.className = 'tz-name';
+        name.innerHTML = '<b></b><span></span>';
+        name.querySelector('b')!.textContent = c.name;
+        name.querySelector('span')!.textContent = `${String(w.h).padStart(2, '0')}:${String(w.mi).padStart(2, '0')} · ${fmtOff(offsetMin(c.zone, at))}`;
+        const track = document.createElement('div');
+        track.className = 'tz-track';
+        const hours = document.createElement('div');
+        hours.className = 'tz-hours';
+        hours.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 24; i++) {
+          const ww = wall(c.zone, start + i * 3600000);
+          const s = document.createElement('span');
+          s.className = `${kindOf(ww.h)}${ww.h === 0 ? ' day0' : ''}${allWork[i] ? ' tz-overlap' : ''}`;
+          s.textContent = ww.mi ? `${ww.h}:${String(ww.mi).padStart(2, '0')}` : String(ww.h);
+          hours.append(s);
+        }
+        const line = document.createElement('div');
+        line.className = 'tz-scrub';
+        line.style.left = `${(Number(scrub.value) / 96) * 100}%`;
+        hours.append(line);
+        track.append(hours);
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'icon-btn';
+        del.textContent = '×';
+        del.setAttribute('aria-label', `Remove ${c.name}`);
+        del.disabled = idx === 0 && cities.length === 1;
+        del.addEventListener('click', () => { cities.splice(idx, 1); changed(); });
+        row.append(name, track, del);
+        return row;
+      }),
+    );
+    $('hero').textContent = cities.map((c) => `${c.name} ${new Intl.DateTimeFormat('en-US', { timeZone: c.zone, hour: 'numeric', minute: '2-digit' }).format(at)}`).join(' · ');
+    writeHash({ d: dateEl.value, t: scrub.value, c: cities.map((c) => `${c.name}|${c.zone}`).join(',') });
   }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
-    });
-    el.addEventListener('change', render);
+  function changed() {
+    save('tz-cities', cities);
+    render();
+  }
+
+  function addCity() {
+    const q = $<HTMLInputElement>('add').value.trim();
+    if (!q) return;
+    const m = q.match(/^(.*) \(([^)]+)\)$/);
+    let city: City | null = null;
+    if (m && ZONES.concat(Object.values(CITIES)).includes(m[2])) city = { name: m[1], zone: m[2] };
+    else {
+      const lower = q.toLowerCase();
+      const hit = Object.keys(CITIES).find((c) => c.toLowerCase() === lower) ?? Object.keys(CITIES).find((c) => c.toLowerCase().startsWith(lower));
+      if (hit) city = { name: hit, zone: CITIES[hit] };
+      else {
+        const z = ZONES.find((z) => z.toLowerCase() === lower) ?? ZONES.find((z) => z.toLowerCase().includes(lower.replace(/ /g, '_')));
+        if (z) city = { name: z.split('/').pop()!.replace(/_/g, ' '), zone: z };
+      }
+    }
+    if (!city) return setStatus(status, 'error', 'No city or time zone matches that. Try a big city nearby.');
+    if (cities.length >= 8) return setStatus(status, 'error', 'You can compare up to 8 cities.');
+    cities.push(city);
+    $<HTMLInputElement>('add').value = '';
+    changed();
+  }
+
+  $('add-btn').addEventListener('click', addCity);
+  $('add').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addCity(); } });
+  $('add').addEventListener('change', () => { if (/\(.+\)$/.test($<HTMLInputElement>('add').value)) addCity(); });
+  scrub.addEventListener('input', render);
+  dateEl.addEventListener('change', render);
+  const toNow = () => {
+    const now = Date.now();
+    const w = wall(cities[0].zone, now);
+    dateEl.value = `${w.y}-${String(w.mo).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
+    scrub.value = String(w.h * 4 + Math.floor(w.mi / 15));
+    render();
+  };
+  $('now').addEventListener('click', toNow);
+
+  $('copy').addEventListener('click', () => {
+    const at = dayStart() + Number(scrub.value) * 900000;
+    copyText(cities.map((c) => `${c.name}: ${timeFmt(c.zone, at)}`).join('\n'), status);
   });
+  $('share').addEventListener('click', () => copyText(location.href, status));
+  $('ics').addEventListener('click', () => {
+    const at = dayStart() + Number(scrub.value) * 900000;
+    const z = (t: number) => new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    downloadText('meeting.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pebblebox//Time Zone Converter//EN', 'BEGIN:VEVENT', `UID:${crypto.randomUUID()}`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(at)}`, `DTEND:${z(at + 3600000)}`, 'SUMMARY:Meeting', `DESCRIPTION:${cities.map((c) => `${c.name} ${timeFmt(c.zone, at)}`).join('\\n')}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n'), 'text/calendar');
+  });
+
+  const h = readHash();
+  if (h.c) {
+    const parsed = h.c.split(',').map((s) => { const [name, zone] = s.split('|'); return { name, zone }; }).filter((c) => c.zone && ZONES.concat(['UTC']).includes(c.zone));
+    if (parsed.length) cities = parsed.slice(0, 8);
+  }
+  toNow();
+  if (h.d) dateEl.value = h.d;
+  if (h.t) scrub.value = h.t;
   render();
 </script>

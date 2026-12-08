@@ -14,7 +14,7 @@ import Icon from '../components/Icon.astro';
     <div class="ws-main">
       <div class="run-box">
         <div class="run-line"><b id="info"></b></div>
-        <div class="pill-row" id="facts"></div>
+        <div class="stat-row" id="facts"></div>
       </div>
       <div id="run-host"></div>
       <div id="results" hidden></div>
@@ -22,9 +22,9 @@ import Icon from '../components/Icon.astro';
     <aside class="ws-side" aria-label="Compression settings">
       <h2>How much to shrink</h2>
       <div class="preset-cards" role="radiogroup" aria-label="Compression level">
-        <button type="button" class="preset-card" role="radio" aria-checked="false" data-preset="extreme"><b>Extreme <span class="pill" data-est="extreme">…</span></b><span>About 96 dpi. Smallest file, pictures look soft.</span></button>
-        <button type="button" class="preset-card" role="radio" aria-checked="true" data-preset="balanced"><b>Balanced <span class="pill" data-est="balanced">…</span></b><span>About 144 dpi. Good on screen. Recommended.</span></button>
-        <button type="button" class="preset-card" role="radio" aria-checked="false" data-preset="light"><b>Light <span class="pill" data-est="light">…</span></b><span>About 200 dpi. Good for printing, smaller saving.</span></button>
+        <button type="button" class="preset-card" role="radio" aria-checked="false" data-preset="extreme"><b>Extreme <span class="stat-pill" data-est="extreme">…</span></b><span>About 96 dpi. Smallest file, pictures look soft.</span></button>
+        <button type="button" class="preset-card" role="radio" aria-checked="true" data-preset="balanced"><b>Balanced <span class="stat-pill" data-est="balanced">…</span></b><span>About 144 dpi. Good on screen. Recommended.</span></button>
+        <button type="button" class="preset-card" role="radio" aria-checked="false" data-preset="light"><b>Light <span class="stat-pill" data-est="light">…</span></b><span>About 200 dpi. Good for printing, smaller saving.</span></button>
       </div>
       <label class="field">Or aim for a size
         <select id="target" class="select">
@@ -108,7 +108,7 @@ import Icon from '../components/Icon.astro';
       const pct = info.total ? Math.round((info.images / info.total) * 100) : 0;
       const facts = $('facts');
       facts.replaceChildren();
-      const add = (t: string) => { const s = document.createElement('span'); s.className = 'pill'; s.textContent = t; facts.append(s); };
+      const add = (t: string) => { const s = document.createElement('span'); s.className = 'stat-pill'; s.textContent = t; facts.append(s); };
       add(`${info.count} picture${info.count === 1 ? '' : 's'} inside`);
       add(`pictures are ${pct}% of the file`);
       if (pct < 15) add('mostly text, expect a small saving');
