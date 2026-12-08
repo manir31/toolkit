@@ -1,116 +1,278 @@
 ---
 import Icon from '../components/Icon.astro';
+const kinds = [
+  ['url', 'URL'], ['text', 'Text'], ['wifi', 'WiFi'], ['vcard', 'vCard'], ['email', 'Email'], ['sms', 'SMS'], ['phone', 'Phone'], ['geo', 'Location'],
+];
 ---
 
-<div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="text">Link or text</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+<div class="uw">
+  <div class="uw-controls">
+    <div class="pill-row" role="group" aria-label="What the code holds">
+      {kinds.map(([k, l]) => <button type="button" class="pill" data-kind={k} aria-pressed={k === 'url' ? 'true' : 'false'}>{l}</button>)}
+    </div>
+
+    <div class="uw-section" data-pane="url"><label class="field">Link<input class="input" id="url" type="url" value="https://pebblebox.site" /></label></div>
+    <div class="uw-section" data-pane="text" hidden><label class="field">Text<textarea class="textarea" id="text" rows="4">Hello from Pebblebox</textarea></label></div>
+    <div class="uw-section" data-pane="wifi" hidden>
+      <label class="field">Network name (SSID)<input class="input" id="w-ssid" type="text" /></label>
+      <label class="field">Password<input class="input" id="w-pass" type="text" autocomplete="off" /></label>
+      <div class="field-grid">
+        <label class="field">Security<select class="select" id="w-sec"><option value="WPA">WPA or WPA2 or WPA3</option><option value="WEP">WEP</option><option value="nopass">None</option></select></label>
+        <label class="check" style="align-self:end"><input type="checkbox" id="w-hidden" />Hidden network</label>
       </div>
     </div>
-    <textarea id="text" class="textarea" style="min-height: 140px" placeholder="https://example.com"></textarea>
-    <div class="field-grid">
-      <label class="field">Size
-        <select id="size" class="select" style="width: 100%">
-          <option value="256">Small (256 px)</option>
-          <option value="512" selected>Medium (512 px)</option>
-          <option value="1024">Large (1024 px)</option>
-        </select>
-      </label>
-      <label class="field">Error correction
-        <select id="level" class="select" style="width: 100%">
-          <option value="L">Low (smallest code)</option>
-          <option value="M" selected>Medium</option>
-          <option value="Q">Quartile</option>
-          <option value="H">High (survives damage)</option>
-        </select>
-      </label>
+    <div class="uw-section" data-pane="vcard" hidden>
+      <div class="field-grid" style="margin-top:0">
+        <label class="field">First name<input class="input" id="v-first" type="text" /></label>
+        <label class="field">Last name<input class="input" id="v-last" type="text" /></label>
+        <label class="field">Phone<input class="input" id="v-tel" type="tel" /></label>
+        <label class="field">Email<input class="input" id="v-email" type="email" /></label>
+        <label class="field">Company<input class="input" id="v-org" type="text" /></label>
+        <label class="field">Website<input class="input" id="v-url" type="url" /></label>
+      </div>
     </div>
-    <div class="field-grid">
-      <label class="field">Code color<input id="fg" class="color-input" type="color" value="#111111" /></label>
-      <label class="field">Background<input id="bg" class="color-input" type="color" value="#ffffff" /></label>
+    <div class="uw-section" data-pane="email" hidden>
+      <label class="field">To<input class="input" id="e-to" type="email" /></label>
+      <label class="field">Subject<input class="input" id="e-sub" type="text" /></label>
+      <label class="field">Message<textarea class="textarea" id="e-body" rows="3"></textarea></label>
     </div>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="uw-section" data-pane="sms" hidden>
+      <label class="field">Phone number<input class="input" id="s-tel" type="tel" /></label>
+      <label class="field">Message<textarea class="textarea" id="s-body" rows="3"></textarea></label>
+    </div>
+    <div class="uw-section" data-pane="phone" hidden><label class="field">Phone number<input class="input" id="p-tel" type="tel" placeholder="+1 555 123 4567" /></label></div>
+    <div class="uw-section" data-pane="geo" hidden>
+      <div class="field-grid" style="margin-top:0">
+        <label class="field">Latitude<input class="input" id="g-lat" type="number" step="any" value="51.5007" /></label>
+        <label class="field">Longitude<input class="input" id="g-lng" type="number" step="any" value="-0.1246" /></label>
+      </div>
+    </div>
+
+    <details class="acc" open>
+      <summary>Colors</summary>
+      <div>
+        <div class="pill-row">
+          <label class="field inline">Dots<input id="fg" type="color" class="color-input small" value="#0a0a0a" /></label>
+          <label class="field inline">Background<input id="bg" type="color" class="color-input small" value="#ffffff" /></label>
+          <label class="check"><input type="checkbox" id="grad" />Gradient</label>
+          <label class="field inline" id="fg2-wrap" hidden>To<input id="fg2" type="color" class="color-input small" value="#7c5cf0" /></label>
+        </div>
+      </div>
+    </details>
+    <details class="acc">
+      <summary>Dot and corner shapes</summary>
+      <div>
+        <span class="uw-h">Dots</span>
+        <div class="pill-row" role="group" aria-label="Dot shape">
+          <button type="button" class="pill" data-dot="square" aria-pressed="true">Square</button>
+          <button type="button" class="pill" data-dot="rounded" aria-pressed="false">Rounded</button>
+          <button type="button" class="pill" data-dot="dots" aria-pressed="false">Dots</button>
+        </div>
+        <span class="uw-h">Corners</span>
+        <div class="pill-row" role="group" aria-label="Corner shape">
+          <button type="button" class="pill" data-eye="square" aria-pressed="true">Square</button>
+          <button type="button" class="pill" data-eye="rounded" aria-pressed="false">Rounded</button>
+          <button type="button" class="pill" data-eye="circle" aria-pressed="false">Circle</button>
+        </div>
+      </div>
+    </details>
+    <details class="acc">
+      <summary>Center logo</summary>
+      <div>
+        <div class="logo-drop">
+          <label class="btn btn-secondary btn-sm file-btn"><Icon name="image-plus" size={16} />Add logo<input type="file" class="dz-input" id="logo" accept="image/*" /></label>
+          <button type="button" class="btn btn-ghost btn-sm" id="logo-clear" hidden>Remove</button>
+        </div>
+        <p class="muted" style="font-size:var(--text-body-sm)">With a logo, error correction is set to the highest level so the code still scans.</p>
+      </div>
+    </details>
+    <details class="acc">
+      <summary>Frame and label</summary>
+      <div>
+        <label class="check"><input type="checkbox" id="frame" />Add a frame with a label</label>
+        <label class="field">Label<input class="input" id="label" type="text" value="SCAN ME" maxlength="24" /></label>
+      </div>
+    </details>
+    <label class="field inline">Error correction
+      <select id="level" class="select"><option value="L">Low (7%)</option><option value="M" selected>Medium (15%)</option><option value="Q">Quartile (25%)</option><option value="H">High (30%)</option></select>
+    </label>
   </div>
-  <div class="panel">
-    <div class="panel-head">
-      <h2>Your QR code</h2>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="png" disabled><Icon name="download" size={16} />PNG</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="svg" disabled><Icon name="download" size={16} />SVG</button>
-      </div>
+
+  <div class="uw-result">
+    <div class="qr-stage" id="stage"></div>
+    <p id="warn" class="warn" hidden></p>
+    <p id="ok" class="ok-note" hidden>Good contrast. This code should scan well.</p>
+    <div class="export-bar">
+      <label class="field inline">PNG size
+        <select id="size" class="select"><option value="512">512 px</option><option value="1024" selected>1024 px</option><option value="2048">2048 px</option></select>
+      </label>
+      <button type="button" class="btn" id="png"><Icon name="download" size={16} />PNG</button>
+      <button type="button" class="btn btn-secondary" id="svg"><Icon name="download" size={16} />SVG</button>
+      <button type="button" class="btn btn-secondary" id="copy"><Icon name="copy" size={16} />Copy image</button>
     </div>
-    <div class="qr-box">
-      <canvas id="canvas" width="256" height="256" aria-label="QR code" hidden></canvas>
-      <p class="muted" id="placeholder">Type something on the left and the code appears here.</p>
-    </div>
+    <p class="muted mono" id="payload" style="font-size:var(--text-caption);overflow-wrap:anywhere"></p>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
 </div>
 
 <script>
   import QRCode from 'qrcode';
   import { downloadBlob, downloadText, setStatus, clearStatus } from '../scripts/tool-utils';
+  import { pills } from '../scripts/utility';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const text = $<HTMLTextAreaElement>('text');
-  const size = $<HTMLSelectElement>('size');
-  const level = $<HTMLSelectElement>('level');
-  const fg = $<HTMLInputElement>('fg');
-  const bg = $<HTMLInputElement>('bg');
-  const canvas = $<HTMLCanvasElement>('canvas');
-  const placeholder = $('placeholder');
+  const val = (id: string) => $<HTMLInputElement>(id).value.trim();
   const status = $('status');
-  const png = $<HTMLButtonElement>('png');
-  const svg = $<HTMLButtonElement>('svg');
+  let kind = 'url', dot = 'square', eye = 'square', logo = '', svgText = '';
+
+  const esc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
+  function payload(): string {
+    switch (kind) {
+      case 'url': return val('url');
+      case 'text': return $<HTMLTextAreaElement>('text').value;
+      case 'wifi': return val('w-ssid') ? `WIFI:T:${$<HTMLSelectElement>('w-sec').value};S:${esc(val('w-ssid'))};${$<HTMLSelectElement>('w-sec').value === 'nopass' ? '' : `P:${esc(val('w-pass'))};`}${$<HTMLInputElement>('w-hidden').checked ? 'H:true;' : ''};` : '';
+      case 'vcard': return val('v-first') || val('v-last') ? ['BEGIN:VCARD', 'VERSION:3.0', `N:${val('v-last')};${val('v-first')}`, `FN:${`${val('v-first')} ${val('v-last')}`.trim()}`, val('v-org') && `ORG:${val('v-org')}`, val('v-tel') && `TEL:${val('v-tel')}`, val('v-email') && `EMAIL:${val('v-email')}`, val('v-url') && `URL:${val('v-url')}`, 'END:VCARD'].filter(Boolean).join('\n') : '';
+      case 'email': {
+        const q = new URLSearchParams();
+        if (val('e-sub')) q.set('subject', val('e-sub'));
+        if (val('e-body')) q.set('body', $<HTMLTextAreaElement>('e-body').value);
+        return val('e-to') ? `mailto:${val('e-to')}${q.toString() ? `?${q.toString().replace(/\+/g, '%20')}` : ''}` : '';
+      }
+      case 'sms': return val('s-tel') ? `SMSTO:${val('s-tel')}:${$<HTMLTextAreaElement>('s-body').value}` : '';
+      case 'phone': return val('p-tel') ? `tel:${val('p-tel').replace(/\s/g, '')}` : '';
+      case 'geo': return val('g-lat') && val('g-lng') ? `geo:${val('g-lat')},${val('g-lng')}` : '';
+    }
+    return '';
+  }
 
   const lum = (hex: string) => {
     const n = parseInt(hex.slice(1), 16);
     return [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255).reduce((acc, c, i) => acc + [0.2126, 0.7152, 0.0722][i] * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), 0);
   };
+  const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-  const opts = () => ({
-    width: Number(size.value),
-    margin: 2,
-    errorCorrectionLevel: level.value as 'L' | 'M' | 'Q' | 'H',
-    color: { dark: fg.value, light: bg.value },
-  });
-
-  async function render() {
-    const value = text.value;
-    png.disabled = svg.disabled = !value.trim();
-    canvas.hidden = !value.trim();
-    placeholder.hidden = !!value.trim();
-    if (!value.trim()) return clearStatus(status);
-    try {
-      await QRCode.toCanvas(canvas, value, opts());
-      canvas.style.width = '100%';
-      canvas.style.maxWidth = '320px';
-      canvas.style.height = 'auto';
-      const a = lum(fg.value);
-      const b = lum(bg.value);
-      const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      if (a > b) setStatus(status, 'info', 'Tip: many scanners need a dark code on a light background.');
-      else if (contrast < 3) setStatus(status, 'error', 'The colors are too close. Scanners may not read this code.');
-      else clearStatus(status);
-    } catch {
-      png.disabled = svg.disabled = true;
-      canvas.hidden = true;
-      setStatus(status, 'error', 'That is too much text for one QR code. Try something shorter or lower the error correction.');
-    }
+  function build(text: string) {
+    const level = logo ? 'H' : ($<HTMLSelectElement>('level').value as 'L' | 'M' | 'Q' | 'H');
+    const qr = QRCode.create(text, { errorCorrectionLevel: level });
+    const n = qr.modules.size;
+    const data = qr.modules.data;
+    const q = 4; // quiet zone
+    const frame = $<HTMLInputElement>('frame').checked;
+    const W = n + q * 2;
+    const H = W + (frame ? 9 : 0);
+    const fg = $<HTMLInputElement>('fg').value, bg = $<HTMLInputElement>('bg').value;
+    const fill = $<HTMLInputElement>('grad').checked ? 'url(#g)' : fg;
+    const inEye = (r: number, c: number) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    const ls = logo ? Math.round(n * 0.22) | 1 : 0;
+    const l0 = Math.floor((n - ls) / 2);
+    const inLogo = (r: number, c: number) => logo && r >= l0 - 1 && r < l0 + ls + 1 && c >= l0 - 1 && c < l0 + ls + 1;
+    let body = '';
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++) {
+        if (!data[r * n + c] || inEye(r, c) || inLogo(r, c)) continue;
+        const x = c + q, y = r + q;
+        if (dot === 'dots') body += `<circle cx="${x + 0.5}" cy="${y + 0.5}" r="0.45"/>`;
+        else if (dot === 'rounded') body += `<rect x="${x + 0.05}" y="${y + 0.05}" width="0.9" height="0.9" rx="0.35"/>`;
+        else body += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`;
+      }
+    const eyeAt = (r: number, c: number) => {
+      const x = c + q, y = r + q;
+      if (eye === 'circle') return `<circle cx="${x + 3.5}" cy="${y + 3.5}" r="3" fill="none" stroke="${fill}" stroke-width="1"/><circle cx="${x + 3.5}" cy="${y + 3.5}" r="1.5"/>`;
+      const rx = eye === 'rounded' ? 1.6 : 0;
+      return `<rect x="${x + 0.5}" y="${y + 0.5}" width="6" height="6" rx="${rx}" fill="none" stroke="${fill}" stroke-width="1"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx="${rx ? 0.8 : 0}"/>`;
+    };
+    const eyes = eyeAt(0, 0) + eyeAt(0, n - 7) + eyeAt(n - 7, 0);
+    const lg = logo ? `<rect x="${l0 + q - 0.5}" y="${l0 + q - 0.5}" width="${ls + 1}" height="${ls + 1}" rx="1" fill="${bg}"/><image href="${logo}" x="${l0 + q}" y="${l0 + q}" width="${ls}" height="${ls}" preserveAspectRatio="xMidYMid meet"/>` : '';
+    const fr = frame ? `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" fill="none" stroke="${fg}" stroke-width="1"/><rect x="0.5" y="${W}" width="${W - 1}" height="${H - W - 0.5}" rx="0" fill="${fg}"/><text x="${W / 2}" y="${W + 5.6}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="4" fill="${bg}">${($<HTMLInputElement>('label').value || '').replace(/[<&>]/g, '')}</text>` : '';
+    return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" shape-rendering="${dot === 'square' ? 'crispEdges' : 'geometricPrecision'}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${fg}"/><stop offset="1" stop-color="${$<HTMLInputElement>('fg2').value}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="${bg}"/><g fill="${fill}">${body}${eyes}</g>${lg}${fr}</svg>`, w: W, h: H, level };
   }
 
-  [text, size, level, fg, bg].forEach((el) => el.addEventListener('input', render));
-  png.addEventListener('click', () => canvas.toBlob((b) => b && downloadBlob('qr-code.png', b), 'image/png'));
-  svg.addEventListener('click', async () => {
-    const markup = await QRCode.toString(text.value, { ...opts(), type: 'svg' });
-    downloadText('qr-code.svg', markup, 'image/svg+xml');
-  });
-  $('clear').addEventListener('click', () => {
-    text.value = '';
+  function render() {
+    clearStatus(status);
+    const text = payload();
+    $('payload').textContent = text ? `Encodes: ${text.length > 140 ? text.slice(0, 140) + '…' : text}` : '';
+    if (!text) {
+      $('stage').innerHTML = '<p class="muted" style="color:#35343f">Fill in the fields to make a code.</p>';
+      svgText = '';
+      return;
+    }
+    try {
+      const out = build(text);
+      svgText = out.svg;
+      $('stage').innerHTML = out.svg;
+      $('stage').querySelector('svg')!.setAttribute('role', 'img');
+      $('stage').querySelector('svg')!.setAttribute('aria-label', 'QR code preview');
+      if (logo) $<HTMLSelectElement>('level').value = 'H';
+    } catch {
+      $('stage').innerHTML = '';
+      svgText = '';
+      setStatus(status, 'error', 'That is too much to fit in one QR code. Shorten it.');
+      return;
+    }
+    const fg = $<HTMLInputElement>('fg').value, bg = $<HTMLInputElement>('bg').value;
+    const cr = Math.min(ratio(fg, bg), $<HTMLInputElement>('grad').checked ? ratio($<HTMLInputElement>('fg2').value, bg) : 99);
+    const inverted = lum(fg) > lum(bg);
+    const w = $('warn');
+    w.hidden = cr >= 4 && !inverted;
+    $('ok').hidden = !w.hidden;
+    w.textContent = inverted ? 'The dots are lighter than the background. Many phone cameras cannot read light on dark codes.' : `Low contrast (${cr.toFixed(1)} to 1). Use darker dots or a lighter background so phones can scan it.`;
+  }
+
+  async function toPng(size: number): Promise<Blob> {
+    const box = build(payload());
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(box.svg);
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = Math.round((size * box.h) / box.w);
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    return new Promise((res) => c.toBlob((b) => res(b!), 'image/png'));
+  }
+
+  pills(document, 'kind', (k) => {
+    kind = k;
+    document.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== k));
     render();
-    text.focus();
+  });
+  pills(document, 'dot', (d) => { dot = d; render(); });
+  pills(document, 'eye', (e) => { eye = e; render(); });
+  document.querySelectorAll<HTMLElement>('.uw-controls input:not([type=file]), .uw-controls textarea, .uw-controls select').forEach((el) => {
+    el.addEventListener('input', render);
+    el.addEventListener('change', render);
+  });
+  $('grad').addEventListener('change', () => { $('fg2-wrap').hidden = !$<HTMLInputElement>('grad').checked; });
+  $<HTMLInputElement>('logo').addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    const bmp = await createImageBitmap(f);
+    const s = Math.min(1, 256 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * s);
+    c.height = Math.round(bmp.height * s);
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+    logo = c.toDataURL('image/png');
+    $('logo-clear').hidden = false;
+    render();
+  });
+  $('logo-clear').addEventListener('click', () => { logo = ''; $('logo-clear').hidden = true; render(); });
+
+  $('png').addEventListener('click', async () => {
+    if (!svgText) return setStatus(status, 'error', 'Make a code first.');
+    downloadBlob('qr-code.png', await toPng(Number($<HTMLSelectElement>('size').value)));
+  });
+  $('svg').addEventListener('click', () => {
+    if (!svgText) return setStatus(status, 'error', 'Make a code first.');
+    downloadText('qr-code.svg', svgText, 'image/svg+xml');
+  });
+  $('copy').addEventListener('click', async () => {
+    if (!svgText) return setStatus(status, 'error', 'Make a code first.');
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': toPng(1024) })]);
+      setStatus(status, 'success', 'Copied the picture. Paste it into a document or chat.');
+    } catch {
+      setStatus(status, 'error', 'Your browser could not copy pictures. Download the PNG instead.');
+    }
   });
   render();
 </script>
