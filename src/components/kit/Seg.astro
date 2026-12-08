@@ -1,0 +1,11 @@
+---
+// Segmented choice made of real radio buttons. Read the value with root.querySelector('input:checked').value.
+import '../../styles/kit.css';
+interface Props { name: string; label: string; options: [string, string][]; value?: string; id?: string }
+const { name, label, options, value = options[0][0], id } = Astro.props;
+---
+<div class="seg" role="radiogroup" aria-label={label} id={id}>
+  {options.map(([v, text]) => (
+    <label><input type="radio" name={name} value={v} checked={v === value} /><span>{text}</span></label>
+  ))}
+</div>

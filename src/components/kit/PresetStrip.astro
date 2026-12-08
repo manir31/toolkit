@@ -1,0 +1,10 @@
+---
+// PresetStrip: one click presets. Fill it from a tool script with presetStrip(root, items).
+import '../../styles/kit.css';
+interface Props { id: string; label?: string }
+const { id, label = 'Presets' } = Astro.props;
+---
+<div class="kit-card">
+  <h2 class="kit-title" id={`${id}-title`}>{label}</h2>
+  <div class="preset-strip" id={id} role="group" aria-labelledby={`${id}-title`}></div>
+</div>

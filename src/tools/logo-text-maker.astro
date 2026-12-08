@@ -1,90 +1,262 @@
 ---
 import Icon from '../components/Icon.astro';
+import CodeExport from '../components/kit/CodeExport.astro';
+import PresetStrip from '../components/kit/PresetStrip.astro';
+import Seg from '../components/kit/Seg.astro';
+import '../styles/kit.css';
+
+// A small set of Lucide icons, inlined at build time for the logo mark.
+const iconNames = ['sparkles', 'zap', 'leaf', 'rocket', 'heart', 'star', 'sun', 'moon', 'cloud', 'flame', 'gem', 'crown', 'feather', 'box', 'hexagon', 'layers', 'code-xml', 'coffee', 'camera', 'music', 'shield', 'anchor', 'compass', 'mountain', 'globe', 'pen-tool'];
+const raw = import.meta.glob('/node_modules/lucide-static/icons/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const icons = Object.fromEntries(
+  iconNames.map((n) => [n, (raw[`/node_modules/lucide-static/icons/${n}.svg`] || '').replace(/<!--[\s\S]*?-->/, '').replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim()]),
+);
 ---
 
-<div class="field-grid">
-  <label class="field">Brand name
-    <input id="n" class="input" type="text" value="Pebblebox" placeholder="" autocomplete="off" spellcheck="false" />
-  </label>
-  <label class="field">Shape
-    <select id="s" class="select"><option value="circle">Circle</option><option value="square">Rounded square</option><option value="none">No shape</option></select>
-  </label>
-  <label class="field">Shape colour
-    <input id="a" class="input" type="color" value="#7c3aed" />
-  </label>
-  <label class="field">Text colour
-    <input id="t" class="input" type="color" value="#0a0a0a" />
-  </label>
-  <label class="field">Font style
-    <select id="f" class="select"><option value="system-ui, sans-serif">Clean</option><option value="Georgia, serif">Classic</option><option value="ui-monospace, Menlo, monospace">Code</option></select>
-  </label>
-</div>
-<div id="pv" style="max-width:420px;margin-bottom:12px;border:2px solid #0a0a0a;border-radius:12px;overflow:hidden;background:#fff" aria-hidden="true"></div>
-<div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">SVG</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+<div class="studio">
+  <div class="studio-view">
+    <div class="kit-card">
+      <h2 class="kit-title">In a website header</h2>
+      <figure class="mock" style="margin:0">
+        <div class="mock-nav"><span id="nav-light"></span><span class="links" aria-hidden="true"><span>Product</span><span>Pricing</span><span>Blog</span></span></div>
+        <figcaption>Light header</figcaption>
+      </figure>
+      <figure class="mock" style="margin:0">
+        <div class="mock-nav dark"><span id="nav-dark"></span><span class="links" aria-hidden="true"><span>Product</span><span>Pricing</span><span>Blog</span></span></div>
+        <figcaption>Dark header</figcaption>
+      </figure>
+    </div>
+    <PresetStrip id="presets" label="Brand presets" />
+    <div class="kit-card">
+      <h2 class="kit-title">Picture download</h2>
+      <div class="kit-row">
+        <Seg id="pngv" name="pngv" label="Version" options={[['light', 'Light'], ['dark', 'Dark']]} />
+        <Seg id="scale" name="scale" label="Scale" options={[['1', '1x'], ['2', '2x'], ['4', '4x']]} value="2" />
+        <button type="button" class="btn btn-sm" id="png"><Icon name="image-down" size={16} />Transparent PNG</button>
       </div>
     </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+  </div>
+
+  <div class="studio-side">
+    <div class="kit-card">
+      <label class="field">Brand name
+        <input id="n" class="input" type="text" value="Pebblebox" autocomplete="off" spellcheck="false" maxlength="30" />
+      </label>
+      <div class="kit-grid2">
+        <label class="field">Font
+          <select id="font" class="select">
+            <option value="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif">Jakarta</option>
+            <option value="'Inter Variable', Inter, sans-serif">Inter</option>
+            <option value="'IBM Plex Mono', ui-monospace, monospace">Plex Mono</option>
+            <option value="Georgia, 'Times New Roman', serif">Georgia</option>
+            <option value="'Palatino Linotype', Palatino, serif">Palatino</option>
+            <option value="'Trebuchet MS', sans-serif">Trebuchet</option>
+            <option value="Verdana, Geneva, sans-serif">Verdana</option>
+            <option value="Impact, 'Arial Black', sans-serif">Impact</option>
+            <option value="'Courier New', Courier, monospace">Courier</option>
+            <option value="'Brush Script MT', 'Segoe Script', cursive">Brush script</option>
+            <option value="system-ui, -apple-system, 'Segoe UI', sans-serif">System</option>
+          </select>
+        </label>
+        <label class="field">Weight
+          <select id="weight" class="select"><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option><option value="800" selected>Extra bold</option></select>
+        </label>
+      </div>
+      <label class="kit-range"><span>Letter spacing <output id="ls-out"></output></span><input id="ls" class="range" type="range" min="-4" max="12" value="-1" step="0.5" /></label>
+    </div>
+
+    <div class="kit-card">
+      <h2 class="kit-title">Mark</h2>
+      <Seg id="mark" name="mark" label="Mark" options={[['icon', 'Icon'], ['letter', 'First letter'], ['none', 'None']]} />
+      <div class="chip-grid" id="icons" role="group" aria-label="Icon"></div>
+      <div class="kit-grid2">
+        <label class="field">Shape
+          <select id="shape" class="select"><option value="round">Rounded square</option><option value="circle">Circle</option><option value="none">No shape</option></select>
+        </label>
+        <label class="kit-range"><span>Icon size <output id="is-out"></output></span><input id="is" class="range" type="range" min="28" max="72" value="44" /></label>
+        <label class="kit-range"><span>Gap <output id="gap-out"></output></span><input id="gap" class="range" type="range" min="4" max="40" value="14" /></label>
+      </div>
+    </div>
+
+    <div class="kit-card">
+      <h2 class="kit-title">Colours</h2>
+      <div class="kit-grid2">
+        <label class="field">Mark<input id="a" type="color" value="#a78bfa" class="color-input small" /></label>
+        <label class="field">Icon on mark<input id="ic" type="color" value="#0a0a0a" class="color-input small" /></label>
+        <label class="field">Text, light header<input id="t" type="color" value="#0a0a0a" class="color-input small" /></label>
+        <label class="field">Text, dark header<input id="td" type="color" value="#f4f1ff" class="color-input small" /></label>
+      </div>
+    </div>
   </div>
 </div>
+
+<div style="margin-top: var(--space-5)">
+  <CodeExport id="export" title="Code" file="logo" formats={[['light', 'SVG light', 'svg'], ['dark', 'SVG dark', 'svg'], ['jsx', 'React component', 'jsx']]} />
+</div>
 <p class="status" id="status" role="status" aria-live="polite"></p>
+<script type="application/json" id="icon-data" set:html={JSON.stringify(icons)} />
 
 <script>
-  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { codeExport, presetStrip, seg } from '../scripts/kit';
+  import { downloadBlob, setStatus } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = { value: '', addEventListener() {} } as unknown as HTMLTextAreaElement;
-  const output = $<HTMLTextAreaElement>('output');
-  const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const val = (id: string) => $<HTMLInputElement>(id).value;
   const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const status = $('status');
+  const exp = codeExport($('export'), status);
+  const icons = JSON.parse($('icon-data').textContent || '{}') as Record<string, string>;
+  let icon = 'sparkles';
+  const mark = seg($('mark'), () => render());
+  const pngv = seg($('pngv'));
+  const scale = seg($('scale'));
 
-  async function transform(text: string): Promise<string> {
-    const name = (val('n') || 'Brand').trim(), e = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const letter = e([...name][0].toUpperCase()), w = 80 + name.length * 22;
-    const shape = val('s') === 'circle' ? `<circle cx="40" cy="40" r="36" fill="${val('a')}"/>` : val('s') === 'square' ? `<rect x="4" y="4" width="72" height="72" rx="18" fill="${val('a')}"/>` : '';
-    const mark = val('s') === 'none' ? '' : `${shape}<text x="40" y="53" text-anchor="middle" font-size="38" font-weight="800" font-family="${e(val('f'))}" fill="#ffffff">${letter}</text>`;
-    const x = val('s') === 'none' ? 8 : 92;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w + x} 80" style="width:100%;height:auto">${mark}<text x="${x}" y="54" font-size="36" font-weight="800" font-family="${e(val('f'))}" fill="${val('t')}">${e(name)}</text></svg>`;
-  }
-
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      { const p = document.getElementById('pv'); if (p) p.innerHTML = out; }
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
-    }
-  }
-
-  input.addEventListener('input', update);
-  ['n', 's', 'a', 't', 'f'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
+  const iconBox = $('icons');
+  const iconButtons = Object.entries(icons).map(([name, inner]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', name.replace(/-/g, ' '));
+    b.setAttribute('aria-pressed', String(name === icon));
+    b.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+    b.addEventListener('click', () => {
+      icon = name;
+      iconButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      mark.value = 'icon';
+      render();
     });
-    el.addEventListener('change', update);
+    iconBox.append(b);
+    return b;
   });
-  $('regen')?.addEventListener('click', update);
-  $('copy').addEventListener('click', () => copyText(output.value, status));
-  $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('logo.svg', output.value);
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const measure = document.createElement('canvas').getContext('2d')!;
+  const FS = 40;
+
+  function layout() {
+    const name = val('n').trim() || 'Brand';
+    const font = val('font');
+    const ls = num('ls');
+    measure.font = `${val('weight')} ${FS}px ${font}`;
+    const textW = measure.measureText(name).width + ls * Math.max(0, [...name].length - 1);
+    const hasMark = mark.value !== 'none';
+    const m = num('is');
+    const gap = hasMark ? num('gap') : 0;
+    const H = Math.max(m, 56) + 8;
+    const markW = hasMark ? m : 0;
+    return { name, font, ls, textW, hasMark, m, gap, H, W: Math.ceil(4 + markW + gap + textW + 6), markW };
+  }
+
+  function svg(dark: boolean, withText = true): string {
+    const L = layout();
+    const cy = L.H / 2;
+    let markSvg = '';
+    if (L.hasMark) {
+      const shape = val('shape');
+      const x = 4, y = cy - L.m / 2;
+      const fill = shape === 'none' ? 'none' : val('a');
+      if (shape === 'circle') markSvg += `<circle cx="${x + L.m / 2}" cy="${cy}" r="${L.m / 2}" fill="${fill}"/>`;
+      else if (shape === 'round') markSvg += `<rect x="${x}" y="${y}" width="${L.m}" height="${L.m}" rx="${(L.m * 0.26).toFixed(1)}" fill="${fill}"/>`;
+      const onColor = shape === 'none' ? (dark ? val('td') : val('a')) : val('ic');
+      if (mark.value === 'icon') {
+        const s = shape === 'none' ? L.m : L.m * 0.58;
+        markSvg += `<svg x="${(x + (L.m - s) / 2).toFixed(1)}" y="${(cy - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" viewBox="0 0 24 24" fill="none" stroke="${onColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[icon]}</svg>`;
+      } else {
+        markSvg += `<text x="${x + L.m / 2}" y="${cy}" dy="0.35em" text-anchor="middle" font-family="${esc(L.font)}" font-weight="${val('weight')}" font-size="${(L.m * 0.56).toFixed(1)}" fill="${onColor}">${esc([...L.name][0].toUpperCase())}</text>`;
+      }
+    }
+    const tx = 4 + L.markW + L.gap;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.W} ${L.H}" width="${L.W}" height="${L.H}" role="img" aria-label="${esc(L.name)}">${markSvg}${withText ? `<text x="${tx}" y="${cy}" dy="0.35em" font-family="${esc(L.font)}" font-weight="${val('weight')}" font-size="${FS}" letter-spacing="${L.ls}" fill="${dark ? val('td') : val('t')}">${esc(L.name)}</text>` : ''}</svg>`;
+  }
+
+  function jsx(): string {
+    const light = svg(false);
+    const dark = svg(true);
+    const toJsx = (s: string) => s.replace(/stroke-width/g, 'strokeWidth').replace(/stroke-linecap/g, 'strokeLinecap').replace(/stroke-linejoin/g, 'strokeLinejoin').replace(/font-family/g, 'fontFamily').replace(/font-weight/g, 'fontWeight').replace(/font-size/g, 'fontSize').replace(/letter-spacing/g, 'letterSpacing').replace(/text-anchor/g, 'textAnchor').replace(/aria-label/g, 'aria-label').replace(/class=/g, 'className=');
+    return `// Logo.jsx: pass dark to use the dark header colours.\nexport default function Logo({ dark = false, ...props }) {\n  return dark ? (\n    ${toJsx(dark).replace('<svg ', '<svg {...props} ')}\n  ) : (\n    ${toJsx(light).replace('<svg ', '<svg {...props} ')}\n  );\n}\n`;
+  }
+
+  function render() {
+    $('ls-out').textContent = `${val('ls')}px`;
+    $('is-out').textContent = `${val('is')}px`;
+    $('gap-out').textContent = `${val('gap')}px`;
+    $('icons').hidden = mark.value !== 'icon';
+    $('nav-light').innerHTML = svg(false);
+    $('nav-dark').innerHTML = svg(true);
+    exp.set({ light: svg(false), dark: svg(true), jsx: jsx() });
+  }
+
+  document.querySelectorAll('.studio-side input, .studio-side select').forEach((el) => el.addEventListener('input', () => { strip.clear(); render(); }));
+  document.fonts?.ready.then(render);
+
+  const presets: [string, Record<string, string>, string, string][] = [
+    ['Lilac', { a: '#a78bfa', ic: '#0a0a0a', t: '#0a0a0a', td: '#f4f1ff', font: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif", weight: '800', ls: '-1' }, 'sparkles', 'round'],
+    ['Mono', { a: '#0a0a0a', ic: '#ffffff', t: '#0a0a0a', td: '#ffffff', font: "'Inter Variable', Inter, sans-serif", weight: '700', ls: '-1.5' }, 'box', 'round'],
+    ['Ocean', { a: '#0ea5e9', ic: '#ffffff', t: '#0c4a6e', td: '#e0f2fe', font: "'Inter Variable', Inter, sans-serif", weight: '600', ls: '0' }, 'anchor', 'circle'],
+    ['Sunset', { a: '#fb7185', ic: '#ffffff', t: '#3b0a1a', td: '#ffe4e6', font: "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', sans-serif", weight: '800', ls: '-0.5' }, 'sun', 'circle'],
+    ['Forest', { a: '#15803d', ic: '#ffffff', t: '#052e16', td: '#dcfce7', font: "Georgia, 'Times New Roman', serif", weight: '700', ls: '0' }, 'leaf', 'round'],
+    ['Dev', { a: '#a3e635', ic: '#0a0a0a', t: '#0a0a0a', td: '#ecfccb', font: "'IBM Plex Mono', ui-monospace, monospace", weight: '600', ls: '-1' }, 'code-xml', 'round'],
+    ['Luxe', { a: '#ca8a04', ic: '#ffffff', t: '#1c1917', td: '#fef3c7', font: "'Palatino Linotype', Palatino, serif", weight: '400', ls: '3' }, 'crown', 'none'],
+  ];
+  const strip = presetStrip(
+    $('presets'),
+    presets.map(([label, v, ic, shape]) => ({
+      label,
+      swatch: `background:${v.a}`,
+      apply: () => {
+        for (const [k, x] of Object.entries(v)) $<HTMLInputElement>(k).value = x;
+        $<HTMLSelectElement>('shape').value = shape;
+        icon = ic;
+        iconButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('aria-label') === ic.replace(/-/g, ' '))));
+        mark.value = 'icon';
+        render();
+      },
+    })),
+  );
+
+  // PNG: draw the mark through an image (no fonts inside) and the words with the page's loaded fonts.
+  $('png').addEventListener('click', async () => {
+    const dark = pngv.value === 'dark';
+    const k = Number(scale.value) || 2;
+    const L = layout();
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(L.W * k);
+    c.height = Math.ceil(L.H * k);
+    const ctx = c.getContext('2d')!;
+    ctx.scale(k, k);
+    if (L.hasMark) {
+      const doc = mark.value === 'letter' ? null : svg(dark, false);
+      if (doc) {
+        const im = new Image();
+        im.src = URL.createObjectURL(new Blob([doc], { type: 'image/svg+xml' }));
+        await im.decode();
+        ctx.drawImage(im, 0, 0, L.W, L.H);
+        URL.revokeObjectURL(im.src);
+      } else {
+        const shape = val('shape');
+        ctx.fillStyle = val('a');
+        ctx.beginPath();
+        if (shape === 'circle') ctx.arc(4 + L.m / 2, L.H / 2, L.m / 2, 0, Math.PI * 2);
+        else if (shape === 'round') ctx.roundRect(4, L.H / 2 - L.m / 2, L.m, L.m, L.m * 0.26);
+        if (shape !== 'none') ctx.fill();
+        ctx.fillStyle = shape === 'none' ? (dark ? val('td') : val('a')) : val('ic');
+        ctx.font = `${val('weight')} ${L.m * 0.56}px ${L.font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText([...L.name][0].toUpperCase(), 4 + L.m / 2, L.H / 2 + 1);
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = `${val('weight')} ${FS}px ${L.font}`;
+    ctx.fillStyle = dark ? val('td') : val('t');
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${L.ls}px`;
+    ctx.fillText(L.name, 4 + L.markW + L.gap, L.H / 2 + 1);
+    c.toBlob((b) => {
+      if (!b) return setStatus(status, 'error', 'Could not make the picture.');
+      downloadBlob(`logo-${dark ? 'dark' : 'light'}@${k}x.png`, b);
+      setStatus(status, 'success', 'Your logo picture is downloading.');
+    }, 'image/png');
   });
-  update();
+
+  render();
 </script>

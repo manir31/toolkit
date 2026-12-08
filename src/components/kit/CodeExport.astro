@@ -1,0 +1,30 @@
+---
+// CodeExportTabs: pick CSS, Tailwind, SCSS or CSS variables (or any formats) and copy or download the code.
+// Fill it from a tool script with codeExport(root, status).set({ css: '...', tailwind: '...' }).
+import '../../styles/kit.css';
+import Icon from '../Icon.astro';
+import Seg from './Seg.astro';
+interface Props { id: string; formats?: [string, string, string][]; title?: string; file?: string }
+const {
+  id,
+  title = 'Code',
+  file = 'style',
+  formats = [
+    ['css', 'CSS', 'css'],
+    ['tailwind', 'Tailwind', 'txt'],
+    ['scss', 'SCSS', 'scss'],
+    ['vars', 'CSS variables', 'css'],
+  ],
+} = Astro.props;
+---
+<div class="code-export kit-card" id={id} data-file={file} data-exts={JSON.stringify(Object.fromEntries(formats.map((f) => [f[0], f[2]])))}>
+  <div class="kit-row between">
+    <h2 class="kit-title" id={`${id}-title`}>{title}</h2>
+    <div class="kit-row">
+      <button type="button" class="btn btn-secondary btn-sm" data-copy><Icon name="copy" size={16} />Copy</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-download><Icon name="download" size={16} />Download</button>
+    </div>
+  </div>
+  <Seg name={`${id}-fmt`} label={`${title} format`} options={formats.map((f) => [f[0], f[1]] as [string, string])} />
+  <pre tabindex="0" role="region" aria-labelledby={`${id}-title`}><code></code></pre>
+</div>
