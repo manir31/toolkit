@@ -1,105 +1,163 @@
 ---
 import Icon from '../components/Icon.astro';
+const orders = [
+  ['az', 'A to Z'],
+  ['za', 'Z to A'],
+  ['nat', 'Natural 1, 2, 10'],
+  ['natd', 'Natural 10, 2, 1'],
+  ['len', 'Shortest first'],
+  ['lend', 'Longest first'],
+  ['freq', 'Most frequent'],
+  ['rev', 'Reverse'],
+  ['shuf', 'Shuffle'],
+];
 ---
 
-<div class="field-grid">
-  <label class="field">Order
-    <select id="mode" class="select"><option value="az">A to Z</option><option value="za">Z to A</option><option value="num">Numbers, smallest first</option><option value="numd">Numbers, largest first</option><option value="len">Shortest first</option><option value="rev">Reverse the list</option><option value="shuf">Shuffle</option></select>
-  </label>
-  <label class="field check"><input id="ic" type="checkbox" checked /> Ignore capital letters</label>
-</div>
-<div class="split">
-  <div class="panel">
-    <div class="panel-head">
-      <label for="input">Lines</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
-      </div>
-    </div>
-    <textarea id="input" class="textarea prose" placeholder="Type or paste here" spellcheck="false"></textarea>
+<div class="wb" id="wb">
+  <div class="wb-kpis" aria-label="Live counts">
+    <div class="wb-kpi accent"><b id="k-items">0</b><span>Items</span></div>
+    <div class="wb-kpi"><b id="k-unique">0</b><span>Unique</span></div>
+    <div class="wb-kpi"><b id="k-chars">0</b><span>Characters</span></div>
   </div>
-  <div class="panel">
-    <div class="panel-head">
-      <label for="output">Output</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
-      </div>
+
+  <div class="wb-card">
+    <div class="pill-row" role="group" aria-label="Sort order">
+      <span class="pill-label">Order</span>
+      {orders.map(([v, l]) => <button type="button" class="pill" data-mode={v} aria-pressed={v === 'az' ? 'true' : 'false'}>{l}</button>)}
     </div>
-    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+    <div class="pill-row">
+      <label class="field inline">Split on
+        <select id="delim" class="select">
+          <option value="nl">New line</option>
+          <option value="comma">Comma</option>
+          <option value="semi">Semicolon</option>
+          <option value="space">Space</option>
+          <option value="tab">Tab</option>
+        </select>
+      </label>
+      <label class="check"><input id="ic" type="checkbox" checked />Ignore capital letters</label>
+      <label class="check"><input id="dedupe" type="checkbox" />Remove duplicates</label>
+      <label class="check"><input id="blank" type="checkbox" checked />Drop blank items</label>
+    </div>
   </div>
+
+  <div class="split">
+    <div class="panel">
+      <div class="panel-head">
+        <label for="input">Your list</label>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="example"><Icon name="sparkles" size={16} />Sample</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="redo"><Icon name="redo-2" size={16} />Redo</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+        </div>
+      </div>
+      <textarea id="input" class="textarea mono drop-text" placeholder="Paste a list. It is sorted as you type." spellcheck="false"></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <label for="output">Sorted</label>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="shuffle-again" hidden><Icon name="refresh-cw" size={16} />Shuffle again</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+        </div>
+      </div>
+      <textarea id="output" class="textarea mono" readonly placeholder="The sorted list appears here"></textarea>
+    </div>
+  </div>
+  <div class="wb-bar">
+    <button type="button" class="btn btn-secondary btn-sm" id="use"><Icon name="replace" size={16} />Replace input with result</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="send"><Icon name="send" size={16} />Send to Remove Duplicates</button>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
   import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { TextHistory, autosave, sendTo, textFileDrop, toast, fmt } from '../scripts/text-workbench';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const input = $<HTMLTextAreaElement>('input');
   const output = $<HTMLTextAreaElement>('output');
   const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
   const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const delim = $<HTMLSelectElement>('delim');
+  let mode = 'az';
 
-  async function transform(text: string): Promise<string> {
-    const lines = text.split(/\r?\n/);
-    const m = val('mode');
+  const SPLIT: Record<string, [RegExp, string]> = {
+    nl: [/\r?\n/, '\n'],
+    comma: [/\s*,\s*/, ', '],
+    semi: [/\s*;\s*/, '; '],
+    space: [/\s+/, ' '],
+    tab: [/\t/, '\t'],
+  };
+
+  function run() {
+    clearStatus(status);
+    const [re, joiner] = SPLIT[delim.value];
+    let items = input.value ? input.value.split(re) : [];
+    if (chk('blank')) items = items.filter((s) => s.trim());
     const key = (s: string) => (chk('ic') ? s.toLowerCase() : s);
-    if (m === 'az') lines.sort((a, b) => key(a).localeCompare(key(b)));
-    else if (m === 'za') lines.sort((a, b) => key(b).localeCompare(key(a)));
-    else if (m === 'num') lines.sort((a, b) => parseFloat(a) - parseFloat(b) || 0);
-    else if (m === 'numd') lines.sort((a, b) => parseFloat(b) - parseFloat(a) || 0);
-    else if (m === 'len') lines.sort((a, b) => a.length - b.length);
-    else if (m === 'rev') lines.reverse();
-    else {
-      for (let i = lines.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [lines[i], lines[j]] = [lines[j], lines[i]];
-      }
+    if (chk('dedupe')) {
+      const seen = new Set<string>();
+      items = items.filter((s) => (seen.has(key(s)) ? false : (seen.add(key(s)), true)));
     }
-    return lines.join('\n');
+    const plain = new Intl.Collator(undefined, { sensitivity: chk('ic') ? 'base' : 'variant' });
+    const nat = new Intl.Collator(undefined, { sensitivity: chk('ic') ? 'base' : 'variant', numeric: true });
+    const counts = new Map<string, number>();
+    items.forEach((s) => counts.set(key(s), (counts.get(key(s)) ?? 0) + 1));
+    switch (mode) {
+      case 'az': items.sort(plain.compare); break;
+      case 'za': items.sort((a, b) => plain.compare(b, a)); break;
+      case 'nat': items.sort(nat.compare); break;
+      case 'natd': items.sort((a, b) => nat.compare(b, a)); break;
+      case 'len': items.sort((a, b) => a.length - b.length || plain.compare(a, b)); break;
+      case 'lend': items.sort((a, b) => b.length - a.length || plain.compare(a, b)); break;
+      case 'freq': items.sort((a, b) => counts.get(key(b))! - counts.get(key(a))! || plain.compare(a, b)); break;
+      case 'rev': items.reverse(); break;
+      case 'shuf':
+        for (let i = items.length - 1; i > 0; i--) {
+          const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+          [items[i], items[j]] = [items[j], items[i]];
+        }
+    }
+    output.value = items.join(joiner);
+    $('k-items').textContent = fmt(items.length);
+    $('k-unique').textContent = fmt(counts.size);
+    $('k-chars').textContent = fmt(input.value.length);
+    $('shuffle-again').hidden = mode !== 'shuf';
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
-    }
-  }
-
-  input.addEventListener('input', update);
-  ['mode', 'ic'].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
-  });
-  $('example')!.addEventListener('click', () => {
-    input.value = "pear\nApple\nbanana\n10\n2";
-    update();
-  });
+  const history = new TextHistory(input, run, $('undo'), $('redo'));
+  autosave('sort-lines', input, () => history.push(input.value));
+  textFileDrop(input, (t) => history.set(t));
+  input.addEventListener('input', run);
+  ['ic', 'dedupe', 'blank', 'delim'].forEach((id) => $(id).addEventListener('change', run));
+  document.querySelectorAll<HTMLButtonElement>('.pill[data-mode]').forEach((b) =>
+    b.addEventListener('click', () => {
+      mode = b.dataset.mode!;
+      document.querySelectorAll('.pill[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      run();
+    }),
+  );
+  $('shuffle-again').addEventListener('click', run);
+  $('example').addEventListener('click', () => history.set('pear\nApple\nbanana\nitem 10\nitem 2\nitem 1\napple\nkiwi'));
+  $('clear').addEventListener('click', () => { history.set(''); input.focus(); });
   $('copy').addEventListener('click', () => copyText(output.value, status));
   $('download').addEventListener('click', () => {
     if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
     downloadText('sorted-lines.txt', output.value);
   });
-  $('clear').addEventListener('click', () => {
-    input.value = '';
-    update();
-    input.focus();
+  $('use').addEventListener('click', () => {
+    if (!output.value) return;
+    const before = input.value;
+    history.set(output.value);
+    toast('Input replaced with the sorted list.', () => history.set(before));
   });
-  update();
+  $('send').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'Paste a list first.');
+    sendTo('remove-duplicate-lines', output.value);
+  });
+  run();
 </script>

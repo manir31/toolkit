@@ -1,41 +1,185 @@
 ---
 import Icon from '../components/Icon.astro';
+const tools = [
+  ['bold', 'B', 'Bold (Ctrl or Command B)'],
+  ['italic', 'I', 'Italic (Ctrl or Command I)'],
+  ['h2', 'H', 'Heading'],
+  ['link', '🔗', 'Link (Ctrl or Command K)'],
+  ['code', '</>', 'Code'],
+  ['ul', '•', 'Bullet list'],
+  ['task', '☑', 'Checklist'],
+  ['quote', '❝', 'Quote'],
+  ['table', '▦', 'Table'],
+];
 ---
 
-<div class="split">
-  <div class="panel">
-    <div class="panel-head"><label for="md">Markdown</label>
-      <div class="panel-actions">
-        <button type="button" class="btn btn-secondary btn-sm" id="dlmd"><Icon name="download" size={16} />.md</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="dlhtml"><Icon name="download" size={16} />.html</button>
-      </div>
+<div class="wb" id="wb">
+  <div class="wb-bar">
+    <div class="md-tools" role="toolbar" aria-label="Formatting">
+      {tools.map(([act, label, title]) => <button type="button" class="icon-btn" data-act={act} aria-label={title} title={title}>{label}</button>)}
     </div>
-    <textarea id="md" class="textarea mono" rows="18" spellcheck="false"></textarea>
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-view="both" aria-pressed="true">Split</button>
+      <button type="button" data-view="edit" aria-pressed="false">Write</button>
+      <button type="button" data-view="preview" aria-pressed="false">Preview</button>
+    </div>
+    <label class="check"><input type="checkbox" id="sync" checked />Sync scroll</label>
+    <div class="panel-actions grow">
+      <button type="button" class="btn btn-secondary btn-sm" id="zen" aria-pressed="false"><Icon name="maximize" size={16} />Zen mode</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="dlmd"><Icon name="download" size={16} />.md</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="dlhtml"><Icon name="download" size={16} />.html</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="print"><Icon name="printer" size={16} />PDF</button>
+    </div>
   </div>
-  <div class="panel">
-    <div class="panel-head"><span class="panel-title">Preview</span></div>
-    <div id="preview" class="prose" style="min-height:20rem;overflow:auto"></div>
+  <div class="md-split" id="panes">
+    <div class="panel" id="edit-pane">
+      <label for="md" class="sr-only">Markdown</label>
+      <textarea id="md" class="textarea mono" spellcheck="false"></textarea>
+    </div>
+    <div class="md-preview" id="preview" tabindex="0" role="region" aria-label="Preview"></div>
   </div>
+  <div class="wb-kpis" style="position:static" aria-label="Counts">
+    <div class="wb-kpi"><b data-kpi="words">0</b><span>Words</span></div>
+    <div class="wb-kpi"><b data-kpi="chars">0</b><span>Characters</span></div>
+    <div class="wb-kpi"><b data-kpi="lines">0</b><span>Lines</span></div>
+    <div class="wb-kpi"><b data-kpi="reading">0 s</b><span>Reading time</span></div>
+    <div class="wb-kpi"><b id="saved">Saved</b><span>In this browser</span></div>
+  </div>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
 </div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
   import { downloadText } from '../scripts/tool-utils';
+  import { TextHistory, autosave, paintKpis } from '../scripts/text-workbench';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const area = $<HTMLTextAreaElement>('md');
-  let timer = 0, html = '';
+  const preview = $('preview');
+  let timer = 0;
+  let html = '';
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  /** Small code colouring: keywords, strings, numbers and comments. */
+  function colour(code: string) {
+    const re = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|import|from|export|class|new|async|await|def|print|true|false|null|None|True|False|this|public|private|static|int|string|void)\b/g;
+    let out = '', last = 0, m: RegExpExecArray | null;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      const cls = m[1] ? 'tk-c' : m[2] ? 'tk-s' : m[3] ? 'tk-n' : 'tk-k';
+      out += `<span class="${cls}">${esc(m[0])}</span>`;
+      last = m.index + m[0].length;
+    }
+    return out + esc(code.slice(last));
+  }
+
   async function render() {
     const { marked } = await import('marked');
-    html = await marked.parse(area.value);
+    html = await marked.parse(area.value, { gfm: true });
     // The preview is made from your own text, so scripts and event handlers are stripped before it is shown.
     const dom = new DOMParser().parseFromString(html, 'text/html');
-    dom.querySelectorAll('script,iframe,object,embed,style,link,meta').forEach((n) => n.remove());
+    dom.querySelectorAll('script,iframe,object,embed,style,link,meta,form').forEach((n) => n.remove());
     dom.querySelectorAll('*').forEach((el) => Array.from(el.attributes).forEach((a) => { if (/^on/i.test(a.name) || /^\s*(javascript|data):/i.test(a.value)) el.removeAttribute(a.name); }));
-    $('preview').replaceChildren(...Array.from(dom.body.childNodes));
+    dom.querySelectorAll('pre code').forEach((c) => (c.innerHTML = colour(c.textContent ?? '')));
+    dom.querySelectorAll('input[type="checkbox"]').forEach((c) => c.setAttribute('aria-label', 'Task done'));
+    preview.replaceChildren(...Array.from(dom.body.childNodes));
+    html = dom.body.innerHTML;
+    paintKpis($('wb'), area.value);
   }
-  area.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(render, 150); });
+
+  const history = new TextHistory(area, render);
+  autosave('markdown-editor', area, () => history.push(area.value));
+  area.addEventListener('input', () => {
+    $('saved').textContent = 'Saving';
+    clearTimeout(timer);
+    timer = window.setTimeout(() => { render(); $('saved').textContent = 'Saved'; }, 150);
+  });
+
+  // Formatting toolbar
+  function wrap(before: string, after = before, placeholder = 'text') {
+    const { selectionStart: s, selectionEnd: e, value } = area;
+    const sel = value.slice(s, e) || placeholder;
+    history.set(value.slice(0, s) + before + sel + after + value.slice(e));
+    area.focus();
+    area.setSelectionRange(s + before.length, s + before.length + sel.length);
+  }
+  function linePrefix(prefix: string) {
+    const { selectionStart: s, selectionEnd: e, value } = area;
+    const ls = value.lastIndexOf('\n', s - 1) + 1;
+    const block = value.slice(ls, e).split('\n').map((l) => prefix + l).join('\n');
+    history.set(value.slice(0, ls) + block + value.slice(e));
+    area.focus();
+  }
+  const ACTS: Record<string, () => void> = {
+    bold: () => wrap('**'),
+    italic: () => wrap('_'),
+    h2: () => linePrefix('## '),
+    link: () => wrap('[', '](https://)', 'link text'),
+    code: () => (area.value.slice(area.selectionStart, area.selectionEnd).includes('\n') ? wrap('```\n', '\n```', 'code') : wrap('`')),
+    ul: () => linePrefix('- '),
+    task: () => linePrefix('- [ ] '),
+    quote: () => linePrefix('> '),
+    table: () => wrap('\n| Column | Column |\n| --- | --- |\n| ', ' | Cell |\n', 'Cell'),
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => ACTS[b.dataset.act!]()));
+  area.addEventListener('keydown', (ev) => {
+    if (!(ev.ctrlKey || ev.metaKey)) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'b') { ev.preventDefault(); ACTS.bold(); }
+    if (k === 'i') { ev.preventDefault(); ACTS.italic(); }
+    if (k === 'k') { ev.preventDefault(); ACTS.link(); }
+  });
+
+  // Views and scroll sync
+  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const v = b.dataset.view!;
+      document.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      $('edit-pane').hidden = v === 'preview';
+      preview.hidden = v === 'edit';
+      $('panes').style.gridTemplateColumns = v === 'both' ? '' : 'minmax(0,1fr)';
+    }),
+  );
+  let lock = false;
+  const syncFrom = (src: HTMLElement, dst: HTMLElement) => {
+    if (!$<HTMLInputElement>('sync').checked || lock) return;
+    lock = true;
+    const r = src.scrollTop / Math.max(1, src.scrollHeight - src.clientHeight);
+    dst.scrollTop = r * (dst.scrollHeight - dst.clientHeight);
+    requestAnimationFrame(() => (lock = false));
+  };
+  area.addEventListener('scroll', () => syncFrom(area, preview));
+  preview.addEventListener('scroll', () => syncFrom(preview, area));
+
+  // Zen mode: Alt+Z toggles, Esc leaves.
+  const zen = (on?: boolean) => {
+    const wb = $('wb');
+    const next = on ?? !wb.classList.contains('zen');
+    wb.classList.toggle('zen', next);
+    $('zen').setAttribute('aria-pressed', String(next));
+    if (next) area.focus();
+  };
+  $('zen').addEventListener('click', () => zen());
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); zen(); }
+    if (e.key === 'Escape' && $('wb').classList.contains('zen')) zen(false);
+  });
+
+  const page = (title: string) => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.6;color:#1a1a1a}pre{background:#16151d;color:#f1eefb;padding:1rem;border-radius:6px;overflow:auto}code{font-family:ui-monospace,monospace}:not(pre)>code{background:#f1eff7;padding:.1rem .3rem;border-radius:3px}table{border-collapse:collapse}th,td{border:1px solid #999;padding:4px 10px}blockquote{border-left:4px solid #a78bfa;margin-left:0;padding-left:1rem;color:#555}img{max-width:100%}.tk-k{color:#c792ea}.tk-s{color:#c3e88d}.tk-c{color:#8f8aa6}.tk-n{color:#f78c6c}</style></head><body>${html}</body></html>`;
   $('dlmd').addEventListener('click', () => downloadText('document.md', area.value, 'text/markdown'));
-  $('dlhtml').addEventListener('click', () => downloadText('document.html', `<!doctype html><html><head><meta charset="utf-8"><title>Document</title><style>body{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;line-height:1.6}pre,code{background:#f3f3f7;border-radius:4px}pre{padding:1rem;overflow:auto}code{padding:.1rem .3rem}img{max-width:100%}</style></head><body>${html}</body></html>`, 'text/html'));
-  area.value = '# Hello\n\nWrite **Markdown** on the left and see it on the right.\n\n- a list\n- with items\n\n> A quote\n\n```js\nconsole.log("code");\n```\n';
+  $('dlhtml').addEventListener('click', () => downloadText('document.html', page('Document'), 'text/html'));
+  $('print').addEventListener('click', () => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    f.title = 'Print';
+    document.body.append(f);
+    f.contentDocument!.open();
+    f.contentDocument!.write(page('Document'));
+    f.contentDocument!.close();
+    setTimeout(() => { f.contentWindow!.print(); setTimeout(() => f.remove(), 1000); }, 200);
+  });
+
+  if (!area.value) {
+    area.value = '# Hello\n\nWrite **Markdown** on the left and see it on the right. Your text is saved in this browser.\n\n## Lists\n\n- a list\n- with items\n\n- [x] A finished task\n- [ ] A task to do\n\n| Tool | Runs on |\n| --- | --- |\n| Pebblebox | Your device |\n\n> A quote\n\n```js\n// Code is coloured\nconst answer = 42;\nconsole.log("hello", answer);\n```\n';
+    history.push(area.value);
+  }
   render();
 </script>
