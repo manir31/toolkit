@@ -328,5 +328,6 @@ html[data-focus="on"] .fin-result, html[data-focus="on"] .uw-result { top: 12px;
 .inv-item .desc { grid-column: 1 / -1; }
 .inv-item .amt { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; min-width: 90px; }
 .inv-item .check { min-height: 40px; gap: 6px; font-size: var(--text-body-sm); font-weight: 600; }
-.inv-form { display: grid; gap: var(--space-4); }
+.inv-form { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); min-width: 0; }
+@media (max-width: 520px) { .inv-item { grid-template-columns: 64px minmax(0, 1fr) auto 40px; } .inv-item .amt { min-width: 0; } }
 .inv-form h2 { font: 800 var(--text-body-lg) var(--font-display); }
