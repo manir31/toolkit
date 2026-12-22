@@ -3,10 +3,49 @@
 export type Loaded = { source: CanvasImageSource; width: number; height: number; close: () => void };
 
 const isHeic = (file: File) => /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+export const isTiff = (file: File) => /tiff?$/i.test(file.type) || /\.tiff?$/i.test(file.name);
+
+/** Reads every page of a TIFF file onto canvases. Browsers cannot open TIFF, so a small decoder does it on the device. */
+export async function decodeTiff(file: File): Promise<HTMLCanvasElement[]> {
+  const UTIF = (await import('utif2')).default as any;
+  const buf = await file.arrayBuffer();
+  const ifds = UTIF.decode(buf);
+  if (!ifds.length) throw new Error(`Could not read "${file.name}". It may not be a TIFF file.`);
+  const out: HTMLCanvasElement[] = [];
+  for (const ifd of ifds) {
+    UTIF.decodeImage(buf, ifd);
+    const rgba = new Uint8ClampedArray(UTIF.toRGBA8(ifd));
+    const c = document.createElement('canvas');
+    c.width = ifd.width;
+    c.height = ifd.height;
+    c.getContext('2d')!.putImageData(new ImageData(rgba, ifd.width, ifd.height), 0, 0);
+    out.push(c);
+  }
+  return out;
+}
+
+/** Turns each TIFF in the list into one PNG file per page, so every page can be placed on its own. Other files pass through. */
+export async function expandTiffs(files: File[]): Promise<File[]> {
+  const out: File[] = [];
+  for (const f of files) {
+    if (!isTiff(f)) { out.push(f); continue; }
+    const pages = await decodeTiff(f);
+    const base = f.name.replace(/\.[^.]+$/, '');
+    for (let i = 0; i < pages.length; i++) {
+      const blob = await canvasToBlob(pages[i], 'image/png');
+      out.push(new File([blob!], pages.length > 1 ? `${base} page ${i + 1}.png` : `${base}.png`, { type: 'image/png' }));
+    }
+  }
+  return out;
+}
 
 /** Decodes any picture the browser (or the HEIC decoder) can read. Throws a friendly error if it cannot. */
 export async function loadImage(file: File): Promise<Loaded> {
   let blob: Blob = file;
+  if (isTiff(file)) {
+    const [first] = await decodeTiff(file);
+    return { source: first, width: first.width, height: first.height, close: () => {} };
+  }
   if (isHeic(file)) {
     const { default: heic2any } = await import('heic2any');
     const out = await heic2any({ blob: file, toType: 'image/png' });
