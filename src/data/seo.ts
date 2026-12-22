@@ -63,7 +63,7 @@ export const seo: Record<string, Seo> = {
   },
   'morse-code': {
     title: 'Morse Code Translator: Morse Code to Text',
-    description: 'Translate Morse code to text and text to Morse code. Free, with sound playback, and nothing leaves your browser.',
+    description: 'Translate Morse code to text and text to Morse code. Free, private, and it works both ways in your browser.',
     about: [
       'Morse code writes letters as short dots and long dashes. Use this translator to read a Morse message as text, or to turn your own words into dots and dashes.',
       'Use a space between letters and a slash between words. To decode, paste your dots and dashes in the box and the plain text appears.',
@@ -105,13 +105,13 @@ export const seo: Record<string, Seo> = {
     description: 'Scramble the letters in words online. Make word puzzles, shuffle letters or mix up text for games. Free and private.',
     about: [
       'A word scrambler mixes up the letters of each word. Teachers use it for spelling puzzles, and players use it to make word games.',
-      'Type your words, scramble them, and copy the result. Press again for a new random order. If you want to solve a scramble instead, try the Anagram Solver.',
+      'Type your words, scramble them, and copy the result. Tick the option to keep the first and last letters if you want the text to stay readable. If you want to solve a scramble instead, try the Anagram Solver.',
     ],
   },
   'shuffle-letters': {
     title: 'Shuffle Letters in Words (Free Letter Mixer)',
     description: 'Shuffle the letters in your words and mix them in a random order. Free and private.',
-    about: ['Type or paste your words and the letters inside each word are mixed in a new random order. Press the button again for another shuffle.'],
+    about: ['Type or paste your words and the letters inside each word are mixed in a random order. You can keep the first and last letters in place so the text stays easy to read.'],
   },
   'grayscale-image': {
     title: 'Grayscale Converter: Make a Photo Black and White',
@@ -137,9 +137,9 @@ export const seo: Record<string, Seo> = {
   },
   'markdown-formatter': {
     title: 'Markdown Formatter and Cleaner Online',
-    description: 'Format and tidy Markdown online. Fix spacing, headings and lists in your Markdown text, free and in your browser.',
+    description: 'Format and tidy Markdown online. Fix heading spacing, bullet marks and blank lines, free and in your browser.',
     about: [
-      'This Markdown formatter cleans up headings, lists, spacing and blank lines so your notes and README files stay consistent.',
+      'This Markdown formatter adds missing spaces and blank lines around headings, uses one bullet mark for every list, and removes extra blank lines and trailing spaces, so your notes and README files stay consistent.',
       'Paste your Markdown, review the result and copy it. Nothing is uploaded.',
     ],
   },
@@ -153,9 +153,9 @@ export const seo: Record<string, Seo> = {
   },
   'stock-profit-calculator': {
     title: 'Stock Profit Calculator: Gain, Loss and Return',
-    description: 'Work out your stock profit or loss with fees included. Free stock profit calculator showing gain, return percent and break even price.',
+    description: 'Work out your stock profit or loss with fees included. Free stock profit calculator showing gain, return percent, money in and money out.',
     about: [
-      'Enter the price you paid, the price you sold at, how many shares you had and any fees. The calculator shows your profit or loss, your return as a percent, and the break even price.',
+      'Enter the price you paid, the price you sold at, how many shares you had and any fees. The calculator shows your profit or loss, your return as a percent, and the total money in and out.',
       'This is a simple arithmetic tool, not financial advice. Taxes differ by country, so check the rules where you live.',
     ],
     faq: [{ q: 'How do I calculate profit on a stock?', a: 'Multiply the sell price by the number of shares, subtract what you paid for the shares, then subtract fees. Divide by what you paid to get the return as a percent.' }],
@@ -170,21 +170,21 @@ export const seo: Record<string, Seo> = {
     faq: [{ q: 'What size should an Instagram post be?', a: 'Square posts are 1080 by 1080 pixels. Portrait posts are 1080 by 1350, which takes more room in the feed.' }],
   },
   'make-square-image': {
-    title: 'Make Image Square: Add Padding or Crop',
-    description: 'Make any photo square online. Add colored padding or crop to a square for Instagram, profile pictures and thumbnails.',
+    title: 'Make Image Square Without Cropping',
+    description: 'Make any photo square online. Fill the sides with a solid color or a blurred copy, so nothing is cropped. Free and private.',
     about: [
-      'Turn a wide or tall picture into a square. Add padding in any colour to keep the whole picture, or crop the edges to fill the square.',
+      'Turn a wide or tall picture into a square. The whole picture stays in view, and the empty sides are filled with a solid colour or a blurred copy of the picture. If you want to cut the edges instead, use the Image Cropper with the square shape.',
       'Choose the size, check the preview and download. Your picture stays on your device.',
     ],
   },
   'image-to-square': {
     title: 'Image to Square: Make a Photo Square',
-    description: 'Make any picture square with padding or a crop. Free and private.',
-    about: ['Add padding to keep your whole photo, or crop it to fill a square. Download the result in one click.'],
+    description: 'Make any picture square without cropping it. Free and private.',
+    about: ['Your whole photo stays in view, and the sides are filled with a colour or a blurred copy of the picture.'],
   },
   'mirror-image': {
     title: 'Mirror Image Tool: Flip a Photo Online',
-    description: 'Mirror a picture left to right or top to bottom. Free mirror image tool that runs in your browser.',
+    description: 'Flip a picture left to right, or mirror one half onto the other. Free mirror image tool that runs in your browser.',
     about: ['Flip a photo to its mirror image in one click. Use it to fix selfie photos that look reversed, or for symmetry effects. Download the new copy and keep the original.'],
   },
   'hex-to-hsl-converter': {
@@ -192,7 +192,7 @@ export const seo: Record<string, Seo> = {
     description: 'Convert a HEX color code to HSL, RGB and more. Free color converter with a live preview.',
     about: [
       'HEX codes such as #3366FF describe a colour for the web. HSL describes the same colour as hue, saturation and lightness, which is easier to adjust by hand.',
-      'Type or paste a HEX code to see its HSL value and a preview. Copy the CSS line and paste it into your stylesheet.',
+      'Type or paste a HEX code to see its HSL value and a preview. Copy the value and paste it into your stylesheet.',
     ],
     faq: [{ q: 'How do I convert HEX to HSL?', a: 'Paste the HEX code here and the HSL value shows next to it. For example #FF0000 is hsl(0, 100%, 50%).' }],
   },
@@ -253,7 +253,7 @@ export const seo: Record<string, Seo> = {
     description: 'Format Discord messages with bold, italic, underline, strikethrough, spoiler, code blocks, quotes and headings. Copy and paste.',
     about: [
       'Discord reads small marks around your words and turns them into bold, italic, underline, strikethrough, spoilers, code and more. This formatter adds the marks for you, so you do not need to remember them.',
-      'Type your message, pick a style and copy it into Discord. Headings and small grey text work on servers that have the newer Markdown turned on.',
+      'Type your message, pick a style and copy it into Discord.',
     ],
     faq: [
       { q: 'How do I make text bold in Discord?', a: 'Put two stars on each side of the words, like **this**. Pick Bold here and the stars are added for you.' },
@@ -346,7 +346,7 @@ export const seo: Record<string, Seo> = {
   'black-and-white-photo': {
     title: 'Black and White Photo Maker (Free)',
     description: 'Turn any picture black and white online. Free, with nothing uploaded.',
-    about: ['Drop a photo and get a black and white copy right away. You can compare it with the original before you download.'],
+    about: ['Drop a photo and get a black and white copy right away. Lower the strength if you want to keep a little colour.'],
   },
   'blur-image': {
     title: 'Blur Image Online: Add a Blur Effect',
@@ -406,7 +406,7 @@ export const seo: Record<string, Seo> = {
   },
   'image-converter': {
     title: 'Image Converter: JPG, PNG, WebP and HEIC',
-    description: 'Convert images between JPG, PNG, WebP, HEIC, AVIF and more. Free and private.',
+    description: 'Convert images to JPG, PNG, WebP or AVIF. Opens iPhone HEIC photos and GIFs too. Free and private.',
     about: ['Switch a picture to the format a site or app asks for. Drop your picture, choose JPG, PNG or WebP, and download it.', 'Use PNG for sharp graphics and see through backgrounds, JPG for photos, and WebP for small files on the web. iPhone HEIC photos open here too.'],
   },
   'convert-to-png': {
@@ -447,7 +447,7 @@ export const seo: Record<string, Seo> = {
   'social-image-sizes': {
     title: 'Instagram Photo Size and Social Image Sizes',
     description: 'Find the right image size for Instagram, Facebook, YouTube, X and LinkedIn. Free size guide.',
-    about: ['Each social site wants a different picture size. A square Instagram post is 1080 by 1080 pixels, a portrait post is 1080 by 1350, and stories and reels are 1080 by 1920. A YouTube thumbnail is 1280 by 720.', 'Use the resizer pages on Pebblebox to cut a picture to the exact size.'],
+    about: ['Each social site wants a different picture size. A square Instagram post is 1080 by 1080 pixels, a portrait post is 1080 by 1350, and stories and reels are 1080 by 1920. A YouTube thumbnail is 1280 by 720.', 'Drop your picture here, pick a size, and download it cut to the exact pixels.'],
     faq: [{ q: 'What size should an Instagram photo be?', a: 'Square posts are 1080 by 1080 pixels. Portrait posts are 1080 by 1350. Stories and reels are 1080 by 1920.' }],
   },
   'resize-image-1000x1000': {
@@ -469,24 +469,24 @@ export const seo: Record<string, Seo> = {
   // Round 3: queries seen in Search Console, Dec 22
   'credit-utilization-calculator': {
     title: 'Credit Utilization Calculator: Check Your Ratio',
-    description: 'Calculate your credit utilization ratio from your balances and limits. See each card and your total, and what to pay down to reach 30 percent or 10 percent.',
-    about: ['Credit utilization is the share of your available credit that you are using. Add up your card balances, divide by your total limits, and multiply by 100. For example, $1,500 owed on $5,000 of limits is 30 percent.', 'Many lenders and scoring guides suggest keeping utilization under 30 percent, and lower is usually better for your score. Utilization is one part of a credit score, along with payment history and the age of your accounts. This calculator is an estimate for planning, not credit advice, and your real score comes from the credit bureaus.', 'Enter each card, check the per card and total ratio, and see how much to pay down to reach a target. Nothing you type is uploaded.'],
+    description: 'Calculate your credit utilization ratio from your balances and limits. See your ratio, a rating, and how much to pay down to reach 30 percent.',
+    about: ['Credit utilization is the share of your available credit that you are using. Add up your card balances, divide by your total limits, and multiply by 100. For example, $1,500 owed on $5,000 of limits is 30 percent.', 'Many lenders and scoring guides suggest keeping utilization under 30 percent, and lower is usually better for your score. Utilization is one part of a credit score, along with payment history and the age of your accounts. This calculator is an estimate for planning, not credit advice, and your real score comes from the credit bureaus.', 'Type your total balances and total limits to see your ratio and how much to pay down to reach 30 percent. To check a single card, type only the balance and limit of that card. Nothing you type is uploaded.'],
     faq: [{ q: 'What is a good credit utilization ratio?', a: 'Under 30 percent is a common rule of thumb, and under 10 percent is often seen among people with the highest scores. There is no single number that every scoring model uses.' }, { q: 'Is utilization calculated per card or in total?', a: 'Both can matter. Scoring models usually look at your total across cards and also at each card, so one card near its limit can hurt even when your total is low.' }, { q: 'How do I lower my credit utilization?', a: 'Pay balances down before the statement date, ask for a higher limit, or spread spending across cards. Closing an old card can raise your ratio, because it removes available credit.' }],
   },
   'credit-usage-calculator': {
     title: 'Credit Usage Calculator (Utilization Ratio)',
-    description: 'See the share of your credit limit you are using, per card and in total. Free and private.',
+    description: 'See the share of your credit limit you are using and what to pay down to reach 30 percent. Free and private.',
     about: ['Enter your balances and limits to see your usage ratio. Under 30 percent is a common target.'],
   },
   'credit-card-utilization-calculator': {
     title: 'Credit Card Utilization Calculator',
-    description: 'Work out your credit card utilization from your balances and limits, per card and in total. Free and private.',
-    about: ['Type each card balance and limit. The ratio updates right away, and you can see how much to pay down to reach a target.'],
+    description: 'Work out your credit card utilization from your balances and limits. Free and private.',
+    about: ['Type your total card balances and limits, or the figures for one card. The ratio updates right away, and you can see how much to pay down to reach 30 percent.'],
   },
   'baby-age-calculator': {
     title: 'Baby Age Calculator: Age in Weeks and Months',
     description: 'Calculate your baby age in days, weeks and months from the birth date. Free baby age calculator.',
-    about: ['Babies are counted in weeks at first and in months later. Enter the birth date and see the exact age in days, weeks, months and years, so you can follow milestones, checkups and vaccine dates.', 'If the baby was born early, doctors may use a corrected age that counts from the due date instead. Ask your child doctor which age to use. This tool gives the plain calendar age.'],
+    about: ['Babies are counted in weeks at first and in months later. Enter the birth date and see the exact age in days, weeks and months, so you can follow milestones, checkups and vaccine dates.', 'If the baby was born early, doctors may use a corrected age that counts from the due date instead. Ask your child doctor which age to use. This tool gives the plain calendar age.'],
     faq: [{ q: 'How do I work out my baby age in weeks?', a: 'Enter the birth date. The calculator counts the days since birth and divides them into weeks and months for you.' }],
   },
   'syllable-counter': {
@@ -497,14 +497,14 @@ export const seo: Record<string, Seo> = {
   },
   'text-to-favicon-generator': {
     title: 'Favicon Generator from Text or Emoji',
-    description: 'Make a favicon from text or an emoji. Pick colours and download PNG and ICO files for your website. Free.',
-    about: ['A favicon is the small icon shown in browser tabs. Type one or two letters or an emoji, pick the background and text colours, and download the files.', 'Use one or two letters for the clearest result, because favicons are shown very small.'],
+    description: 'Make a favicon from text or an emoji. Pick the colours and shape, then copy the SVG icon and the link tag for your website. Free.',
+    about: ['A favicon is the small icon shown in browser tabs. Type one or two letters or an emoji, pick the colours and shape, and copy the SVG icon with the link tag that goes in the head of your page. If you need ICO and PNG files as well, use the Favicon Generator on Pebblebox.', 'Use one or two letters for the clearest result, because favicons are shown very small.'],
   },
   'photo-to-pixel-art': {
     title: 'Image to Pixel Art Converter',
-    description: 'Turn any image into pixel art online. Choose the pixel size and colour palette. Free, nothing uploaded.',
+    description: 'Turn any image into pixel art online. Choose the pixel size and the number of colour levels. Free, nothing uploaded.',
     about: ['Drop a picture and choose how big the pixels are. Fewer, bigger pixels give a chunky retro look. You can also limit the number of colours for a game console style.', 'Download the result as a PNG. Pictures with a clear subject and simple background look best.'],
-    faq: [{ q: 'How do I convert an image to pixel art?', a: 'Drop the picture, raise the pixel size until it looks the way you want, optionally reduce the colours, and download it.' }],
+    faq: [{ q: 'How do I convert an image to pixel art?', a: 'Drop the picture, raise the pixel size until it looks the way you want, optionally lower the colour levels, and download it.' }],
   },
   'image-to-pixel-art': {
     title: 'Image to Pixel Art Converter',
@@ -514,11 +514,259 @@ export const seo: Record<string, Seo> = {
   'emoji-maker': {
     title: 'Image to Emoji Maker: Make Custom Emoji',
     description: 'Turn a picture into a custom emoji sized image for Slack, Discord and chats. Free and private.',
-    about: ['Drop a picture, crop it to a square and download it at emoji size. Slack, Discord and most chat apps ask for small square images under a size limit.', 'Pictures with one clear subject work best, because emoji are shown very small.'],
+    about: ['Drop a picture and it is cut to a circle and saved as a small PNG. Pick 128 pixels for chat emoji, or 64, 256 or 512 pixels for other uses. The corners stay see through.', 'Pictures with one clear subject work best, because emoji are shown very small.'],
   },
   'image-to-emoji': {
     title: 'Image to Emoji Maker',
     description: 'Turn a picture into a custom emoji sized image. Free and private.',
-    about: ['Drop a picture, crop it square and download it at emoji size.'],
+    about: ['Drop a picture, pick a size and download a round PNG emoji.'],
+  },
+
+  // Main tools that Google crawled but did not index (Search Console, Dec 22).
+  'word-counter': {
+    title: 'Word Counter: Count Words and Characters',
+    description: 'Count words, characters, sentences and paragraphs as you type. See reading time, reading level and top keywords. Free word counter, nothing uploaded.',
+    about: [
+      'Paste an essay, a post or an email and the numbers update right away: words, characters with and without spaces, sentences, paragraphs, reading time and speaking time.',
+      'Set a writing goal to see how close you are to a word limit. The platform limits show how many characters you have left for an X post, a meta description, a Threads post, an Instagram caption and a LinkedIn post.',
+      'Turn on the highlights to mark long sentences and words ending in ly. The reading level is a school grade estimate, and the keyword list shows which words and phrases you use most.',
+    ],
+    faq: [
+      { q: 'What is a good reading level?', a: 'For the general public, grade 6 to 9 is easy for most readers. Shorter sentences and simpler words bring the grade down.' },
+      { q: 'Why is the count different from Word or Google Docs?', a: 'Each program splits numbers, symbols and links in its own way, so totals can differ by a few words. For a strict limit, count with the same program your reader will use.' },
+    ],
+  },
+  'character-counter': {
+    title: 'Character Counter With and Without Spaces',
+    description: 'Count characters with and without spaces, plus letters, digits, lines and bytes. Free online character counter that updates as you type.',
+    about: [
+      'Many forms and social sites limit characters, not words. Paste your text to see the total with spaces and without spaces, along with letters, digits, spaces, lines and bytes.',
+      'The byte count matters for databases and text messages, because an accented letter or an emoji can take more than one byte. To see words, reading time and social limits as well, use the Word Counter.',
+    ],
+    faq: [
+      { q: 'Do spaces count as characters?', a: 'Usually yes. Most limits on forms and social sites count spaces, so use the total with spaces unless the rules say otherwise.' },
+      { q: 'How many characters does an emoji use?', a: 'A simple emoji counts as one character here, but some are built from several parts and count as more. The bytes line shows how much space it really takes.' },
+    ],
+  },
+  'case-converter': {
+    title: 'Case Converter: Upper, Lower and Title Case',
+    description: 'Change text to upper case, lower case, title case, sentence case, camelCase or snake_case. Free case converter with copy and download.',
+    about: [
+      'Typed a paragraph with caps lock on? Paste it here and switch it to sentence case, title case, lower case or upper case without typing it again.',
+      'Developers can turn a phrase into camelCase, PascalCase, snake_case, kebab case, dot case or path case. There is also an option to clean up extra spaces and blank lines, and one to keep small words lower in titles.',
+    ],
+    faq: [
+      { q: 'What is the difference between title case and sentence case?', a: 'Title case starts the main words with a capital letter, as in The Best Way to Learn. Sentence case only capitalizes the first word of each sentence, as in The best way to learn.' },
+      { q: 'How do I fix text typed in all caps?', a: 'Paste it in the box and choose sentence case. Then check names and places, because a converter cannot know which words are proper nouns.' },
+    ],
+  },
+  'qr-code-generator': {
+    title: 'Free QR Code Generator With Logo, No Sign Up',
+    description: 'Make a QR code for a link, WiFi, contact card, email or phone. Add a logo, colors and a frame, then download PNG or SVG. No sign up and no expiry.',
+    about: [
+      'Choose what the code should do: open a link, join a WiFi network, save a contact, start an email or text message, call a number or open a place on a map.',
+      'Change the colors and dot shapes, add your logo in the center, and put a label such as Scan me around it. Download a PNG up to 2048 pixels for screens, or an SVG that stays sharp at any print size.',
+      'Test the code with your own phone before you print it. Dark dots on a light background scan best.',
+    ],
+    faq: [
+      { q: 'How big should a printed QR code be?', a: 'About 2 cm or 0.8 inch wide is a common minimum for something held in the hand. For a poster, a common rule is one tenth of the scanning distance.' },
+      { q: 'Can I change the link after printing?', a: 'No. The link is stored inside the code itself. If the page may move, point the code at an address you control so you can redirect it later.' },
+    ],
+  },
+  'json-formatter': {
+    title: 'JSON Formatter and Validator Online',
+    description: 'Format, validate, minify and repair JSON in your browser. View it as a tree, sort keys, and convert to CSV, YAML or TypeScript. Nothing is uploaded.',
+    about: [
+      'Paste messy or minified JSON and press Format to make it readable, with 2 spaces, 4 spaces or tabs. If something is wrong, the message points to the line and column where possible.',
+      'Repair fixes the usual slips: comments, trailing commas, single quotes and names without quotes. The tree view lets you open and close each level of a large response.',
+      'API responses often hold private data. The formatting happens on your device, so the text is not sent to a server.',
+    ],
+    faq: [
+      { q: 'What is the difference between formatting and minifying JSON?', a: 'Formatting adds line breaks and spaces so people can read it. Minifying removes them so the file is smaller. The data is the same.' },
+      { q: 'Can JSON have comments?', a: 'No, the JSON standard does not allow comments. Use Repair to strip them out before you send the data to a strict parser.' },
+    ],
+  },
+  'password-generator': {
+    title: 'Strong Password Generator: Random and Private',
+    description: 'Create strong random passwords, passphrases and PINs in your browser. Set length, symbols and numbers, and see the strength. Nothing is stored.',
+    about: [
+      'Pick Password for a random mix of characters, Passphrase for a few random words that are easier to type, or PIN for digits only. The strength and the estimated time to crack it update with each change.',
+      'Use a different password for every account and keep them in a password manager. If one site leaks, your other accounts stay safe.',
+      'You can make up to 50 at once, leave out characters that look alike, and set how many numbers and symbols each one must have.',
+    ],
+    faq: [
+      { q: 'Is a passphrase better than a password?', a: 'A passphrase of five or more random words is strong and easier to remember. A long random password is just as good when a password manager types it for you.' },
+    ],
+  },
+  'percentage-calculator': {
+    title: 'Percentage Calculator: Percent Of and Change',
+    description: 'Work out a percent of a number, percent change, percent off and more. Free percentage calculator with answers as you type.',
+    about: [
+      'Five common questions are on one page: what is a percent of a number, one number is what percent of another, percent change, adding or subtracting a percent, and finding the whole from a part.',
+      'To find a percent of a number, multiply and divide by 100. For example, 15 percent of 80 is 80 times 15 divided by 100, which is 12.',
+      'To find percent change, subtract the old number from the new one, divide by the old number and multiply by 100. Going from 50 to 60 is a 20 percent rise.',
+    ],
+    faq: [
+      { q: 'How do I calculate a discount?', a: 'Use Add or subtract and choose Subtract. For example, 25 percent off 60 is 45.' },
+      { q: 'Why is a 50 percent drop not undone by a 50 percent rise?', a: 'Each percent uses a different starting number. 100 drops to 50, and half of 50 is 25, so you only get back to 75.' },
+    ],
+  },
+  'bmi-calculator': {
+    title: 'BMI Calculator for Adults: Metric and US Units',
+    description: 'Calculate your body mass index in feet and pounds or cm and kg. See your BMI range and the healthy weight range for your height. Free and private.',
+    about: [
+      'Body mass index compares your weight with your height. In metric units it is kilograms divided by height in meters, squared. In US units it is pounds times 703, divided by height in inches, squared.',
+      'For adults, under 18.5 is underweight, 18.5 to 24.9 is a healthy weight, 25 to 29.9 is overweight, and 30 or more is obesity. The calculator also shows the healthy weight range for your height.',
+      'BMI is a quick screening number. It cannot tell muscle from fat, and it is not meant for children or pregnancy. A doctor can look at the full picture.',
+    ],
+    faq: [
+      { q: 'Is BMI the same for men and women?', a: 'Yes, the adult formula and ranges are the same for both. Body fat at the same BMI can still differ between people.' },
+    ],
+  },
+  'jpg-to-pdf': {
+    title: 'JPG to PDF Converter: Images Into One PDF',
+    description: 'Convert JPG and other pictures to one PDF. Drag to reorder pages, set paper size and margins, and download. Free, with nothing uploaded.',
+    about: [
+      'Drop in photos, scans or screenshots and each one becomes a page. Drag the pages into order, turn the ones that are sideways, and download a single PDF.',
+      'Choose US Letter or A4 for printing, or make each page the same shape as its picture. If the PDF must stay under an upload limit, lower the picture quality.',
+      'Receipts, forms and ID photos are often private, so the PDF is made on your device and the pictures are not uploaded.',
+    ],
+    faq: [
+      { q: 'How do I make the PDF smaller?', a: 'Set the picture quality to High or Smaller file before you download. If it is still too big, run the result through Compress PDF.' },
+    ],
+  },
+  'image-cropper': {
+    title: 'Crop Image Online: Free Image Cropper',
+    description: 'Crop a picture online to a free shape, square, circle, 16:9 or exact pixels. Turn, flip and download as PNG, JPG or WebP. Nothing uploaded.',
+    about: [
+      'Drag a box over the part you want to keep, or pick a set shape such as square, 4:3, 16:9 or 9:16. You can also type the exact width and height in pixels.',
+      'Add a circle or rounded mask for a profile photo. Save those as PNG so the corners stay see through, because JPG cannot hold see through areas.',
+    ],
+    faq: [
+      { q: 'Does cropping lower the quality?', a: 'The part you keep has the same pixels as before. Save as PNG to keep every pixel, or as JPG or WebP for a smaller file.' },
+      { q: 'How do I crop a picture into a circle?', a: 'Choose the square shape, set the mask to Circle, place the box over the subject, and save it as a PNG.' },
+    ],
+  },
+  'favicon-generator': {
+    title: 'Favicon Generator: ICO, PNG and SVG Icons',
+    description: 'Make a favicon from a letter, emoji or picture. Download favicon.ico and every PNG size as a ZIP, with the HTML code ready to paste. Free.',
+    about: [
+      'A favicon is the small icon in a browser tab, a bookmark or a phone home screen. Make one from letters, an emoji or your own picture, and see how it looks in each of those places before you download.',
+      'The ZIP holds favicon.ico and the PNG sizes for tabs, iPhone and Android home screens. Put the files in the main folder of your site and paste the HTML code into the head of your pages.',
+    ],
+    faq: [
+      { q: 'What size should a favicon be?', a: 'Browser tabs use 16 and 32 pixels, the iPhone home screen uses 180, and Android uses 192 and 512. The download includes all of them.' },
+      { q: 'Why is my new favicon not showing?', a: 'Browsers keep old icons for a long time. Open the site in a private window or clear the cache, and check that the file opens at /favicon.ico on your site.' },
+    ],
+  },
+  'unit-converter': {
+    title: 'Unit Converter: Length, Weight, Temperature',
+    description: 'Convert length, weight, temperature, volume, area, speed, time and digital storage. Free unit converter with metric and US units.',
+    about: [
+      'Pick what you are measuring, type a value and choose the two units. Type in either box and the other one updates, and the full list shows the same value in every unit.',
+      'Some handy ones to remember: 1 inch is 2.54 cm, 1 mile is about 1.609 km, 1 kilogram is about 2.205 pounds, and 1 US gallon is about 3.785 liters.',
+      'Temperature works differently because the scales start at different points. To turn Celsius into Fahrenheit, multiply by 9, divide by 5 and add 32.',
+    ],
+    faq: [
+      { q: 'Why does my 1 TB drive show less space?', a: 'Drive makers count 1 TB as 1,000 billion bytes. Some computers count in steps of 1,024 instead, so the same drive shows as about 931 GB.' },
+    ],
+  },
+  'loan-calculator': {
+    title: 'Loan Calculator With Extra Payments',
+    description: 'Work out your monthly loan payment, total interest and payoff date. Add extra payments, compare two loans and download the schedule. Free.',
+    about: [
+      'Enter the amount, the yearly rate and the term to see the monthly payment, the total interest and how long it takes to pay off. The schedule shows how much of each payment goes to interest and how much to the loan itself.',
+      'Add an extra amount every month, or a single extra payment, to see how much interest it saves. For example, $20,000 at 7 percent over 5 years is about $396 a month and about $3,761 in interest.',
+      'Use the comparison to test a different rate or term. A longer term lowers the monthly payment but raises the total interest.',
+    ],
+    faq: [
+      { q: 'Do extra payments always save money?', a: 'They usually cut interest, because the balance falls faster. Check your contract first, since some lenders charge a fee for paying early.' },
+    ],
+  },
+  'compound-interest': {
+    title: 'Compound Interest Calculator With Deposits',
+    description: 'See how savings grow with compound interest. Add monthly deposits, choose daily, monthly or yearly compounding, and adjust for inflation. Free.',
+    about: [
+      'Compound interest means you earn interest on your interest. Enter a starting amount, a yearly rate and the years, and add a monthly deposit if you plan to keep saving.',
+      'For example, $1,000 at 5 percent, compounded yearly, grows to about $1,629 after 10 years with no deposits. The chart splits the balance into your starting amount, your deposits and the interest.',
+      'Turn on inflation to see the result in the value of money today. Real returns go up and down, so treat this as an estimate and not a promise or financial advice.',
+    ],
+    faq: [
+      { q: 'What is the compound interest formula?', a: 'A = P (1 + r / n) to the power of n times t. P is the starting amount, r is the yearly rate as a decimal, n is how many times a year interest is added, and t is the number of years.' },
+      { q: 'What is the rule of 72?', a: 'Divide 72 by the yearly rate to estimate how many years it takes to double your money. At 6 percent that is about 12 years.' },
+    ],
+  },
+  'invoice-generator': {
+    title: 'Free Invoice Generator: Make a PDF Invoice',
+    description: 'Create an invoice and download it as a PDF. Add your logo, items, tax and discount in your currency. Free invoice maker with no sign up.',
+    about: [
+      'Fill in your details, your client and the items, and the total adds up for you. Pick one of three looks, add a logo and an accent color, and choose A4 or US Letter paper.',
+      'A clear invoice has an invoice number, the issue date, the due date, what you did, the price of each item, any tax, and how to pay you. Use a new number for each invoice so you can find it later.',
+      'Rules for tax invoices differ by country and state, so check what yours must show.',
+    ],
+    faq: [
+      { q: 'Do I need a company to send an invoice?', a: 'In many places a freelancer can invoice under their own name. Local rules on tax numbers and registration vary, so check them where you live.' },
+    ],
+  },
+  base64: {
+    title: 'Base64 Encode and Decode Online',
+    description: 'Encode text to Base64 or decode Base64 to text in your browser. Supports emoji, URL safe Base64 and line wrapping. Free and private.',
+    about: [
+      'Base64 writes any data using 64 plain characters, so it can travel through places that only accept text, such as email, JSON and data links. For example, Hello becomes SGVsbG8=.',
+      'Paste your text and press Encode, or paste a Base64 string and press Decode. The URL safe option swaps the plus and slash signs for characters that are safe in a web address.',
+      'Base64 is not encryption. Anyone can decode it, so never use it to hide a password. The encoded text is also about a third larger than the original.',
+    ],
+    faq: [
+      { q: 'What does the equals sign at the end of Base64 mean?', a: 'It is padding. Base64 works in groups of four characters, and one or two equals signs fill the last group when the data does not divide evenly.' },
+    ],
+  },
+  'regex-tester': {
+    title: 'Regex Tester Online: Test and Explain Patterns',
+    description: 'Test a regular expression with live highlights, groups and replace. Get a plain explanation and copy it as JavaScript, Python or Go. Free.',
+    about: [
+      'Type a pattern and some test text, and every match lights up as you type. Open the match details to see the position and the groups of each match, or switch to Replace to try a substitution.',
+      'If a pattern looks like noise, read the explanation, which goes through it in plain words. You can also start from a ready made pattern, such as an email address, and change it.',
+      'The tester runs JavaScript regular expressions. Most basic patterns work the same in Python and Go, but Go does not support lookaheads or backreferences.',
+    ],
+    faq: [
+      { q: 'Why does my regex only find the first match?', a: 'Tick the g flag. Without it, the search stops after the first match.' },
+    ],
+  },
+  'csv-to-json': {
+    title: 'CSV to JSON Converter Online',
+    description: 'Convert CSV, TSV or Excel files to JSON in your browser. Pick an array of objects, keyed, 2D array or NDJSON. Free, with nothing uploaded.',
+    about: [
+      'Paste CSV or drop a CSV, TSV or .xlsx file. The separator is found for you, and a table view lets you check the columns before you copy the JSON.',
+      'By default each row becomes an object that uses the header names. You can also key the rows by the first column, get a plain 2D array, or save NDJSON with one record on each line.',
+      'Values that start with a zero, such as the ZIP code 02134, stay as text so the zero is not lost. Turn off real numbers if you want every value kept as text.',
+    ],
+    faq: [
+      { q: 'What happens to commas inside a value?', a: 'They are kept, as long as the value is in double quotes, such as "Boston, MA". That is the normal way to write them in a CSV file.' },
+    ],
+  },
+  'remove-background': {
+    title: 'Remove Background From Image, Free and Private',
+    description: 'Remove the background from a photo with AI that runs in your browser. Touch up the edges and download a PNG with no upload and no sign up.',
+    about: [
+      'Drop a photo of a person, pet or product and the AI finds the main subject and removes the rest. Keep the background see through, or fill it with white, black or a color.',
+      'For logos and drawings on a plain background, the color key often works better. Pick the color to remove and adjust how close a shade must be.',
+      'The first run downloads an AI model of about 44 MB, and your browser keeps it for next time. Your photo stays on your device.',
+    ],
+    faq: [
+      { q: 'How do I get cleaner edges?', a: 'Start with a sharp photo where the subject stands out from the background. Then use Touch up to erase leftovers or bring back missing parts.' },
+      { q: 'Why is my result white instead of see through?', a: 'The PNG keeps the see through area, but some apps show it as white or black. Saving it again as a JPG also removes it, because JPG cannot be see through.' },
+    ],
+  },
+  'video-compressor': {
+    title: 'Video Compressor: Make a Video File Smaller',
+    description: 'Compress a video online to fit Discord, WhatsApp or email. Pick a quality or a target size in MB. Runs on your device, with no upload.',
+    about: [
+      'Choose a preset for Discord, WhatsApp or email, or type your own target size in MB. You can also lower the resolution or remove the sound to save more.',
+      'Resolution and length matter most. A long 1080p clip squeezed into 10 MB will look blurry, so trim it first or drop it to 720p or 480p.',
+      'Compare before and after, then download. The video stays on your device, so the speed depends on your computer or phone.',
+    ],
+    faq: [
+      { q: 'How do I make a video small enough for email?', a: 'Pick the Email 25 MB preset. Some mail services have a lower limit, so if it bounces, set a smaller target size.' },
+    ],
   },
 };

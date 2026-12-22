@@ -30,7 +30,7 @@ In the Google Docs app on Android, iPhone or iPad:
 2. Tap the three dots menu at the top.
 3. Tap **Word count**.
 
-If you cannot find it, update the app and try again. The mobile box shows the same figures as the computer version.
+If you cannot find it, update the app and try again. The phone version shows words, characters and characters without spaces, but not pages.
 
 ## Count the words in only part of a document
 
@@ -42,7 +42,7 @@ The same box shows characters with spaces and without spaces. Use characters wit
 
 ## Does Google Docs count footnotes, headers and footers?
 
-The word count box is built for the main text of the page. If your limit includes footnotes, headers or footers, do not rely on the box alone. Copy that text into the [Word Counter](/tools/word-counter/), count it, and add the two numbers. Always check whether your teacher or publisher wants those parts counted.
+No. [Google says](https://support.google.com/docs/answer/39003) the count covers everything except headers, footers and footnotes, unless you select a part of the document. If your limit includes them, copy that text into the [Word Counter](/tools/word-counter/), count it, and add the two numbers. Always check whether your teacher or publisher wants those parts counted.
 
 ## Count words when the text is not in Google Docs
 

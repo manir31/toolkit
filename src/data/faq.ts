@@ -55,7 +55,7 @@ const extra: Record<string, Faq[]> = {
   ],
   'password-generator': [
     { q: 'Are the passwords really random?', a: 'Yes. They are made with your browser’s secure random generator, on your device, and are never sent or stored anywhere.' },
-    { q: 'How long should my password be?', a: 'You can pick a length from 8 to 64 characters. Longer is stronger, and 16 or more is a good start.' },
+    { q: 'How long should my password be?', a: 'You can pick a length from 6 to 100 characters. Longer is stronger, and 16 or more is a good start.' },
   ],
   'uuid-generator': [
     { q: 'How are the IDs made?', a: 'They are random UUIDs made with your browser’s secure random generator, so you can use them as unique IDs.' },
@@ -83,7 +83,7 @@ const extra: Record<string, Faq[]> = {
     { q: 'Why does my browser ask for the microphone?', a: 'A browser must ask your permission before any page can record. The recording stays on your device, and you can say no at any time.' },
   ],
   'video-compressor': [
-    { q: 'Why does compressing take as long as the video?', a: 'The video is played and recorded again inside your browser, in real time, so keep the tab open until it finishes.' },
+    { q: 'How long does compressing take?', a: 'It depends on the length of the video and the speed of your device, because the work happens in your browser. Keep the tab open until it finishes. You can cancel at any time.' },
   ],
   'bmi-calculator': [
     { q: 'Is BMI a medical diagnosis?', a: 'No. BMI is a rough screening number and it does not look at muscle, age or build. Talk to a doctor about your health.' },
@@ -95,7 +95,7 @@ const extra: Record<string, Faq[]> = {
     { q: 'Does the result include taxes and insurance?', a: 'It covers the loan itself from the numbers you type. Property tax, insurance and fees from your lender are extra, so ask your lender for the full cost.' },
   ],
   'invoice-generator': [
-    { q: 'Is my invoice saved anywhere?', a: 'No. The PDF is made on your device and nothing is sent to a server, so keep your own copy of every invoice you make.' },
+    { q: 'Is my invoice saved anywhere?', a: 'Nothing is sent to a server. Your business details and recent clients are kept in this browser so you can fill them in faster next time. Invoices themselves are not stored, so keep your own copy of every PDF.' },
   ],
 };
 
@@ -108,7 +108,7 @@ const overridePrivacy: Record<string, string> = {
 
 const overridePhone: Record<string, string> = {
   'screen-recorder': 'Screen recording needs a desktop browser that supports it, such as Chrome or Edge on a computer. Most phone browsers cannot record the screen.',
-  'video-compressor': 'It works in modern phone browsers, but it records the video again in real time, so keep the tab open and expect long videos to take a while.',
+  'video-compressor': 'It works in modern phone browsers. The work happens on your phone, so keep the tab open and expect long videos to take a while.',
 };
 
 export function faqFor(tool: Tool, categoryName: string): Faq[] {

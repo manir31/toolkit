@@ -189,7 +189,7 @@ export const aliasDefs: [string, string, string, string, string?][] = [
   ['titlecase-converter', 'Titlecase Converter', 'Change a title or heading to title case in one click.', 'title-case-converter'],
   ['strike-text-generator', 'Strike Text Generator', 'Draw a line through text so it pastes anywhere.', 'strikethrough-text-generator'],
   ['grayscale-converter', 'Grayscale Converter', 'Turn a colour picture into black and white.', 'grayscale-image'],
-  ['image-to-square', 'Image to Square', 'Make any picture square with padding or a crop.', 'make-square-image'],
+  ['image-to-square', 'Image to Square', 'Make any picture square without cropping it.', 'make-square-image'],
   // Image search phrases from the Dec 22 keyword research
   ['image-color-changer', 'Image Color Changer', 'Shift the colours of a picture around the colour wheel and change the colour of an object or the whole image.', 'saturation-hue-editor'],
   ['change-color-of-image', 'Change Color of Image', 'Change the colour of a picture by shifting its hue, with a live preview.', 'saturation-hue-editor'],
@@ -215,6 +215,6 @@ export const aliasDefs: [string, string, string, string, string?][] = [
   // Queries seen in Search Console, Dec 22
   ['credit-usage-calculator', 'Credit Usage Calculator', 'See what share of your credit limit you are using.', 'credit-utilization-calculator'],
   ['credit-card-utilization-calculator', 'Credit Card Utilization Calculator', 'Work out your credit card utilization from your balances and limits.', 'credit-utilization-calculator'],
-  ['image-to-pixel-art', 'Image to Pixel Art', 'Turn any image into pixel art with a size and colour palette you choose.', 'photo-to-pixel-art'],
+  ['image-to-pixel-art', 'Image to Pixel Art', 'Turn any image into pixel art with a pixel size and colour levels you choose.', 'photo-to-pixel-art'],
   ['image-to-emoji', 'Image to Emoji Maker', 'Turn a picture into an emoji sized image.', 'emoji-maker'],
 ];
