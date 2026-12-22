@@ -35,10 +35,12 @@ export type Tool = {
   howTo?: string[];
   /** Search friendly page that reuses another tool's icon and is left out of the sidebar list. */
   variantOf?: string;
+  /** Set on search phrase pages that show another tool as is. Search engines are pointed to that tool. */
+  aliasOf?: string;
   /** Set on "X to Y" picture pages, which use the shared FormatConverter. */
   convert?: { fromLabel: string; toLabel: string; to: 'jpg' | 'png' | 'webp'; exts: string[] };
   /** Set on fixed size resizer pages (Instagram, YouTube and so on), which use the shared ResizePreset. */
-  preset?: { w: number; h: number; label: string };
+  preset?: { w: number; h: number; label: string; sizes?: { w: number; h: number; label: string }[] };
   /** Name of another tool whose screen this page reuses (src/tools/<ui>.astro). */
   ui?: string;
 };
@@ -1961,6 +1963,22 @@ const baseTools: Tool[] = [
     ],
   },
   {
+    slug: 'tiff-to-pdf',
+    name: "TIFF to PDF Converter",
+    category: 'pdf',
+    description: "Turn TIFF and TIF scans into a PDF, one page for each frame.",
+    icon: 'file-image',
+    status: 'ready',
+    variantOf: 'jpg-to-pdf',
+    ui: 'jpg-to-pdf',
+    howTo: [
+      "Drop your TIFF or TIF files onto the box, or tap it to choose them.",
+      "A TIFF with several frames becomes one page for each frame. Put the pages in the order you want.",
+      "Choose the page size and margin.",
+      "Press Download PDF.",
+    ],
+  },
+  {
     slug: 'image-to-pdf',
     name: "Image to PDF Converter",
     category: 'pdf',
@@ -3656,13 +3674,14 @@ const baseTools: Tool[] = [
     slug: 'credit-utilization-calculator',
     name: "Credit Utilization Calculator",
     category: 'business',
-    description: "See how much of your credit limit you use.",
+    description: "See your credit utilization per card and overall, and what to pay to lower it.",
     icon: 'credit-card',
     status: 'ready',
     howTo: [
-      "Type your total card balances.",
-      "Type your total credit limits.",
-      "Read your utilization.",
+      "Type the balance and credit limit of each card. Press Add a card for more.",
+      "Pick your target: under 30, 10 or 5 percent.",
+      "Read your overall utilization and the bar for each card.",
+      "See how much to pay in total, and on each card, to reach the target.",
     ],
   },
   {
@@ -3757,13 +3776,14 @@ const baseTools: Tool[] = [
     slug: 'stock-profit-calculator',
     name: "Stock Profit Calculator",
     category: 'business',
-    description: "Work out your profit or loss on a stock trade.",
+    description: "Work out profit or loss, return and break even price on a stock trade.",
     icon: 'line-chart',
     status: 'ready',
     howTo: [
-      "Type shares, buy price and sell price.",
-      "Add fees if you paid any.",
-      "Read your profit and return.",
+      "Type the number of shares, the buy price and the sell price.",
+      "Add your buy and sell fees, as a fixed amount or a percent.",
+      "Add a tax rate if you want to see profit after tax.",
+      "Read your profit, return, break even price and the price for the return you want.",
     ],
   },
   {
@@ -4105,12 +4125,14 @@ const baseTools: Tool[] = [
     slug: 'baby-age-calculator',
     name: "Baby Age Calculator",
     category: 'utilities',
-    description: "Find your baby age in weeks and months.",
+    description: "Find your baby age in months, weeks and days, with corrected age.",
     icon: 'baby',
     status: 'ready',
     howTo: [
-      "Pick your baby birth date.",
-      "Read the age in weeks, months and days.",
+      "Pick the birth date.",
+      "Leave the second date as today, or pick another day such as a checkup.",
+      "If your baby came early, add the due date to see the corrected age.",
+      "Read the age in months, weeks and days, and the next dates to celebrate.",
     ],
   },
   {
@@ -4169,13 +4191,14 @@ const baseTools: Tool[] = [
     slug: 'strikethrough-text-generator',
     name: "Strikethrough Text Generator",
     category: 'text',
-    description: "Put a line through your text.",
+    description: "Put a line through your text, then copy and paste it.",
     icon: 'type',
     status: 'ready',
     howTo: [
       "Type or paste your text.",
-      "The styled text appears on the right.",
-      "Copy it and paste it anywhere that takes normal text.",
+      "Pick a style: a line, a slash, a wavy line, or the marks for Discord or WhatsApp.",
+      "Press Copy next to it.",
+      "Paste it into your post, chat or bio.",
     ],
   },
   {
@@ -4506,12 +4529,14 @@ const baseTools: Tool[] = [
     slug: 'syllable-counter',
     name: "Syllable Counter",
     category: 'text',
-    description: "Count the syllables in words and sentences.",
+    description: "Count the syllables in words, lines and whole poems.",
     icon: 'music',
     status: 'ready',
     howTo: [
-      "Type or paste text.",
-      "See the syllables for each word.",
+      "Type or paste a word, a poem or lyrics.",
+      "Read the total, and the yellow count for each line.",
+      "Pick a pattern such as haiku to check every line.",
+      "If you say a word differently, tap it to change its count.",
     ],
   },
   {
@@ -5166,6 +5191,7 @@ const baseTools: Tool[] = [
     howTo: [
       "Pick how many words. Five is a strong default.",
       "Choose what goes between words, capitals and an optional number.",
+      "Pick shorter words if you will type it on a phone.",
       "Check the bits and the crack times under the passphrase.",
       "Copy it, or make many at once.",
     ],
@@ -5348,15 +5374,16 @@ const baseTools: Tool[] = [
     slug: 'hex-to-text-converter',
     name: "Hex to Text Converter",
     category: 'developer',
-    description: "Turn hexadecimal back into text.",
+    description: "Turn a hex string into readable text.",
     icon: 'code',
     status: 'ready',
     variantOf: 'text-to-hex',
     ui: 'text-to-hex',
     howTo: [
-      "Open the tool and add your input.",
-      "Choose the direction if it asks.",
-      "Copy the result.",
+      "Paste your hex. Spaces, commas, 0x and \\x are fine.",
+      "Read the text on the other side.",
+      "If it looks wrong, try another text encoding.",
+      "Copy the result, or press Swap to turn text into hex.",
     ],
   },
   {
@@ -6603,12 +6630,13 @@ const baseTools: Tool[] = [
     slug: 'gif-speed-changer',
     name: "GIF Speed Changer",
     category: 'media',
-    description: "Make a GIF faster or slower.",
+    description: "Make a GIF faster or slower without losing quality.",
     icon: 'gauge',
     status: 'ready',
     howTo: [
       "Choose a GIF.",
-      "Pick a speed.",
+      "Tap a speed, type your own, or set the length in seconds.",
+      "Watch the preview. It updates right away.",
       "Download the new GIF.",
     ],
   },
@@ -7324,13 +7352,15 @@ const baseTools: Tool[] = [
     slug: 'duplicate-word-finder',
     name: "Duplicate Word Finder",
     category: 'text',
-    description: "Find words that repeat in your text and count them.",
+    description: "Find repeated words, see them marked in your text and count them.",
     icon: 'copy',
     status: 'ready',
     howTo: [
-      "Paste your text on the left.",
-      "Choose the minimum count.",
-      "Read the repeated words on the right.",
+      "Paste your text.",
+      "Repeated words are marked in the text and listed with their count.",
+      "Tap a word in the list to see only that word.",
+      "Change the minimum count, or untick the box to include common words such as the.",
+      "If a word was typed twice in a row, press Remove the doubles.",
     ],
   },
   {
@@ -8424,18 +8454,29 @@ const presets: [string, string, number, number, string][] = [
   ['resize-image-1024x576', '1024 x 576 Image Resizer', 1024, 576, 'a 1024 by 576 pixel image'],
   ['resize-image-1920x1080', '1920 x 1080 Image Resizer', 1920, 1080, 'a full HD 1920 by 1080 image'],
 ];
+// Pages where the visitor can pick between a few sizes.
+const presetSizes: Record<string, { w: number; h: number; label: string }[]> = {
+  'instagram-post-resizer': [
+    { w: 1080, h: 1350, label: 'Portrait 4:5 (1080 x 1350)' },
+    { w: 1080, h: 1440, label: 'Tall portrait 3:4 (1080 x 1440)' },
+    { w: 1080, h: 1080, label: 'Square 1:1 (1080 x 1080)' },
+    { w: 1080, h: 566, label: 'Landscape 1.91:1 (1080 x 566)' },
+    { w: 1080, h: 1920, label: 'Story or reel 9:16 (1080 x 1920)' },
+  ],
+};
 const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
   slug,
   name,
   category: 'images',
-  description: `Resize pictures to ${w} by ${h} pixels for ${label}.`,
+  description: presetSizes[slug] ? 'Resize pictures for Instagram: portrait, square, landscape or story.' : `Resize pictures to ${w} by ${h} pixels for ${label}.`,
   icon: 'maximize',
   status: 'ready',
   variantOf: 'image-resizer',
-  preset: { w, h, label },
+  preset: { w, h, label, sizes: presetSizes[slug] },
   howTo: [
     'Drop your pictures onto the box, or tap it to choose them.',
-    `Choose whether to crop the edges or fit the whole picture. The result is ${w} by ${h} pixels.`,
+    presetSizes[slug] ? 'Pick the size: portrait, tall portrait, square, landscape or story.' : `The result is ${w} by ${h} pixels.`,
+    'Choose whether to crop the edges, fit the whole picture on a colour, or fit it on a blurred copy.',
     'Check the small preview.',
     'Download one by one, or all together as a ZIP.',
   ],
@@ -8444,7 +8485,7 @@ const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
 const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent, category]) => {
   const p = baseTools.find((t) => t.slug === parent);
   if (!p) throw new Error('Alias parent missing: ' + parent);
-  return { ...p, slug, name, description, category: category ?? p.category, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
+  return { ...p, slug, name, description, category: category ?? p.category, popular: false, aliasOf: parent, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
 });
 
 export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools, ...aliasTools, ...quickTextTools];

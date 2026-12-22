@@ -3,7 +3,7 @@
 import Icon from './Icon.astro';
 
 interface Props {
-  preset: { w: number; h: number; label: string };
+  preset: { w: number; h: number; label: string; sizes?: { w: number; h: number; label: string }[] };
 }
 const { preset } = Astro.props;
 ---
@@ -13,14 +13,23 @@ const { preset } = Astro.props;
     <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
     <Icon name="image-up" size={32} />
     <b>Drop pictures here or tap to choose</b>
-    <span class="muted">They are resized to {preset.w} by {preset.h} pixels, the size for {preset.label}. Nothing is uploaded.</span>
+    <span class="muted">{preset.sizes ? 'Pick the shape below. Many pictures at once is fine.' : `They are resized to ${preset.w} by ${preset.h} pixels, the size for ${preset.label}.`} Nothing is uploaded.</span>
   </div>
   <div class="field-grid">
+    {preset.sizes && (
+      <label class="field">Size
+        <select id="size" class="select">{preset.sizes.map((z) => <option value={`${z.w}x${z.h}`} selected={z.w === preset.w && z.h === preset.h}>{z.label}</option>)}</select>
+      </label>
+    )}
     <label class="field">When the shape is different
       <select id="mode" class="select">
         <option value="cover">Fill the whole space and crop the edges</option>
-        <option value="contain">Fit the whole picture and fill the rest</option>
+        <option value="contain">Fit the whole picture and fill the rest with a colour</option>
+        <option value="blur">Fit the whole picture on a blurred copy of it</option>
       </select>
+    </label>
+    <label class="field">When cropping, keep the
+      <select id="keep" class="select"><option value="0.5">Middle</option><option value="0">Top or left</option><option value="1">Bottom or right</option></select>
     </label>
     <label class="field">Fill colour<input id="bg" class="color-input" type="color" value="#ffffff" /></label>
     <label class="field">Save as
@@ -43,10 +52,10 @@ const { preset } = Astro.props;
   import { baseName } from '../scripts/tool-utils';
 
   const root = document.querySelector<HTMLElement>('.preset-resizer')!;
-  const W = Number(root.dataset.w);
-  const H = Number(root.dataset.h);
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const size = document.getElementById('size') as HTMLSelectElement | null;
+  const target = () => (size ? size.value.split('x').map(Number) : [Number(root.dataset.w), Number(root.dataset.h)]);
 
   setupBatch({
     zone: $('zone'),
@@ -54,12 +63,14 @@ const { preset } = Astro.props;
     status: $('status'),
     zipButton: $<HTMLButtonElement>('zip'),
     clearButton: $<HTMLButtonElement>('clear'),
-    watch: ['mode', 'bg', 'fmt'].map($),
-    zipName: `resized-${W}x${H}.zip`,
+    watch: [...['mode', 'keep', 'bg', 'fmt'].map($), ...(size ? [size] : [])],
+    zipName: size ? 'resized-pictures.zip' : `resized-${target().join('x')}.zip`,
     accept: (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
     async process(file) {
       const img = await loadImage(file);
       try {
+        const [W, H] = target();
+        const mode = val('mode');
         const c = document.createElement('canvas');
         c.width = W;
         c.height = H;
@@ -67,8 +78,21 @@ const { preset } = Astro.props;
         x.fillStyle = val('bg');
         x.fillRect(0, 0, W, H);
         x.imageSmoothingQuality = 'high';
-        const s = val('mode') === 'cover' ? Math.max(W / img.width, H / img.height) : Math.min(W / img.width, H / img.height);
-        x.drawImage(img.source, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
+        const cover = Math.max(W / img.width, H / img.height);
+        if (mode === 'blur') {
+          // Shrinking to a few pixels and drawing it large again gives a soft blur in every browser.
+          const tiny = document.createElement('canvas');
+          tiny.width = Math.max(2, Math.round(W / 60));
+          tiny.height = Math.max(2, Math.round(H / 60));
+          const k = Math.max(tiny.width / img.width, tiny.height / img.height);
+          const t = tiny.getContext('2d')!;
+          t.imageSmoothingQuality = 'high';
+          t.drawImage(img.source, (tiny.width - img.width * k) / 2, (tiny.height - img.height * k) / 2, img.width * k, img.height * k);
+          x.drawImage(tiny, 0, 0, W, H);
+        }
+        const s = mode === 'cover' ? cover : Math.min(W / img.width, H / img.height);
+        const at = mode === 'cover' ? Number(val('keep')) : 0.5;
+        x.drawImage(img.source, (W - img.width * s) * at, (H - img.height * s) * at, img.width * s, img.height * s);
         const blob = await canvasToBlob(c, val('fmt'), 0.92);
         if (!blob) throw new Error('This browser could not save that picture.');
         return { name: `${baseName(file.name)}-${W}x${H}.${extFor(blob.type)}`, blob };

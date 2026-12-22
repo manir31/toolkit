@@ -1,0 +1,30 @@
+/* Parts shared by the credit, stock, baby age, syllable, repeated word and strikethrough tools. */
+.cc-list { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.cc-row { display: grid; gap: var(--space-2) var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.cc-row .cc-top { grid-column: 1 / -1; display: flex; gap: var(--space-2); align-items: center; }
+.cc-row .cc-top .input { flex: 1; min-width: 0; font-weight: 700; }
+.cc-row .field { margin: 0; }
+.cc-row .meter { grid-column: 1 / -1; }
+.cc-row .input { width: 100%; min-height: 44px; }
+.meter[data-level="mid"] .meter-fill { background: #ff9f43; }
+.meter[data-level="high"] .meter-fill { background: #ff6b6b; }
+.plan-list { display: grid; gap: var(--space-2); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.plan-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); font-size: var(--text-body-sm); }
+.plan-list b { font-variant-numeric: tabular-nums; }
+.syl-lines { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.syl-lines > li { display: grid; gap: var(--space-2); grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
+.syl-n { display: grid; place-items: center; min-height: 40px; border: 2px solid #0a0a0a; border-radius: var(--radius-md); background: #ffe14d; color: #0a0a0a; font-weight: 800; font-variant-numeric: tabular-nums; }
+.syl-words { display: flex; flex-wrap: wrap; gap: 6px; }
+.word-chip { display: inline-flex; gap: 6px; align-items: center; min-height: 40px; padding: 4px 10px; border: 2px solid var(--ink); border-radius: var(--radius-full); background: var(--paper); color: var(--color-text-primary); font: 600 var(--text-body-sm) var(--font-body); cursor: pointer; overflow-wrap: anywhere; }
+.word-chip b { font-variant-numeric: tabular-nums; }
+.word-chip[data-edited="true"], .word-chip[aria-pressed="true"] { background: #ffe14d; color: #0a0a0a; border-color: #0a0a0a; }
+.style-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.style-list li { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: var(--space-3); border: 2px solid var(--ink); border-radius: var(--radius-md); background: var(--paper); }
+.style-list span { display: block; font-size: var(--text-caption); font-weight: 700; color: var(--color-text-secondary); }
+.style-list p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 9em; overflow: auto; font-size: var(--text-body-lg); }
+.panel-title { font: 700 var(--text-body) var(--font-body); }
+.textarea.short { min-height: 150px; }
+/* Two inputs side by side, on phones too, so the result is close to the inputs. */
+.pair-grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.pair-grid .field { margin: 0; }
+.pair-grid .input, .pair-grid .select { width: 100%; }

@@ -63,7 +63,7 @@ const ld = [
 const modules = import.meta.glob('../../tools/*.astro', { eager: true }) as Record<string, any>;
 const ToolUI = tool.convert ? FormatConverter : tool.preset ? ResizePreset : modules[`../../tools/${tool.ui ?? tool.slug}.astro`].default;
 const sources = import.meta.glob('../../tools/*.astro', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="[^"]*image/.test(sources[`../../tools/${tool.ui ?? tool.slug}.astro`] ?? '') || !!tool.convert || !!tool.preset;
+const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="[^"]*image(?!\/gif)/.test(sources[`../../tools/${tool.ui ?? tool.slug}.astro`] ?? '') || !!tool.convert || !!tool.preset;
 ---
 
 <Base
@@ -71,6 +71,7 @@ const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="
   description={metaDescription}
   currentCategory={cat.slug}
   currentTool={tool.slug}
+  canonicalPath={tool.aliasOf ? `/tools/${tool.aliasOf}/` : undefined}
 >
   <Breadcrumb
     items={[
@@ -124,7 +125,8 @@ const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="
     page?.about && (
       <section class="card about" aria-labelledby="about-title">
         <h2 id="about-title">About {tool.name}</h2>
-        {page.about.map((p) => <p>{p}</p>)}
+        {/* Text between ** marks is bold. */}
+        {page.about.map((p) => <p>{p.split('**').map((part, i) => (i % 2 ? <strong>{part}</strong> : part))}</p>)}
       </section>
     )
   }
