@@ -1,5 +1,6 @@
 ---
 // One page template for every tool. Each tool UI lives in src/tools/<slug>.astro.
+import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
 import FavButton from '../../components/FavButton.astro';
@@ -11,6 +12,7 @@ import ResizePreset from '../../components/ResizePreset.astro';
 import Faq from '../../components/Faq.astro';
 import { faqFor } from '../../data/faq';
 import { seo } from '../../data/seo';
+import { relatedTo } from '../../data/related';
 import { readyTools, categoryOf } from '../../data/tools';
 
 export function getStaticPaths() {
@@ -19,7 +21,8 @@ export function getStaticPaths() {
 
 const { tool } = Astro.props;
 const cat = categoryOf(tool.category);
-const related = readyTools.filter((t) => t.category === tool.category && t.slug !== tool.slug && !t.variantOf).slice(0, 4);
+const related = relatedTo(tool);
+const guides = (await getCollection('blog', (p) => !p.data.draft && !!p.data.tool && [tool.slug, tool.variantOf].includes(p.data.tool))).sort((a, b) => +b.data.date - +a.data.date);
 
 const faq = faqFor(tool, cat.name);
 const page = seo[tool.slug];
@@ -129,16 +132,27 @@ const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="
   <Faq items={faq} />
 
   {
+    guides.length > 0 && (
+      <section class="card about" aria-labelledby="guides-title">
+        <h2 id="guides-title">Guides</h2>
+        <ul>
+          {guides.map((g) => <li><a href={`/blog/${g.id}/`}>{g.data.title}</a></li>)}
+        </ul>
+      </section>
+    )
+  }
+
+  {
     related.length > 0 && (
       <section class="section" aria-labelledby="related-title">
         <div class="section-head">
-          <h2 id="related-title">More {cat.name.toLowerCase()} tools</h2>
-          <a href={`/${cat.slug}/`}>See all</a>
+          <h2 id="related-title">Related tools</h2>
+          <a href={`/${cat.slug}/`}>All {cat.name.toLowerCase()} tools</a>
         </div>
         <ul class="tool-grid">
           {related.map((t) => (
             <li>
-              <ToolCard tool={t} hideCategory />
+              <ToolCard tool={t} />
             </li>
           ))}
         </ul>

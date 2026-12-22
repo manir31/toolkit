@@ -9,6 +9,18 @@ import { categoryArt } from '../data/category-art';
 
 const popular = readyTools.filter((t) => t.popular).slice(0, 4);
 const quick = readyTools.slice(0, 6);
+// Main tools that deserve a direct link from the home page.
+const everyday = [
+  'word-counter', 'character-counter', 'case-converter', 'qr-code-generator', 'json-formatter', 'password-generator', 'percentage-calculator',
+  'bmi-calculator', 'jpg-to-pdf', 'image-cropper', 'favicon-generator', 'unit-converter', 'loan-calculator', 'compound-interest-calculator',
+  'invoice-generator', 'base64', 'regex-tester', 'csv-to-json', 'remove-background', 'video-compressor',
+]
+  .filter((slug) => !quick.some((q) => q.slug === slug))
+  .map((slug) => {
+    const t = readyTools.find((x) => x.slug === slug);
+    if (!t) throw new Error(`Home page link points to a missing tool: ${slug}`);
+    return t;
+  });
 
 // Data for the Universal drop box: tool names, categories and drawings, so the script needs no lookups.
 const dropData = Object.fromEntries(
@@ -137,6 +149,22 @@ const dropData = Object.fromEntries(
     <ul class="tool-grid">
       {popular.map((t) => <li><ToolCard tool={t} /></li>)}
     </ul>
+  </section>
+
+  <section class="section" aria-labelledby="everyday-title">
+    <div class="section-head">
+      <div><h2 id="everyday-title">Everyday tools</h2></div>
+    </div>
+    <div class="quick">
+      {
+        everyday.map((t) => (
+          <a href={`/tools/${t.slug}/`} data-category={t.category}>
+            <span class="cat-icon sm"><ArtIcon name={t.slug} size={24} /></span>
+            {t.name}
+          </a>
+        ))
+      }
+    </div>
   </section>
 
   <section class="section" aria-labelledby="cat-title">
