@@ -3,6 +3,37 @@
 export type Loaded = { source: CanvasImageSource; width: number; height: number; close: () => void };
 
 const isHeic = (file: File) => /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+export const isSvg = (file: File) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+
+/** Draws an SVG drawing to a canvas, sharp enough to print. Some SVG files carry no width or height, so the viewBox is used. */
+async function rasterSvg(file: File): Promise<Loaded> {
+  const text = await file.text();
+  const url = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    let w = img.naturalWidth;
+    let h = img.naturalHeight;
+    if (!w || !h) {
+      const vb = /viewBox\s*=\s*["']\s*[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)/i.exec(text);
+      w = vb ? Number(vb[1]) : 800;
+      h = vb ? Number(vb[2]) : 600;
+    }
+    // Draw at about 2000 pixels on the long side so lines stay crisp in the PDF.
+    const k = Math.min(8, Math.max(1, 2000 / Math.max(w, h)));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k));
+    c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+    return { source: c, width: c.width, height: c.height, close: () => {} };
+  } catch {
+    throw new Error(`Could not read "${file.name}". It may not be a valid SVG file.`);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export const isTiff = (file: File) => /tiff?$/i.test(file.type) || /\.tiff?$/i.test(file.name);
 
 /** Reads every page of a TIFF file onto canvases. Browsers cannot open TIFF, so a small decoder does it on the device. */
@@ -42,6 +73,7 @@ export async function expandTiffs(files: File[]): Promise<File[]> {
 /** Decodes any picture the browser (or the HEIC decoder) can read. Throws a friendly error if it cannot. */
 export async function loadImage(file: File): Promise<Loaded> {
   let blob: Blob = file;
+  if (isSvg(file)) return rasterSvg(file);
   if (isTiff(file)) {
     const [first] = await decodeTiff(file);
     return { source: first, width: first.width, height: first.height, close: () => {} };

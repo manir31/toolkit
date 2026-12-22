@@ -1979,6 +1979,36 @@ const baseTools: Tool[] = [
     ],
   },
   {
+    slug: 'csv-to-pdf',
+    name: "CSV to PDF Converter",
+    category: 'pdf',
+    description: "Turn a CSV file or pasted data into a neat table PDF.",
+    icon: 'table',
+    status: 'ready',
+    howTo: [
+      "Drop a CSV file onto the box, or paste your data.",
+      "Check the separator, page size and direction. A table with many columns turns the page sideways by itself.",
+      "Keep the header row ticked to repeat it on every page.",
+      "Press Make PDF.",
+    ],
+  },
+  {
+    slug: 'svg-to-pdf',
+    name: "SVG to PDF Converter",
+    category: 'pdf',
+    description: "Turn SVG drawings into a PDF, one page for each file.",
+    icon: 'file-image',
+    status: 'ready',
+    variantOf: 'jpg-to-pdf',
+    ui: 'jpg-to-pdf',
+    howTo: [
+      "Drop your SVG files onto the box, or tap it to choose them.",
+      "Put the pages in the order you want.",
+      "Choose the page size and margin. Same as the picture keeps the shape of each drawing.",
+      "Press Download PDF. Each drawing is placed as a sharp picture.",
+    ],
+  },
+  {
     slug: 'image-to-pdf',
     name: "Image to PDF Converter",
     category: 'pdf',
@@ -8453,6 +8483,10 @@ const presets: [string, string, number, number, string][] = [
   ['resize-image-1000x1000', '1000 x 1000 Image Resizer', 1000, 1000, 'a 1000 by 1000 pixel image'],
   ['resize-image-1024x576', '1024 x 576 Image Resizer', 1024, 576, 'a 1024 by 576 pixel image'],
   ['resize-image-1920x1080', '1920 x 1080 Image Resizer', 1920, 1080, 'a full HD 1920 by 1080 image'],
+  ['resize-image-512x512', '512 x 512 Image Resizer', 512, 512, 'a 512 by 512 pixel image'],
+  ['resize-image-256x256', '256 x 256 Image Resizer', 256, 256, 'a 256 by 256 pixel image'],
+  ['resize-image-300x300', '300 x 300 Image Resizer', 300, 300, 'a 300 by 300 pixel image'],
+  ['youtube-banner-resizer', 'YouTube Banner Resizer', 2560, 1440, 'a YouTube channel banner'],
 ];
 // Pages where the visitor can pick between a few sizes.
 const presetSizes: Record<string, { w: number; h: number; label: string }[]> = {
