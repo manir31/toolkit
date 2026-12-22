@@ -10,26 +10,30 @@ export type Seo = { title?: string; description?: string; about?: string[]; faq?
 export const seo: Record<string, Seo> = {
   'strikethrough-text-generator': {
     title: 'Strikethrough Text Generator (Copy and Paste)',
-    description: 'Put a line through words with this free strikethrough text generator. Copy the crossed out text and paste it into Discord, Instagram, X, WhatsApp or Docs.',
+    description: 'Put a line through words and paste them into Instagram, X, Discord or WhatsApp. Pick a line, slash or wavy style. Free strikethrough text generator.',
     about: [
-      'A strikethrough text generator draws a line through your words, like this: s̶t̶r̶i̶k̶e̶. It is useful when you want to cross out a price, show an edit, or add a joke to a post. The result is made from special characters, so it keeps the line when you paste it into apps that do not have a strikethrough button.',
-      'Type or paste your words, copy the result, and paste it anywhere. If you only need a line through words in Discord, WhatsApp or Slack, those apps also have their own marks, and the Discord Text Formatter on Pebblebox can add them for you.',
+      'Type your words and copy the style you want. The first four styles are made from special characters, like this: s̶t̶r̶i̶k̶e̶. They keep the line in apps that have no strikethrough button.',
+      '**Example.** To show a sale, type the old price here, copy it with the line through it, and write the new price next to it: $̶4̶0̶ $25.',
+      '**Discord, Reddit, WhatsApp and Slack** can draw the line themselves. Discord and Reddit use ~~two marks~~ on each side, and WhatsApp and Slack use ~one~. Copy those versions from the list when you post there, because they are easier for screen readers and search.',
     ],
     faq: [
-      { q: 'How do I put a line through words in Instagram or X?', a: 'Those apps have no strikethrough button. Type your words here, copy the result, and paste it into your bio or post. The line is part of the characters, so it stays.' },
-      { q: 'Why does the line look different on some phones?', a: 'The line is a combining character, and each device draws it with its own font. It can sit a little higher or lower, but the text is still crossed out.' },
+      { q: 'How do I put a line through words in Instagram or X?', a: 'Type your words here, copy the first style, and paste it into your bio or post. The line is part of the characters, so it stays.' },
+      { q: 'Why does the line look different on some phones?', a: 'The line is a combining character, and each device draws it with its own font. It can sit a little higher or lower.' },
+      { q: 'Can I use it in Word or Google Docs?', a: 'You can, but both have their own strikethrough, which is better there. In Google Docs press Alt, Shift and 5 on Windows, or Command, Shift and X on a Mac.' },
     ],
   },
   'duplicate-word-finder': {
     title: 'Duplicate Word Finder and Repeat Word Checker',
-    description: 'Find repeated words in your text with this free duplicate word checker. See which words repeat most and how often, with nothing uploaded.',
+    description: 'Find repeated words in your text. This repeat word checker marks them, counts them and removes words typed twice in a row. Nothing is uploaded.',
     about: [
-      'Repeating the same word too often makes writing feel flat. This repeat word checker lists every word that appears more than once and shows how many times, so you can swap some for a better word or cut a sentence.',
-      'Paste an essay, an email or a blog draft. The check runs in your browser, so your text stays private. For the cleanest result, look first at the words used five or more times, and ignore small words such as the, and and of.',
+      'Paste an essay, an email or a blog draft. Every repeated word is marked in your text and listed with its count, most used first. Tap a word in the list to see only that word.',
+      '**Example.** In "The garden path is quiet, and the garden gate is painted green", the word garden shows with a count of 2. Common words such as the, and and is are left out until you untick the box.',
+      '**Typed a word twice in a row?** Mistakes like "the the" are easy to miss when you read. The checker points them out, and one button removes the extra word.',
     ],
     faq: [
-      { q: 'Does it find words that appear next to each other, like "the the"?', a: 'It counts every repeat of a word anywhere in your text. Look at words with a count of 2 or more, then search your draft for them.' },
-      { q: 'How many repeats are too many?', a: 'It depends on the word. Small words repeat a lot in normal writing. For a strong word such as a verb or an adjective, more than two or three in a short piece is worth changing.' },
+      { q: 'Does it find words typed twice in a row, like "the the"?', a: 'Yes. They show under your text, even when common words are skipped. Press Remove the doubles to keep one of each.' },
+      { q: 'How many repeats are too many?', a: 'It depends on the word. Small words repeat a lot in normal writing. For a strong verb or adjective, more than two or three in a short piece is worth changing.' },
+      { q: 'Can I remove duplicate lines instead?', a: 'Yes, with the Remove Duplicate Lines tool on Pebblebox. This page looks at single words.' },
     ],
   },
   'text-reverse': {
@@ -51,14 +55,16 @@ export const seo: Record<string, Seo> = {
   },
   'hex-to-text-converter': {
     title: 'Hex to Text Converter (Decode Hexadecimal)',
-    description: 'Convert hexadecimal to text and text to hex. Decode a hex string into readable letters, free and in your browser.',
+    description: 'Paste a hex string and read it as text. Handles spaces, 0x and \\x, with UTF 8, UTF 16 and Windows 1252. Free hex to text converter.',
     about: [
-      'Hexadecimal, or hex, writes each character as two digits from 0 to 9 and A to F. For example 48 65 6C 6C 6F is the word Hello. This converter turns a hex string into text, and text back into hex.',
-      'Paste your hex with or without spaces. If the output looks like nonsense, check that the hex is plain text and not a file or a number, and that it has an even number of digits.',
+      'Hexadecimal, or hex, writes each byte as two digits from 0 to 9 and A to F. Paste your hex and the text appears as you type.',
+      '**Example.** 48 65 6C 6C 6F is the word Hello. 48 is H, 65 is e, 6C is l and 6F is o. You can also paste it as 48656C6C6F, 0x48 0x65 or \\x48\\x65.',
+      '**If the result looks wrong,** try another text encoding. Text from older Windows programs is often Windows 1252, and some programs save text as UTF 16, which puts 00 beside each English letter. If no encoding helps, the hex is probably a file or a number and not text.',
     ],
     faq: [
-      { q: 'How do I decode a hex string to letters?', a: 'Paste the hex into the box, and the readable text appears. Each pair of hex digits is one character, so 41 is A and 61 is a.' },
-      { q: 'Does it support accents and emoji?', a: 'Yes. Text is handled as UTF 8, so characters outside plain English turn into more than one pair of hex digits.' },
+      { q: 'How do I decode a hex string to letters?', a: 'Paste the hex into the box and the readable text appears. In plain English text each pair of digits is one letter, so 41 is A and 61 is a.' },
+      { q: 'Why does it say a digit is missing?', a: 'Hex comes in pairs. If you have an odd number of digits, one was lost or added when you copied it. Check the start and the end of the string first.' },
+      { q: 'Does it support accents and emoji?', a: 'Yes. Those take more than one byte in UTF 8, so they use more than one pair of hex digits. For example, C3 A9 is é.' },
     ],
   },
   'morse-code': {
@@ -152,22 +158,33 @@ export const seo: Record<string, Seo> = {
     ],
   },
   'stock-profit-calculator': {
-    title: 'Stock Profit Calculator: Gain, Loss and Return',
-    description: 'Work out your stock profit or loss with fees included. Free stock profit calculator showing gain, return percent, money in and money out.',
+    title: 'Stock Profit Calculator With Break Even Price',
+    description: 'Free stock profit calculator. See profit or loss after fees and tax, your return, the break even price and the price for the return you want.',
     about: [
-      'Enter the price you paid, the price you sold at, how many shares you had and any fees. The calculator shows your profit or loss, your return as a percent, and the total money in and out.',
-      'This is a simple arithmetic tool, not financial advice. Taxes differ by country, so check the rules where you live.',
+      'Type your shares, the price you paid and the price you sold at, or plan to sell at. Fees can be a fixed amount or a percent of the trade.',
+      '**Example.** You buy 100 shares at $25 and pay a $5 fee, so $2,505 goes in. You sell at $32 and pay another $5, so $3,195 comes back. That is a profit of $690, or a return of 27.54 percent. Your break even price was $25.10, because the shares had to cover both fees.',
+      'Tax rates depend on your country, your income and how long you held the shares, so type the rate that fits you. This is simple arithmetic, not financial advice.',
     ],
-    faq: [{ q: 'How do I calculate profit on a stock?', a: 'Multiply the sell price by the number of shares, subtract what you paid for the shares, then subtract fees. Divide by what you paid to get the return as a percent.' }],
+    faq: [
+      { q: 'How do I calculate profit on a stock?', a: 'Multiply the sell price by your shares and take off the sell fee. Then subtract what you paid for the shares, with the buy fee. Divide by what you paid to get the return as a percent.' },
+      { q: 'What is the break even price?', a: 'It is the sell price where you neither gain nor lose after fees. Add what you paid, the buy fee and the sell fee, then divide by the number of shares.' },
+      { q: 'How do I use it for more than one buy?', a: 'Add up what you paid for all the shares and divide by the number of shares to get your average price. Type that as the buy price.' },
+      { q: 'Does it include dividends?', a: 'No. It looks at the buy price, the sell price, fees and tax only.' },
+    ],
   },
   'instagram-post-resizer': {
-    title: 'Instagram Post Resizer: 1080 x 1080 Photos',
-    description: 'Resize a photo for an Instagram post at 1080 by 1080 pixels. Free, with crop or fit, and nothing is uploaded.',
+    title: 'Instagram Post Resizer: 4:5, 3:4 and Square',
+    description: 'Resize photos for Instagram: portrait 1080 x 1350, 3:4, square, landscape or story. Crop, or keep the whole photo on a blurred background.',
     about: [
-      'A square Instagram post is 1080 by 1080 pixels. This resizer crops or fits your picture to that size so it does not get cut off in the feed.',
-      'Choose crop to fill the square, or fit to keep the whole picture with padding. Then download the result. For portrait posts use the Instagram Portrait Resizer at 1080 by 1350.',
+      'Pick the size, drop in one photo or many, and download them ready to post. You can crop the photo to fill the shape, or keep all of it on a colour or a blurred copy of itself.',
+      '**Which size should I pick?** Portrait 4:5 is 1080 by 1350 pixels and takes more room in the feed than a square. Tall portrait 3:4 is 1080 by 1440. Square is 1080 by 1080. Landscape is 1080 by 566. Stories and reels are 1080 by 1920.',
+      '**Example.** A phone photo of 3024 by 4032 pixels is already 3:4, so the tall portrait size keeps all of it. In a square, a quarter of the photo is cut off, and you choose whether to keep the top, the middle or the bottom.',
     ],
-    faq: [{ q: 'What size should an Instagram post be?', a: 'Square posts are 1080 by 1080 pixels. Portrait posts are 1080 by 1350, which takes more room in the feed.' }],
+    faq: [
+      { q: 'What size should an Instagram post be?', a: 'Instagram posts are 1080 pixels wide. The usual heights are 1350 for portrait, 1440 for tall portrait, 1080 for square and 566 for landscape.' },
+      { q: 'How do I post a whole photo without cropping?', a: 'Choose to fit the whole picture on a blurred copy or on a colour. The photo stays complete and the empty space is filled.' },
+      { q: 'Can I resize many photos at once?', a: 'Yes. Drop them all in together, then use Download all to get one ZIP file.' },
+    ],
   },
   'make-square-image': {
     title: 'Make Image Square Without Cropping',
@@ -468,10 +485,19 @@ export const seo: Record<string, Seo> = {
 
   // Round 3: queries seen in Search Console, Dec 22
   'credit-utilization-calculator': {
-    title: 'Credit Utilization Calculator: Check Your Ratio',
-    description: 'Calculate your credit utilization ratio from your balances and limits. See your ratio, a rating, and how much to pay down to reach 30 percent.',
-    about: ['Credit utilization is the share of your available credit that you are using. Add up your card balances, divide by your total limits, and multiply by 100. For example, $1,500 owed on $5,000 of limits is 30 percent.', 'Many lenders and scoring guides suggest keeping utilization under 30 percent, and lower is usually better for your score. Utilization is one part of a credit score, along with payment history and the age of your accounts. This calculator is an estimate for planning, not credit advice, and your real score comes from the credit bureaus.', 'Type your total balances and total limits to see your ratio and how much to pay down to reach 30 percent. To check a single card, type only the balance and limit of that card. Nothing you type is uploaded.'],
-    faq: [{ q: 'What is a good credit utilization ratio?', a: 'Under 30 percent is a common rule of thumb, and under 10 percent is often seen among people with the highest scores. There is no single number that every scoring model uses.' }, { q: 'Is utilization calculated per card or in total?', a: 'Both can matter. Scoring models usually look at your total across cards and also at each card, so one card near its limit can hurt even when your total is low.' }, { q: 'How do I lower my credit utilization?', a: 'Pay balances down before the statement date, ask for a higher limit, or spread spending across cards. Closing an old card can raise your ratio, because it removes available credit.' }],
+    title: 'Credit Utilization Calculator: Per Card and Total',
+    description: 'Free credit utilization calculator. Add each card, see your ratio per card and in total, and how much to pay to get under 30, 10 or 5 percent.',
+    about: [
+      'Credit utilization is the share of your available credit that you are using. Add up your card balances, divide by your total limits, and multiply by 100.',
+      '**Example with two cards.** Card 1 has a balance of $1,800 on a $4,000 limit, which is 45 percent. Card 2 has $700 on a $6,000 limit, which is 11.7 percent. Together that is $2,500 of $10,000, or 25 percent. The total looks fine, but Card 1 is over 30 percent on its own. Paying $600 on Card 1 brings it to 30 percent.',
+      'A common guide is to stay under 30 percent, and lower is usually better. This calculator is for planning and is not credit advice. Your real score comes from the credit bureaus. Nothing you type is uploaded.',
+    ],
+    faq: [
+      { q: 'What is a good credit utilization ratio?', a: 'Under 30 percent is a common rule of thumb, and people with the highest scores often use under 10 percent. There is no single number that every scoring model uses.' },
+      { q: 'Is utilization counted per card or in total?', a: 'Both can matter. Scoring models usually look at your total and also at each card, so one card near its limit can hurt even when your total is low. This tool shows both.' },
+      { q: 'How much should I pay to get under 30 percent?', a: 'Multiply your limit by 0.3 and subtract that from your balance. On a $4,000 limit you can owe $1,200, so a balance of $1,800 needs a payment of $600. The calculator does this for each card.' },
+      { q: 'How do I lower my credit utilization?', a: 'Pay balances down before the statement date, ask for a higher limit, or spread spending across cards. Closing an old card can raise your ratio, because it removes available credit.' },
+    ],
   },
   'credit-usage-calculator': {
     title: 'Credit Usage Calculator (Utilization Ratio)',
@@ -484,16 +510,32 @@ export const seo: Record<string, Seo> = {
     about: ['Type your total card balances and limits, or the figures for one card. The ratio updates right away, and you can see how much to pay down to reach 30 percent.'],
   },
   'baby-age-calculator': {
-    title: 'Baby Age Calculator: Age in Weeks and Months',
-    description: 'Calculate your baby age in days, weeks and months from the birth date. Free baby age calculator.',
-    about: ['Babies are counted in weeks at first and in months later. Enter the birth date and see the exact age in days, weeks and months, so you can follow milestones, checkups and vaccine dates.', 'If the baby was born early, doctors may use a corrected age that counts from the due date instead. Ask your child doctor which age to use. This tool gives the plain calendar age.'],
-    faq: [{ q: 'How do I work out my baby age in weeks?', a: 'Enter the birth date. The calculator counts the days since birth and divides them into weeks and months for you.' }],
+    title: 'Baby Age Calculator: Weeks, Months, Corrected',
+    description: 'Find your baby age in months, weeks and days from the birth date. Add the due date for the corrected age of a baby born early. Free and private.',
+    about: [
+      'Babies are counted in weeks at first and in months later. Pick the birth date and you get the age in all three ways: months, weeks and days. Change the second date to see the age on another day, such as the next checkup.',
+      '**Example.** A baby born on March 10 is 3 months and 5 days old on June 15. That is 13 weeks and 6 days, or 97 days.',
+      '**Born early?** Add the due date to see the corrected age, which counts from the due date and not the birth date. A baby born 6 weeks early who is 20 weeks old has a corrected age of 14 weeks. Ask your child doctor which age to use for milestones and feeding.',
+    ],
+    faq: [
+      { q: 'How do I work out my baby age in weeks?', a: 'Count the days since birth and divide by 7. This tool does it for you and shows the days left over, such as 13 weeks 6 days.' },
+      { q: 'What is corrected age?', a: 'It is the age counted from the due date, used for babies born early. Take the age in weeks and subtract the number of weeks the baby was early.' },
+      { q: 'Why is 4 weeks not the same as 1 month?', a: 'Most months have 30 or 31 days, and 4 weeks is 28 days. So a baby of 12 weeks is not quite 3 months old. This tool counts months by the calendar, from the birth day to the same day of the next month.' },
+    ],
   },
   'syllable-counter': {
-    title: 'Syllable Counter: Count Syllables in Words',
-    description: 'Count the syllables in a word, a line or a whole text. Free syllable counter for poems, haiku and lyrics.',
-    about: ['Type or paste your words and see the syllables counted for each word and in total. It is handy for haiku, poetry, songs and reading practice.', 'English has many odd spellings, so any counter can be wrong on some words. Check unusual words by saying them aloud.'],
-    faq: [{ q: 'How do I count syllables in a word?', a: 'Say the word slowly and count the beats, or count the vowel sounds. The tool does this for you and shows the count per word.' }],
+    title: 'Syllable Counter for Words, Haiku and Lyrics',
+    description: 'Count syllables per word, per line and in total. Check a haiku for 5 7 5, and tap any word to fix its count. Free syllable counter.',
+    about: [
+      'Type a word, a poem or a verse. You see the total, the count for each line, and the count for every word.',
+      '**Haiku example.** Rain taps the window (5), A kettle hums in the dark (7), Morning finds my cup (5). Pick the haiku pattern and the tool tells you which line is off and by how much.',
+      'Counts for common words come from the CMU Pronouncing Dictionary, a list of how American English words are said. Rarer words and names use spelling rules, so they can be wrong. Some words also have two right answers: fire can be one beat or two. Tap a word to change its count, and the totals follow.',
+    ],
+    faq: [
+      { q: 'How do I count syllables in a word?', a: 'Say the word slowly and count the beats, or count the vowel sounds. Water has two: wa and ter. Beautiful has three: beau, ti and ful.' },
+      { q: 'How many syllables are in a haiku?', a: 'A haiku in English usually has 17 syllables in three lines: 5, then 7, then 5.' },
+      { q: 'Does it work for other languages?', a: 'No. The counts are made for English words written with the letters A to Z.' },
+    ],
   },
   'text-to-favicon-generator': {
     title: 'Favicon Generator from Text or Emoji',
@@ -774,6 +816,34 @@ export const seo: Record<string, Seo> = {
     ],
     faq: [
       { q: 'How do I make a video small enough for email?', a: 'Pick the Email 25 MB preset. Some mail services have a lower limit, so if it bounces, set a smaller target size.' },
+    ],
+  },
+  'passphrase-generator': {
+    title: 'Passphrase Generator: Strong and Easy to Type',
+    description: 'Make a strong passphrase from random words. Choose the number of words, short words, separators and a number. Made in your browser, never sent.',
+    about: [
+      'A passphrase is a password made of random words. It is long, so it is hard to guess, and it is easier to remember and type than a mix of symbols.',
+      '**How strong is it?** The words come from the EFF long list of 7,776 words. Each random word adds about 12.9 bits, so 4 words give about 52 bits, 5 give about 65 and 6 give about 78. The page shows the bits and how long guessing could take.',
+      '**Tip.** Use the words as they come. A phrase you make up, or a line from a song, is much easier to guess than random words. A passphrase is a good fit for the master password of a password manager or for your computer login.',
+    ],
+    faq: [
+      { q: 'How many words should a passphrase have?', a: 'Five random words is a strong default. Use six or more for a password manager or for disk encryption.' },
+      { q: 'Are shorter words weaker?', a: 'A little, because there are fewer of them to pick from. The bits on the page change when you pick shorter words, so add a word if the number drops too low.' },
+      { q: 'Is a passphrase better than a password?', a: 'A random password of the same strength is shorter, but a passphrase is easier to remember and type. For logins saved in a password manager, a random password is fine.' },
+    ],
+  },
+  'gif-speed-changer': {
+    title: 'GIF Speed Changer: Speed Up or Slow Down',
+    description: 'Make a GIF faster or slower and see it right away. Pick a speed or set the length in seconds. No quality loss, nothing uploaded.',
+    about: [
+      'Choose a GIF and tap a speed. The preview changes right away, and you can type your own speed or the length you want in seconds.',
+      '**Example.** A GIF of 4 seconds at 2x takes 2 seconds, and at 0.5x it takes 8 seconds.',
+      '**No quality loss.** A GIF stores how long each frame stays on screen. This tool changes only those times and leaves the pictures as they are, so the file keeps its size and quality. Browsers do not play frames faster than 0.02 seconds each, so a GIF that is already very fast cannot go much faster. The page tells you when you reach that limit.',
+    ],
+    faq: [
+      { q: 'How do I slow down a GIF?', a: 'Choose the GIF and tap 0.5x for half speed or 0.25x for a quarter. A slow GIF can look choppy, because no new frames are added.' },
+      { q: 'Does changing the speed make the file bigger?', a: 'No. Only the frame times change, so the file size stays the same.' },
+      { q: 'Why does my GIF not get any faster?', a: 'Its frames are already at the shortest time browsers play, 0.02 seconds.' },
     ],
   },
 };

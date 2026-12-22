@@ -7,7 +7,10 @@ import Icon from '../components/Icon.astro';
     <select id="mode" class="select"><option value="enc">Text to hex</option><option value="dec">Hex to text</option></select>
   </label>
   <label class="field">Separator
-    <select id="sep" class="select"><option value=" ">Space</option><option value="">None</option><option value=",">Comma</option></select>
+    <select id="sep" class="select"><option value=" ">Space</option><option value="">None</option><option value=",">Comma</option><option value="0x">0x before each</option><option value="\x">\x before each</option></select>
+  </label>
+  <label class="field">Text encoding
+    <select id="enc" class="select"><option value="utf-8">UTF 8 (most common)</option><option value="windows-1252">Windows 1252</option><option value="utf-16le">UTF 16, low byte first</option><option value="utf-16be">UTF 16, high byte first</option></select>
   </label>
 </div>
 <div class="split">
@@ -25,6 +28,7 @@ import Icon from '../components/Icon.astro';
     <div class="panel-head">
       <label for="output">Output</label>
       <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="swap">Swap</button>
         <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
         <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
       </div>
@@ -45,16 +49,43 @@ import Icon from '../components/Icon.astro';
   const num = (id: string) => Number(val(id));
   const chk = (id: string) => $<HTMLInputElement>(id).checked;
 
-  async function transform(text: string): Promise<string> {
-    if (val('mode') === 'enc') {
-      return [...new TextEncoder().encode(text)].map((b) => b.toString(16).padStart(2, '0')).join(val('sep'));
+  // The first 32 places of Windows 1252 that differ from plain byte values.
+  const CP1252 = '\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178';
+
+  function encode(text: string, enc: string): number[] {
+    if (enc === 'utf-8') return [...new TextEncoder().encode(text)];
+    if (enc === 'windows-1252') {
+      return [...text].map((c) => {
+        const at = CP1252.indexOf(c);
+        const n = at >= 0 ? 0x80 + at : c.codePointAt(0)!;
+        if (n > 255 || (at < 0 && n >= 0x80 && n < 0xa0)) throw new Error(`Windows 1252 has no code for "${c}". Use UTF 8 instead.`);
+        return n;
+      });
     }
-    const clean = text.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
-    if (clean.length % 2) throw new Error('Hex needs an even number of digits.');
+    return Array.from({ length: text.length }, (_, i) => text.charCodeAt(i)).flatMap((n) => (enc === 'utf-16le' ? [n & 255, n >> 8] : [n >> 8, n & 255]));
+  }
+
+  async function transform(text: string): Promise<string> {
+    const enc = val('enc');
+    if (val('mode') === 'enc') {
+      const sep = val('sep');
+      const hex = encode(text, enc).map((b) => b.toString(16).padStart(2, '0'));
+      if (sep === '0x') return hex.map((h) => `0x${h}`).join(' ');
+      if (sep === '\\x') return hex.map((h) => `\\x${h}`).join('');
+      return hex.join(sep);
+    }
+    // Spaces, commas, colons, 0x, \x and % signs between the pairs are fine.
+    const clean = text.replace(/0x|\\x|[\s,;:%\-]/gi, '');
+    const wrong = clean.match(/[^0-9a-f]/i);
+    if (wrong) throw new Error(`"${wrong[0]}" is not a hex digit. Hex uses 0 to 9 and A to F.`);
+    if (clean.length % 2) throw new Error(`Hex comes in pairs, and this has ${clean.length} digits. One digit is missing or extra.`);
     const bytes = new Uint8Array(clean.length / 2);
     for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-    return new TextDecoder().decode(bytes);
+    const out = new TextDecoder(enc).decode(bytes);
+    note = out.includes('\ufffd') ? 'Some bytes are not valid in this encoding. Try another one, or the hex may be a file and not text.' : '';
+    return out;
   }
+  let note = '';
 
   let run = 0;
   async function update() {
@@ -63,7 +94,8 @@ import Icon from '../components/Icon.astro';
       const out = await transform(input.value);
       if (token !== run) return;
       output.value = out;
-      clearStatus(status);
+      if (note && val('mode') === 'dec' && input.value) setStatus(status, 'info', note);
+      else clearStatus(status);
     } catch (e) {
       if (token !== run) return;
       output.value = '';
@@ -72,7 +104,7 @@ import Icon from '../components/Icon.astro';
   }
 
   input.addEventListener('input', update);
-  ['mode', 'sep'].forEach((id) => {
+  ['mode', 'sep', 'enc'].forEach((id) => {
     const el = $(id);
     el.addEventListener('input', () => {
       const out = document.getElementById(id + '-label');
@@ -82,18 +114,27 @@ import Icon from '../components/Icon.astro';
     el.addEventListener('change', update);
   });
   $('example')!.addEventListener('click', () => {
-    input.value = "Hello, Pebblebox!";
+    input.value = val('mode') === 'dec' ? '48 65 6C 6C 6F 2C 20 50 65 62 62 6C 65 62 6F 78 21' : 'Hello, Pebblebox!';
     update();
   });
   $('copy').addEventListener('click', () => copyText(output.value, status));
   $('download').addEventListener('click', () => {
     if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('hex.txt', output.value);
+    downloadText(val('mode') === 'dec' ? 'text.txt' : 'hex.txt', output.value);
   });
   $('clear').addEventListener('click', () => {
     input.value = '';
     update();
     input.focus();
   });
+  $('swap').addEventListener('click', () => {
+    const mode = $<HTMLSelectElement>('mode');
+    const text = output.value;
+    mode.value = mode.value === 'enc' ? 'dec' : 'enc';
+    if (text) input.value = text;
+    update();
+  });
+  // The hex to text pages start in that direction.
+  if (/hex-to-text|hex-decoder/.test(location.pathname)) $<HTMLSelectElement>('mode').value = 'dec';
   update();
 </script>

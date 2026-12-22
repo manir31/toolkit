@@ -1,24 +1,8 @@
 // Site wide behaviour: mobile menu, search, favourites, recently used and list filtering.
 import { setupPalette } from './palette';
 import { applyHandoff } from './handoff';
+import { loadToolIndex, loadToolIcons, type IndexTool } from './tool-index';
 import { getFavourites, getRecent, pushRecent, toggleFavourite } from './store';
-
-type IndexTool = {
-  slug: string;
-  name: string;
-  description: string;
-  category: string;
-  categoryName: string;
-  status: 'ready' | 'planned';
-};
-
-const toolIndex: IndexTool[] = (() => {
-  try {
-    return JSON.parse(document.getElementById('tool-index')?.textContent || '[]');
-  } catch {
-    return [];
-  }
-})();
 
 /* ---------- Mobile menu ---------- */
 function setupMenu() {
@@ -66,13 +50,42 @@ function setupFavourites() {
 }
 
 /* ---------- Recent, Favourites and Recommended lists ---------- */
-function renderLists() {
-  const templates = document.getElementById('card-templates') as HTMLTemplateElement | null;
-  if (!templates) return;
+function buildCard(tpl: HTMLTemplateElement, t: IndexTool, art: string): Element {
+  const li = (tpl.content.firstElementChild as Element).cloneNode(true) as HTMLElement;
+  const card = li.querySelector<HTMLElement>('[data-tool-card]')!;
+  card.dataset.category = t.category;
+  card.dataset.toolCard = t.slug;
+  card.dataset.name = t.name.toLowerCase();
+  card.querySelector('svg.art')!.innerHTML = art;
+  const link = card.querySelector<HTMLAnchorElement>('h3 a')!;
+  link.href = `/tools/${t.slug}/`;
+  link.textContent = t.name;
+  card.querySelector('.desc')!.textContent = t.description;
+  card.querySelector('.badge-category')!.textContent = t.categoryName;
+  if (!t.popular) card.querySelector('.badge-popular')?.remove();
+  const fav = card.querySelector<HTMLElement>('[data-fav]')!;
+  fav.dataset.fav = t.slug;
+  fav.setAttribute('aria-label', `Favourite ${t.name}`);
+  return li;
+}
+
+async function renderLists() {
+  const boxes = document.querySelectorAll<HTMLElement>('[data-list]');
+  const tpl = document.getElementById('card-template') as HTMLTemplateElement | null;
+  if (!tpl || !boxes.length) return;
   const favs = getFavourites();
   const recent = getRecent();
+  let toolIndex: IndexTool[];
+  let art: Awaited<ReturnType<typeof loadToolIcons>>;
+  try {
+    [toolIndex, art] = await Promise.all([loadToolIndex(), loadToolIcons()]);
+  } catch {
+    // No connection. The lists stay empty, and the rest of the page still works.
+    return;
+  }
+  const bySlug = new Map(toolIndex.filter((t) => t.status === 'ready').map((t) => [t.slug, t]));
 
-  document.querySelectorAll<HTMLElement>('[data-list]').forEach((box) => {
+  boxes.forEach((box) => {
     const kind = box.dataset.list;
     const limit = Number(box.dataset.limit || 12);
     let slugs: string[] = [];
@@ -80,20 +93,18 @@ function renderLists() {
     if (kind === 'recent') slugs = recent;
     else if (kind === 'favourites') slugs = favs;
     else if (kind === 'recommended') {
-      const usedCategories = new Set(
-        [...recent, ...favs].map((s) => toolIndex.find((t) => t.slug === s)?.category).filter(Boolean),
-      );
-      slugs = toolIndex
-        .filter((t) => t.status === 'ready' && !recent.includes(t.slug))
+      const usedCategories = new Set([...recent, ...favs].map((s) => bySlug.get(s)?.category).filter(Boolean));
+      slugs = [...bySlug.values()]
+        .filter((t) => !recent.includes(t.slug))
         .sort((a, b) => Number(usedCategories.has(b.category)) - Number(usedCategories.has(a.category)))
         .map((t) => t.slug);
     }
 
     const cards = slugs
-      .map((s) => templates.content.querySelector(`[data-slug="${s}"]`))
-      .filter((n): n is Element => !!n)
+      .map((s) => bySlug.get(s))
+      .filter((t): t is IndexTool => !!t)
       .slice(0, limit)
-      .map((n) => n.cloneNode(true));
+      .map((t) => buildCard(tpl, t, art.icons[t.slug] ?? art.icons[art.same[t.slug]] ?? ''));
 
     const list = box.querySelector<HTMLElement>('ul');
     list?.replaceChildren(...cards);
@@ -139,9 +150,13 @@ function setupSearch() {
       } else input.removeAttribute('aria-activedescendant');
     };
 
-    const render = () => {
+    const render = async () => {
+      let toolIndex: IndexTool[] = [];
+      try {
+        toolIndex = await loadToolIndex();
+      } catch {}
       const q = input.value.trim().toLowerCase();
-      if (!q) return close();
+      if (!q || document.activeElement !== input) return close();
       const found = toolIndex
         .map((t) => ({ t, s: score(t, q) }))
         .filter((x) => x.s > 0)

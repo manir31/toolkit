@@ -1,5 +1,6 @@
 ---
 import Icon from '../components/Icon.astro';
+import '../styles/tool-extras.css';
 ---
 
 <div class="split">
@@ -7,81 +8,121 @@ import Icon from '../components/Icon.astro';
     <div class="panel-head">
       <label for="input">Your text</label>
       <div class="panel-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Haiku example</button>
         <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
       </div>
     </div>
-    <textarea id="input" class="textarea prose mono" placeholder="Type or paste here" spellcheck="false"></textarea>
+    <textarea id="input" class="textarea prose short" placeholder="Type or paste a word, a poem or lyrics" spellcheck="false"></textarea>
+    <label class="field">Check the pattern
+      <select id="form" class="select"><option value="">No pattern</option><option value="5,7,5">Haiku (5 7 5)</option><option value="5,7,5,7,7">Tanka (5 7 5 7 7)</option><option value="8,8,5,5,8">Limerick (about 8 8 5 5 8)</option><option value="10">Ten in every line</option></select>
+    </label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
   <div class="panel">
     <div class="panel-head">
-      <label for="output">Syllables</label>
+      <h2 class="panel-title">Syllables</h2>
       <div class="panel-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
         <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
       </div>
     </div>
-    <textarea id="output" class="textarea prose mono" readonly placeholder="The result appears here"></textarea>
+    <div class="stat-grid two" id="totals" style="margin-bottom:var(--space-4)"></div>
+    <p class="muted" style="font-size:var(--text-body-sm);margin-bottom:var(--space-3)">The yellow number is the count for the line. Do you say a word differently? Tap it to change its count.</p>
+    <ol class="syl-lines" id="lines"></ol>
   </div>
 </div>
-<p class="status" id="status" role="status" aria-live="polite"></p>
 
 <script>
   import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { countSyllables, loadSyllables } from '../scripts/syllables';
+  import { showStats } from '../scripts/stats';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const input = $<HTMLTextAreaElement>('input');
-  const output = $<HTMLTextAreaElement>('output');
-  const status = $('status');
-  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
-  const num = (id: string) => Number(val(id));
-  const chk = (id: string) => $<HTMLInputElement>(id).checked;
+  const input = $<HTMLTextAreaElement>('input'), form = $<HTMLSelectElement>('form'), status = $('status');
+  const MAX_LINES = 200;
+  /** Counts the visitor changed by tapping a word. */
+  const mine = new Map<string, number>();
+  const key = (w: string) => w.toLowerCase();
+  const count = (w: string) => mine.get(key(w)) ?? countSyllables(w);
+  let report = '';
 
-  async function transform(text: string): Promise<string> {
-    const syl = (w: string) => { const s = w.toLowerCase().replace(/[^a-z]/g, '').replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, ''); const m = s.match(/[aeiouy]{1,2}/g); return Math.max(1, m ? m.length : 1); };
-    const w = text.match(/[A-Za-z']+/g) || [];
-    if (!w.length) return '';
-    return `Total syllables: ${w.reduce((n, x) => n + syl(x), 0)}\n\n` + w.slice(0, 200).map((x) => `${String(syl(x)).padStart(2)}  ${x}`).join('\n');
+  function update() {
+    const lines = input.value.split('\n').map((l) => l.match(/[A-Za-z]+(?:['’][A-Za-z]+)*/g) ?? []).filter((l) => l.length);
+    const sums = lines.map((l) => l.reduce((n, w) => n + count(w), 0));
+    const total = sums.reduce((a, b) => a + b, 0);
+    const words = lines.reduce((n, l) => n + l.length, 0);
+    showStats($('totals'), [
+      ['Total syllables', total.toLocaleString('en-US')],
+      ['Words', words.toLocaleString('en-US')],
+      ['Lines', lines.length.toLocaleString('en-US')],
+      ['Syllables per word', words ? (total / words).toFixed(2) : '0'],
+    ]);
+    $('lines').replaceChildren(
+      ...lines.slice(0, MAX_LINES).map((l, i) => {
+        const li = document.createElement('li');
+        const n = document.createElement('span');
+        n.className = 'syl-n';
+        n.textContent = String(sums[i]);
+        n.setAttribute('aria-label', `Line ${i + 1}: ${sums[i]} syllables`);
+        n.setAttribute('role', 'img');
+        const box = document.createElement('div');
+        box.className = 'syl-words';
+        box.append(
+          ...l.map((w) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'word-chip';
+            b.dataset.word = w;
+            b.dataset.edited = String(mine.has(key(w)));
+            const c = document.createElement('b');
+            c.textContent = String(count(w));
+            b.append(w, c);
+            return b;
+          }),
+        );
+        li.append(n, box);
+        return li;
+      }),
+    );
+    report = lines.length ? `Total syllables: ${total}\n\n${lines.map((l, i) => `${sums[i]}  ${l.map((w) => `${w} (${count(w)})`).join(' ')}`).join('\n')}` : '';
+
+    const want = form.value ? form.value.split(',').map(Number) : [];
+    if (!want.length || !lines.length) return lines.length > MAX_LINES ? setStatus(status, 'info', `Showing the first ${MAX_LINES} lines. The totals, Copy and Download cover all of them.`) : clearStatus(status);
+    const goal = want.length === 1 ? sums.map(() => want[0]) : want;
+    if (sums.length !== goal.length) return setStatus(status, 'info', `This pattern has ${goal.length} lines. You have ${sums.length}.`);
+    const off = goal.flatMap((g, i) => (g === sums[i] ? [] : [`line ${i + 1} has ${sums[i]}, needs ${g}`]));
+    if (off.length) setStatus(status, 'info', `Not yet: ${off.join('; ')}.`);
+    else setStatus(status, 'success', 'Every line matches the pattern.');
   }
 
-  let run = 0;
-  async function update() {
-    const token = ++run;
-    try {
-      const out = await transform(input.value);
-      if (token !== run) return;
-      output.value = out;
-      clearStatus(status);
-    } catch (e) {
-      if (token !== run) return;
-      output.value = '';
-      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
-    }
-  }
-
-  input.addEventListener('input', update);
-  [].forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      update();
-    });
-    el.addEventListener('change', update);
+  $('lines').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.word-chip');
+    if (!b) return;
+    const w = b.dataset.word!;
+    // Each tap adds one, then goes back to one after a count above the usual.
+    const usual = countSyllables(w);
+    const nextCount = count(w) >= usual + 1 ? 1 : count(w) + 1;
+    if (nextCount === usual) mine.delete(key(w));
+    else mine.set(key(w), nextCount);
+    const at = [...$('lines').querySelectorAll('.word-chip')].indexOf(b);
+    update();
+    $('lines').querySelectorAll<HTMLElement>('.word-chip')[at]?.focus();
   });
-  $('example')!.addEventListener('click', () => {
-    input.value = "Beautiful mountains encourage creativity";
+  input.addEventListener('input', update);
+  form.addEventListener('change', update);
+  $('example').addEventListener('click', () => {
+    input.value = 'Rain taps the window\nA kettle hums in the dark\nMorning finds my cup';
+    form.value = '5,7,5';
     update();
   });
-  $('copy').addEventListener('click', () => copyText(output.value, status));
-  $('download').addEventListener('click', () => {
-    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
-    downloadText('syllables.txt', output.value);
-  });
+  $('copy').addEventListener('click', () => (report ? copyText(report, status) : setStatus(status, 'error', 'There is nothing to copy yet.')));
+  $('download').addEventListener('click', () => (report ? downloadText('syllables.txt', report) : setStatus(status, 'error', 'There is nothing to download yet.')));
   $('clear').addEventListener('click', () => {
     input.value = '';
+    mine.clear();
     update();
     input.focus();
   });
   update();
+  loadSyllables().then(update);
 </script>

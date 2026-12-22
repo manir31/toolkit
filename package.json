@@ -33,6 +33,7 @@
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "sql-formatter": "^15.10.0",
+    "syllable": "^5.0.1",
     "tailwindcss": "^4.3.5"
   }
 }

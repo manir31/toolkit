@@ -1,19 +1,12 @@
 // Floating tool search (the Cmd K or Ctrl K window). Opens on every page.
 import { getRecent } from './store';
+import { loadToolIndex, type IndexTool } from './tool-index';
 import { applyShortcutHints } from './platform';
 
-type IndexTool = { slug: string; name: string; description: string; category: string; categoryName: string; status: 'ready' | 'planned' };
 
 export function setupPalette() {
   let tools: IndexTool[] = [];
-  try {
-    tools = JSON.parse(document.getElementById('tool-index')?.textContent || '[]');
-  } catch {}
-  tools = tools.filter((t) => t.status === 'ready');
-  if (!tools.length) return;
-
   const cats: { slug: string; name: string }[] = [];
-  tools.forEach((t) => { if (!cats.some((c) => c.slug === t.category)) cats.push({ slug: t.category, name: t.categoryName }); });
 
   const root = document.createElement('div');
   root.className = 'cmdk';
@@ -51,7 +44,20 @@ export function setupPalette() {
     b.addEventListener('click', () => { cat = slug; syncChips(); render(); input.focus(); });
     return b;
   };
-  filters.append(chip('', 'All'), ...cats.map((c) => chip(c.slug, c.name)));
+  // The tool list is fetched the first time the window opens.
+  let failed = false;
+  async function load() {
+    if (tools.length) return;
+    failed = false;
+    try {
+      tools = (await loadToolIndex()).filter((t) => t.status === 'ready');
+      tools.forEach((t) => { if (!cats.some((c) => c.slug === t.category)) cats.push({ slug: t.category, name: t.categoryName }); });
+      filters.replaceChildren(chip('', 'All'), ...cats.map((c) => chip(c.slug, c.name)));
+    } catch {
+      failed = true;
+    }
+    if (!root.hidden) render();
+  }
   const syncChips = () => filters.querySelectorAll<HTMLElement>('.cmdk-chip').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.cat ?? '') === cat)));
 
   function score(t: IndexTool, words: string[]): number {
@@ -108,7 +114,7 @@ export function setupPalette() {
     if (!found.length) {
       const none = document.createElement('p');
       none.className = 'cmdk-empty';
-      none.textContent = 'No tool matches that search.';
+      none.textContent = failed ? 'Could not load the tool list. Check your connection and open search again.' : tools.length ? 'No tool matches that search.' : 'Loading tools...';
       list.append(none);
     }
     found.forEach((t, i) => {
@@ -145,6 +151,7 @@ export function setupPalette() {
     syncChips();
     render();
     input.focus();
+    load();
   }
   function close() {
     if (root.hidden) return;

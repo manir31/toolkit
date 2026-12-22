@@ -1,65 +1,96 @@
 ---
+import '../styles/tool-extras.css';
 ---
 
 <div class="split">
   <div class="panel">
-    <label class="field">Birth date<input id="d" class="input" type="date" value="2026-06-15" /></label>
+    <label class="field">Birth date<input id="d" class="input" type="date" /></label>
+    <label class="field">Age on this date<input id="on" class="input" type="date" /></label>
+    <label class="field">Due date, only if the baby came early<input id="due" class="input" type="date" /></label>
+    <p class="muted" style="font-size:var(--text-body-sm)">With a due date you also see the corrected age, which counts from the due date.</p>
     <p class="status" id="status" role="status" aria-live="polite"></p>
   </div>
   <div class="panel">
     <div class="stat-grid two" id="results" aria-live="polite"></div>
+    <ul class="plan-list" id="next" aria-label="Coming up"></ul>
   </div>
 </div>
 
 <script>
   import { setStatus, clearStatus } from '../scripts/tool-utils';
+  import { showStats, type Row } from '../scripts/stats';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const status = $('status');
-  const ids = ["d"] as string[];
-  const read = () => Object.fromEntries(ids.map((id) => {
-    const el = $<HTMLInputElement | HTMLSelectElement>(id);
-    return [id, el.type === 'number' || el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? (el as HTMLInputElement).checked : el.value];
-  })) as Record<string, any>;
-  const money = (n: number, cur = 'USD') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: cur === 'JPY' ? 0 : 2 }).format(n);
-  const fmt = (n: number, d = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }).format(n);
-  type Row = [string, string, boolean?];
+  const status = $('status'), next = $('next');
+  const birth = $<HTMLInputElement>('d'), on = $<HTMLInputElement>('on'), due = $<HTMLInputElement>('due');
+  const DAY = 864e5;
+  // Dates are kept in UTC so daylight saving changes never add or drop a day.
+  const parse = (v: string) => (/^\d{4}-\d\d-\d\d$/.test(v) ? new Date(`${v}T00:00:00Z`) : null);
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const nice = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-  function compute(v: Record<string, any>): Row[] {
-    const b = new Date(v.d + 'T00:00:00'); if (isNaN(+b)) throw new Error('Pick a date.');
-    const days = Math.floor((Date.now() - +b) / 864e5); if (days < 0) throw new Error('That date is in the future.');
-    const now = new Date(); let months = (now.getFullYear() - b.getFullYear()) * 12 + now.getMonth() - b.getMonth(); if (now.getDate() < b.getDate()) months--;
-    return [['Age', `${months} months`, true], ['In weeks', `${Math.floor(days / 7)} weeks ${days % 7} days`], ['In days', String(days)]];
+  /** The same day of the month, n months later. The 31st becomes the last day of a shorter month. */
+  function addMonths(d: Date, n: number) {
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), last)));
   }
+  function age(from: Date, to: Date) {
+    const days = Math.round((+to - +from) / DAY);
+    let months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth();
+    if (+addMonths(from, months) > +to) months--;
+    return { days, months, rest: Math.round((+to - +addMonths(from, months)) / DAY) };
+  }
+  const inMonths = (a: { months: number; rest: number }) => {
+    const years = Math.floor(a.months / 12);
+    return (a.months >= 24 ? `${plural(years, 'year')} ${plural(a.months % 12, 'month')}` : plural(a.months, 'month')) + ` ${plural(a.rest, 'day')}`;
+  };
+  const inWeeks = (days: number) => `${plural(Math.floor(days / 7), 'week')} ${plural(days % 7, 'day')}`;
 
   function render() {
-    const box = $('results');
-    try {
-      const rows = compute(read());
-      box.replaceChildren(...rows.map(([label, value, wide]) => {
-        const d = document.createElement('div');
-        d.className = 'stat' + (wide ? ' wide-stat' : '');
-        const b = document.createElement('b');
-        b.textContent = value;
+    const b = parse(birth.value), t = parse(on.value), d = parse(due.value);
+    const stop = (kind: 'info' | 'error', msg: string) => {
+      $('results').replaceChildren();
+      next.replaceChildren();
+      setStatus(status, kind, msg);
+    };
+    if (!b) return stop('info', 'Pick the birth date.');
+    if (!t) return stop('info', 'Pick the date you want the age for.');
+    if (+t < +b) return stop('error', 'That date is before the birth date.');
+    clearStatus(status);
+    const a = age(b, t);
+    const rows: Row[] = [['Age', inMonths(a), true], ['In weeks', inWeeks(a.days)], ['In days', plural(a.days, 'day')]];
+    if (d) {
+      if (+d <= +b) setStatus(status, 'info', 'The due date is not after the birth date, so there is no corrected age to show.');
+      else if (+d > +t) rows.push(['Corrected age', `${inWeeks(Math.round((+d - +t) / DAY))} before the due date`], ['Born early by', inWeeks(Math.round((+d - +b) / DAY))]);
+      else {
+        const c = age(d, t);
+        rows.push(['Corrected age', inMonths(c)], ['Corrected age in weeks', inWeeks(c.days)], ['Born early by', inWeeks(Math.round((+d - +b) / DAY))]);
+      }
+    }
+    showStats($('results'), rows);
+
+    const soon: [string, Date][] = [[`Turns ${plural(a.months + 1, 'month')}`, addMonths(b, a.months + 1)]];
+    if (a.days < 100) soon.push(['100 days old', new Date(+b + 100 * DAY)]);
+    const y = Math.floor(a.months / 12) + 1;
+    if (a.months + 1 !== y * 12) soon.push([y === 1 ? 'First birthday' : `Turns ${y} years`, addMonths(b, y * 12)]);
+    next.replaceChildren(
+      ...soon.sort((p, q) => +p[1] - +q[1]).map(([label, date]) => {
+        const li = document.createElement('li');
         const s = document.createElement('span');
         s.textContent = label;
-        d.append(b, s);
-        return d;
-      }));
-      clearStatus(status);
-    } catch (e) {
-      box.replaceChildren();
-      setStatus(status, 'error', (e as Error).message || 'Check the numbers you typed.');
-    }
+        const v = document.createElement('b');
+        v.textContent = nice(date);
+        li.append(s, v);
+        return li;
+      }),
+    );
   }
-  ids.forEach((id) => {
-    const el = $(id);
-    el.addEventListener('input', () => {
-      const out = document.getElementById(id + '-label');
-      if (out) out.textContent = (el as HTMLInputElement).value;
-      render();
-    });
-    el.addEventListener('change', render);
-  });
+
+  const now = new Date();
+  on.value = iso(now);
+  // An example baby, so the page shows a result right away.
+  birth.value = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 100));
+  [birth, on, due].forEach((el) => ['input', 'change'].forEach((ev) => el.addEventListener(ev, render)));
   render();
 </script>
