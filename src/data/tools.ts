@@ -8420,6 +8420,9 @@ const presets: [string, string, number, number, string][] = [
   ['linkedin-banner-resizer', 'LinkedIn Banner Resizer', 1584, 396, 'a LinkedIn banner'],
   ['pinterest-pin-resizer', 'Pinterest Pin Resizer', 1000, 1500, 'a Pinterest pin'],
   ['whatsapp-profile-picture-resizer', 'WhatsApp Profile Picture Resizer', 500, 500, 'a WhatsApp profile picture'],
+  ['resize-image-1000x1000', '1000 x 1000 Image Resizer', 1000, 1000, 'a 1000 by 1000 pixel image'],
+  ['resize-image-1024x576', '1024 x 576 Image Resizer', 1024, 576, 'a 1024 by 576 pixel image'],
+  ['resize-image-1920x1080', '1920 x 1080 Image Resizer', 1920, 1080, 'a full HD 1920 by 1080 image'],
 ];
 const presetTools: Tool[] = presets.map(([slug, name, w, h, label]) => ({
   slug,
