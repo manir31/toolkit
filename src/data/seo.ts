@@ -470,12 +470,30 @@ export const seo: Record<string, Seo> = {
   'resize-image-1000x1000': {
     title: 'Resize Image to 1000 x 1000 Pixels',
     description: 'Resize any picture to exactly 1000 by 1000 pixels. Crop or fit, free and private.',
-    about: ['A 1000 by 1000 pixel square is a common size for product photos and marketplaces. Choose crop to fill the square, or fit to keep the whole picture with padding.'],
+    about: [
+      'A 1000 by 1000 pixel square is a common size for product photos, marketplace listings and square posts. Drop one picture or many and each one comes out at exactly 1000 by 1000.',
+      '**If your picture is not square,** choose Fill the whole space and crop the edges to cut it to a square, or Fit the whole picture to keep all of it and fill the sides with a colour or a blurred copy. Pick which part to keep when you crop: the middle, the top or left, or the bottom or right.',
+      '**Example.** A 4000 by 3000 photo is cut to a 3000 by 3000 square and shrunk to 1000 by 1000. A small 600 by 600 picture is made bigger, which can look soft, so start from the largest original you have.',
+    ],
+    faq: [
+      { q: 'How do I make an image exactly 1000 x 1000 pixels?', a: 'Drop the picture on the box, choose crop or fit, and download. The result is always 1000 by 1000 pixels.' },
+      { q: 'Does the picture get squashed?', a: 'No. It is cropped or fitted, never stretched, so people and objects keep their shape.' },
+      { q: 'Which file type should I save?', a: 'JPG is smallest for photos. Choose PNG for logos and drawings with sharp edges, or WebP for a small file that most sites accept.' },
+    ],
   },
   'resize-image-1024x576': {
     title: 'Resize Image to 1024 x 576 Pixels',
     description: 'Resize any picture to 1024 by 576 pixels, a 16 by 9 shape. Free and private.',
-    about: ['1024 by 576 is a 16 by 9 shape that fits video thumbnails, slides and wide banners. Crop to fill the shape, or fit to keep the whole picture.'],
+    about: [
+      '1024 by 576 pixels is a 16 by 9 shape, the same shape as a video screen. It suits video thumbnails, slide pictures and wide blog headers. Drop one picture or many and each one comes out at exactly 1024 by 576.',
+      '**If the shape is different,** crop the edges to fill the frame, or fit the whole picture and fill the rest with a colour or a blurred copy of it.',
+      '**Looking for a YouTube banner size?** YouTube asks for 2560 by 1440 pixels for a channel banner, so 1024 by 576 is too small for it. Use the YouTube Banner Resizer on Pebblebox for that.',
+    ],
+    faq: [
+      { q: 'What is 1024 x 576 in aspect ratio?', a: 'It is 16 by 9, the shape of most video screens and the same shape as 1280 by 720 and 1920 by 1080.' },
+      { q: 'Can I use 1024 x 576 for a YouTube thumbnail?', a: 'It has the right shape, but YouTube recommends 1280 by 720. Use the YouTube Thumbnail Resizer for that size.' },
+      { q: 'Are my pictures uploaded?', a: 'No. They are resized on your device.' },
+    ],
   },
   'resize-image-1920x1080': {
     title: 'Resize Image to 1920 x 1080 (Full HD)',
@@ -942,6 +960,98 @@ export const seo: Record<string, Seo> = {
       { q: 'How do I extract pages 3 to 7 from a PDF?', a: 'Open Pages, choose Select pages and type 3-7. With Merge the picked pages in one PDF file ticked, you get one PDF with pages 3, 4, 5, 6 and 7.' },
       { q: 'Can I make each page its own file?', a: 'Yes. Open the Pages tab and choose Extract all pages. Every page becomes its own PDF, saved together in one ZIP.' },
       { q: 'Is the original changed?', a: 'No. Your file stays as it was and the split files are new.' },
+    ],
+  },
+
+  'resize-image-512x512': {
+    title: 'Resize Image to 512 x 512 Pixels (Free)',
+    description: 'Resize any picture to exactly 512 by 512 pixels for app icons, Discord server icons and stickers. Crop or fit, free, and nothing is uploaded.',
+    about: [
+      'Drop a picture and get it back at exactly 512 by 512 pixels. Crop the edges to fill the square, or fit the whole picture and fill the rest with a colour or a blurred copy.',
+      '**Where 512 x 512 is used.** The Google Play app icon is a 512 by 512 pixel PNG. Telegram stickers use 512 pixels on the long side. Discord suggests 512 by 512 for server icons. It is also the native size of many AI image models such as Stable Diffusion 1.5.',
+      '**Example.** A 1200 by 800 photo is cut to an 800 by 800 square from the middle and shrunk to 512 by 512. Choose Save as PNG when the result is an icon or sticker, so the edges stay clean.',
+    ],
+    faq: [
+      { q: 'How do I resize an image to 512x512?', a: 'Drop the picture, choose crop or fit, pick PNG or JPG, and download. The result is always 512 by 512 pixels.' },
+      { q: 'What file type does the Google Play icon need?', a: 'A PNG. Choose PNG under Save as, and check the file stays within the store limits shown in its console.' },
+      { q: 'Will it keep a transparent background?', a: 'With PNG or WebP and the Fit option, the empty area is filled with the fill colour you choose. Pick the colour you want behind the picture.' },
+    ],
+  },
+  'resize-image-256x256': {
+    title: 'Resize Image to 256 x 256 Pixels (Free)',
+    description: 'Resize any picture to exactly 256 by 256 pixels for avatars, small icons and game sprites. Crop or fit, free, and nothing is uploaded.',
+    about: [
+      'Drop a picture and it comes back at exactly 256 by 256 pixels. Crop to fill the square, or fit the whole picture on a colour or a blurred copy of itself.',
+      '**Where 256 x 256 is used.** Profile avatars on forums and apps, small app and desktop icons (the largest size inside a Windows icon file is 256 by 256), and game textures and sprites.',
+      '**Example.** A wide 1600 by 900 photo of a face can be cropped with the Middle option to a square and then shrunk to 256 by 256, which also makes the file small enough to upload as an avatar.',
+    ],
+    faq: [
+      { q: 'How do I resize a picture to 256x256?', a: 'Drop it on the box, choose crop or fit, and download. The size is always 256 by 256 pixels.' },
+      { q: 'Does the picture get squashed?', a: 'No. It is cropped or fitted, never stretched.' },
+      { q: 'Can I make a Windows icon from it?', a: 'Resize here, then use Image to ICO on Pebblebox to turn the square picture into an .ico file.' },
+    ],
+  },
+  'resize-image-300x300': {
+    title: 'Resize Image to 300 x 300 Pixels (Free)',
+    description: 'Resize any picture to exactly 300 by 300 pixels for profile photos and thumbnails. Crop or fit, free, and nothing is uploaded.',
+    about: [
+      'Drop a picture and get it at exactly 300 by 300 pixels. Crop the edges to fill the square, or fit the whole picture and fill the rest with a colour or a blurred copy.',
+      '**Where 300 x 300 is used.** Profile photos and avatars, small product thumbnails, blog author pictures and email signature photos.',
+      '**Example.** A 3000 by 2000 portrait is cropped from the middle to a 2000 by 2000 square and shrunk to 300 by 300, which is a small file that loads fast. Pick WebP or JPG to keep it small.',
+    ],
+    faq: [
+      { q: 'How do I make an image 300x300 pixels?', a: 'Drop the picture, choose crop or fit, and download. The result is always 300 by 300.' },
+      { q: 'Why does a small picture look blurry at 300 x 300?', a: 'If your original is smaller than 300 pixels, it has to be enlarged and loses sharpness. Start from a larger picture when you can.' },
+      { q: 'Can I resize many pictures at once?', a: 'Yes. Drop them all, and download them one by one or together as a ZIP.' },
+    ],
+  },
+  'youtube-banner-resizer': {
+    title: 'YouTube Banner Resizer (2560 x 1440)',
+    description: 'Resize a picture to the YouTube channel banner size, 2560 by 1440 pixels. Crop or fit, free, and nothing is uploaded.',
+    about: [
+      'YouTube asks for a channel banner of 2560 by 1440 pixels. Drop your picture and it comes back at exactly that size, cropped to fill the frame or fitted on a colour or blurred copy.',
+      '**Keep the important part in the middle.** YouTube shows a different amount of the banner on phones, tablets, computers and TVs. The part that is visible on every device is a strip of about 1546 by 423 pixels in the centre, so put your logo and channel name there.',
+      '**Example.** A 1920 by 1080 photo is cropped to the 16 by 9 shape of the banner and enlarged to 2560 by 1440. For best quality start from a picture at least as large as the banner.',
+      'YouTube accepts banner files up to 6 MB. If yours is bigger, save as JPG or run it through the Image Compressor.',
+    ],
+    faq: [
+      { q: 'What size is a YouTube banner?', a: '2560 by 1440 pixels, with the safe area for text and logos at 1546 by 423 pixels in the centre.' },
+      { q: 'Is 1024 x 576 a good YouTube banner size?', a: 'No. It has the right shape but is too small. YouTube asks for 2560 by 1440.' },
+      { q: 'Which file type should I use?', a: 'JPG for photos and PNG for logos and flat colours. The file must be 6 MB or less.' },
+    ],
+  },
+
+  'csv-to-pdf': {
+    title: 'CSV to PDF Converter: Turn a Table Into a PDF',
+    description: 'Convert a CSV file or pasted data into a clean table PDF. Header row repeats on every page, wide tables turn sideways. Free, and nothing is uploaded.',
+    about: [
+      'Drop a CSV file, or paste your rows, and press Make PDF. You get a table with a shaded header, columns sized to their content, and long cells wrapped onto more lines. A long table continues on the next pages and the header row is repeated at the top of each one.',
+      '**Example.** Paste Item, Quantity and Price rows from a spreadsheet and send the PDF to a customer as a price list. The separator is found for you, so semicolon and tab files from Excel work too.',
+      '**Wide tables.** With Auto, a table of more than five columns turns the page sideways. You can also choose the page size, the text size and whether to shade every other row.',
+      '**Limits.** The PDF uses a standard font, so only Latin letters are drawn and other characters show as a question mark. Very wide tables with many columns get small text, so lower the text size or split the columns across files. The data is read on your device and never uploaded.',
+    ],
+    faq: [
+      { q: 'How do I convert a CSV file to PDF?', a: 'Drop the file on the box, check the page size and direction, and press Make PDF.' },
+      { q: 'How do I turn an Excel sheet into a PDF table?', a: 'In Excel choose Save as and pick CSV, then drop that file here. You can also copy the cells and paste them into the box.' },
+      { q: 'Does the header row repeat on every page?', a: 'Yes, when First row is a header is ticked. The header is bold and shaded.' },
+      { q: 'Why does my file show the wrong columns?', a: 'The separator may have been guessed wrong. Choose comma, semicolon, tab or pipe yourself in the Separator list.' },
+      { q: 'Can I convert a CSV to a different format instead?', a: 'Yes. Pebblebox also has CSV to JSON, CSV to HTML Table and CSV to XML.' },
+    ],
+  },
+  'svg-to-pdf': {
+    title: 'SVG to PDF Converter: Convert SVG Files Free',
+    description: 'Convert SVG drawings and logos to PDF in your browser. One page for each file, in the order you choose. Free, and nothing is uploaded.',
+    about: [
+      'Drop one or more SVG files and each becomes a page in a PDF. Choose A4, US Letter, or Same as the picture to give every page the exact shape of its drawing.',
+      '**Example.** Drop a logo.svg and a poster.svg, put them in order, pick Same as the picture, and download a two page PDF you can send to a printer or a client.',
+      '**How it is made.** Each SVG is drawn at high resolution (about 2000 pixels on the long side) and placed on the page as a picture. It looks sharp on screen and in print, but the lines are not kept as editable vector shapes and text inside the drawing cannot be selected. If you need true vector output, print the SVG to PDF from a vector editor such as Inkscape.',
+      'SVG files that load outside pictures or fonts from the web may show gaps, because the drawing is made on your device without those files.',
+    ],
+    faq: [
+      { q: 'How do I convert an SVG to PDF?', a: 'Drop the SVG on the box, check the page size, and press Download PDF.' },
+      { q: 'Does the PDF stay vector?', a: 'No. The drawing is placed as a high resolution picture. It is sharp for most uses, but the shapes cannot be edited.' },
+      { q: 'Can I put several SVGs in one PDF?', a: 'Yes. Each file becomes a page, and you can drag the pages into order.' },
+      { q: 'Is my file uploaded?', a: 'No. The conversion happens on your device.' },
     ],
   },
 };
