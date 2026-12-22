@@ -212,4 +212,9 @@ export const aliasDefs: [string, string, string, string, string?][] = [
   ['edit-photo-online', 'Edit Photo Online', 'Edit a photo online without uploading it anywhere.', 'photo-editor'],
   ['photo-cropper', 'Photo Cropper', 'Crop a photo to the part you want.', 'image-cropper'],
   ['pictures-cropper', 'Pictures Cropper', 'Crop pictures to a size or shape.', 'image-cropper'],
+  // Queries seen in Search Console, Dec 22
+  ['credit-usage-calculator', 'Credit Usage Calculator', 'See what share of your credit limit you are using.', 'credit-utilization-calculator'],
+  ['credit-card-utilization-calculator', 'Credit Card Utilization Calculator', 'Work out your credit card utilization from your balances and limits.', 'credit-utilization-calculator'],
+  ['image-to-pixel-art', 'Image to Pixel Art', 'Turn any image into pixel art with a size and colour palette you choose.', 'photo-to-pixel-art'],
+  ['image-to-emoji', 'Image to Emoji Maker', 'Turn a picture into an emoji sized image.', 'emoji-maker'],
 ];

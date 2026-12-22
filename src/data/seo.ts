@@ -465,4 +465,60 @@ export const seo: Record<string, Seo> = {
     description: 'Resize any picture to 1920 by 1080 pixels for full HD screens. Free and private.',
     about: ['1920 by 1080 is the full HD size used for screens, slides and video frames. Crop or fit your picture to it and download.'],
   },
+
+  // Round 3: queries seen in Search Console, Dec 22
+  'credit-utilization-calculator': {
+    title: 'Credit Utilization Calculator: Check Your Ratio',
+    description: 'Calculate your credit utilization ratio from your balances and limits. See each card and your total, and what to pay down to reach 30 percent or 10 percent.',
+    about: ['Credit utilization is the share of your available credit that you are using. Add up your card balances, divide by your total limits, and multiply by 100. For example, $1,500 owed on $5,000 of limits is 30 percent.', 'Many lenders and scoring guides suggest keeping utilization under 30 percent, and lower is usually better for your score. Utilization is one part of a credit score, along with payment history and the age of your accounts. This calculator is an estimate for planning, not credit advice, and your real score comes from the credit bureaus.', 'Enter each card, check the per card and total ratio, and see how much to pay down to reach a target. Nothing you type is uploaded.'],
+    faq: [{ q: 'What is a good credit utilization ratio?', a: 'Under 30 percent is a common rule of thumb, and under 10 percent is often seen among people with the highest scores. There is no single number that every scoring model uses.' }, { q: 'Is utilization calculated per card or in total?', a: 'Both can matter. Scoring models usually look at your total across cards and also at each card, so one card near its limit can hurt even when your total is low.' }, { q: 'How do I lower my credit utilization?', a: 'Pay balances down before the statement date, ask for a higher limit, or spread spending across cards. Closing an old card can raise your ratio, because it removes available credit.' }],
+  },
+  'credit-usage-calculator': {
+    title: 'Credit Usage Calculator (Utilization Ratio)',
+    description: 'See the share of your credit limit you are using, per card and in total. Free and private.',
+    about: ['Enter your balances and limits to see your usage ratio. Under 30 percent is a common target.'],
+  },
+  'credit-card-utilization-calculator': {
+    title: 'Credit Card Utilization Calculator',
+    description: 'Work out your credit card utilization from your balances and limits, per card and in total. Free and private.',
+    about: ['Type each card balance and limit. The ratio updates right away, and you can see how much to pay down to reach a target.'],
+  },
+  'baby-age-calculator': {
+    title: 'Baby Age Calculator: Age in Weeks and Months',
+    description: 'Calculate your baby age in days, weeks and months from the birth date. Free baby age calculator.',
+    about: ['Babies are counted in weeks at first and in months later. Enter the birth date and see the exact age in days, weeks, months and years, so you can follow milestones, checkups and vaccine dates.', 'If the baby was born early, doctors may use a corrected age that counts from the due date instead. Ask your child doctor which age to use. This tool gives the plain calendar age.'],
+    faq: [{ q: 'How do I work out my baby age in weeks?', a: 'Enter the birth date. The calculator counts the days since birth and divides them into weeks and months for you.' }],
+  },
+  'syllable-counter': {
+    title: 'Syllable Counter: Count Syllables in Words',
+    description: 'Count the syllables in a word, a line or a whole text. Free syllable counter for poems, haiku and lyrics.',
+    about: ['Type or paste your words and see the syllables counted for each word and in total. It is handy for haiku, poetry, songs and reading practice.', 'English has many odd spellings, so any counter can be wrong on some words. Check unusual words by saying them aloud.'],
+    faq: [{ q: 'How do I count syllables in a word?', a: 'Say the word slowly and count the beats, or count the vowel sounds. The tool does this for you and shows the count per word.' }],
+  },
+  'text-to-favicon-generator': {
+    title: 'Favicon Generator from Text or Emoji',
+    description: 'Make a favicon from text or an emoji. Pick colours and download PNG and ICO files for your website. Free.',
+    about: ['A favicon is the small icon shown in browser tabs. Type one or two letters or an emoji, pick the background and text colours, and download the files.', 'Use one or two letters for the clearest result, because favicons are shown very small.'],
+  },
+  'photo-to-pixel-art': {
+    title: 'Image to Pixel Art Converter',
+    description: 'Turn any image into pixel art online. Choose the pixel size and colour palette. Free, nothing uploaded.',
+    about: ['Drop a picture and choose how big the pixels are. Fewer, bigger pixels give a chunky retro look. You can also limit the number of colours for a game console style.', 'Download the result as a PNG. Pictures with a clear subject and simple background look best.'],
+    faq: [{ q: 'How do I convert an image to pixel art?', a: 'Drop the picture, raise the pixel size until it looks the way you want, optionally reduce the colours, and download it.' }],
+  },
+  'image-to-pixel-art': {
+    title: 'Image to Pixel Art Converter',
+    description: 'Turn any image into pixel art online. Choose pixel size and colours. Free and private.',
+    about: ['Drop a picture, set the pixel size and download your pixel art.'],
+  },
+  'emoji-maker': {
+    title: 'Image to Emoji Maker: Make Custom Emoji',
+    description: 'Turn a picture into a custom emoji sized image for Slack, Discord and chats. Free and private.',
+    about: ['Drop a picture, crop it to a square and download it at emoji size. Slack, Discord and most chat apps ask for small square images under a size limit.', 'Pictures with one clear subject work best, because emoji are shown very small.'],
+  },
+  'image-to-emoji': {
+    title: 'Image to Emoji Maker',
+    description: 'Turn a picture into a custom emoji sized image. Free and private.',
+    about: ['Drop a picture, crop it square and download it at emoji size.'],
+  },
 };

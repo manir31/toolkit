@@ -1,6 +1,7 @@
 ---
-title: "How to combine JPG pictures into one PDF"
-description: "Turn several JPG photos into a single PDF, in the order you want, without installing anything."
+title: "How to combine JPG pictures into one PDF (free, no upload)"
+description: "Combine several JPG photos or pictures into one PDF in the order you want, on a phone or computer, without installing anything or uploading your files."
+updated: 2026-12-22
 date: 2026-12-05
 tool: jpg-to-pdf
 image: "/blog/how-to-combine-jpg-to-pdf.svg"
@@ -24,9 +25,23 @@ You have a few photos of a form, a receipt or notes, and you need to send them a
 * If the PDF has to be small enough to email, shrink the pictures first with the [Image Compressor](/tools/image-compressor/), or shrink the finished PDF with [Compress PDF](/tools/compress-pdf/).
 * Need to add more pages later? Make a second PDF and join them with [Merge PDF](/tools/merge-pdf/).
 
+## Combine JPGs into one PDF on your phone
+
+The steps are the same on an iPhone, iPad or Android phone. Open the page in your browser, tap the box, and choose photos from your gallery or take new ones. Pick the order, tap download, and the PDF is saved to your files. There is no app to install.
+
 ## Works for PNG too
 
 The same tool takes PNG and other common picture types, so you can mix screenshots and photos in one document.
+
+## Common questions
+
+**How do I merge JPG files into one PDF?** Open the JPG to PDF tool, add all the pictures, put them in order and download. Each picture becomes one page.
+
+**How do I combine multiple pictures into one PDF without losing quality?** Choose "Same as the picture" for the page size, and leave the quality on its highest setting. The pictures are placed as they are, not shrunk.
+
+**How many pictures can I add?** There is no fixed limit. Very large photos use more memory, so on an older phone add them in smaller batches and join the PDFs with Merge PDF.
+
+**Can I put pictures and a PDF together?** Make the picture PDF first, then use [Merge PDF](/tools/merge-pdf/) to join it with your other PDF.
 
 ## Your files stay with you
 
