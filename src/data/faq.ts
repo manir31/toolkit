@@ -1,6 +1,7 @@
 // Questions and answers shown at the bottom of every tool page, and sent to search engines as FAQ data.
 // Every tool gets a base set made from its own name, description and steps. A few popular tools add questions of their own below.
 import type { Tool } from './tools';
+import { seo } from './seo';
 
 export type Faq = { q: string; a: string };
 
@@ -127,6 +128,7 @@ export function faqFor(tool: Tool, categoryName: string): Faq[] {
   }
 
   list.push(...(extra[tool.slug] ?? extra[tool.variantOf ?? ''] ?? extra[tool.ui ?? ''] ?? []));
+  list.push(...(seo[tool.slug]?.faq ?? []));
 
   list.push({
     q: `Is ${name} free to use?`,

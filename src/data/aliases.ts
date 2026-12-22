@@ -179,4 +179,15 @@ export const aliasDefs: [string, string, string, string, string?][] = [
   ['circle-profile-picture', 'Circle Profile Picture', 'Cut any photo into a clean circle for your social profile.', 'circle-crop', 'social'],
   ['instagram-grid-maker', 'Instagram Grid Maker', 'Split one picture into tiles for a seamless Instagram profile grid.', 'instagram-grid-splitter', 'social'],
   ['instagram-carousel-maker', 'Instagram Carousel Maker', 'Cut a wide picture into swipeable carousel slides.', 'instagram-carousel-splitter', 'social'],
+  // Search phrases from the Dec 22 keyword research
+  ['reverse-text', 'Reverse Text Generator', 'Flip your text backwards, or reverse the words or lines.', 'text-reverse'],
+  ['shuffle-letters', 'Shuffle Letters', 'Mix up the letters in each word of your text.', 'word-scrambler'],
+  ['word-shuffle', 'Word Shuffle', 'Shuffle words into a random order.', 'word-scrambler'],
+  ['scramble-words', 'Scramble Words', 'Scramble the letters of words for puzzles and games.', 'word-scrambler'],
+  ['morse-code-to-text', 'Morse Code to Text', 'Translate Morse code dots and dashes into plain text.', 'morse-code'],
+  ['duplicate-word-checker', 'Duplicate Word Checker', 'Check your writing for repeated words and see how often each appears.', 'duplicate-word-finder'],
+  ['titlecase-converter', 'Titlecase Converter', 'Change a title or heading to title case in one click.', 'title-case-converter'],
+  ['strike-text-generator', 'Strike Text Generator', 'Draw a line through text so it pastes anywhere.', 'strikethrough-text-generator'],
+  ['grayscale-converter', 'Grayscale Converter', 'Turn a colour picture into black and white.', 'grayscale-image'],
+  ['image-to-square', 'Image to Square', 'Make any picture square with padding or a crop.', 'make-square-image'],
 ];
