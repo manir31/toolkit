@@ -1,43 +1,67 @@
 ---
-title: "How to check word count on Google Docs"
-description: "Two quick ways to see your word count in Google Docs, plus a private way to count any text."
+title: "How to check word count on Google Docs (computer and phone)"
+description: "See the word count in Google Docs with the menu, a shortcut or your phone. Count a selection, a live count while typing, and what to do about footnotes."
 date: 2026-12-05
+updated: 2026-12-22
 tool: word-counter
 image: "/blog/how-to-check-word-count-on-google-docs.svg"
 tags: ["word count", "google docs"]
 ---
 
-Teachers, editors and clients often set a word limit. Google Docs has a word counter built in, and it is easy to miss. Here is how to find it, and what to do when you want more than a number.
+Teachers, editors and clients often set a word limit. Google Docs has a word counter built in, and it is easy to miss. This guide shows every way to count words in Google Docs, on a computer and on a phone, and what to do when you need more than a number.
 
-## Open the word count in Google Docs
+## Quick answer
 
-**With the menu**
+Open your document and press **Ctrl + Shift + C** on Windows or Chromebook, or **Command + Shift + C** on a Mac. The word count box opens with your totals.
+
+## Open the word count in Google Docs on a computer
 
 1. Open your document.
 2. Click **Tools** in the menu bar.
 3. Click **Word count**.
 
-**With a shortcut**
+The box shows pages, words, characters with spaces and characters without spaces. Tick **Display word count while typing** and a small live counter stays in the corner of the page while you write. Click it to open the full box again.
 
-* On Windows or Chromebook, press Ctrl + Shift + C.
-* On a Mac, press Command + Shift + C.
+## Check the word count in Google Docs on your phone
 
-The box shows pages, words, characters with spaces and characters without spaces. Tick **Display word count while typing** to keep a live count in the corner.
+In the Google Docs app on Android, iPhone or iPad:
 
-## Count only part of the text
+1. Open the document.
+2. Tap the three dots menu at the top.
+3. Tap **Word count**.
 
-Select the paragraph first, then open Word count. The box shows the figures for the selection, which is useful when a limit excludes the bibliography.
+If you cannot find it, update the app and try again. The mobile box shows the same figures as the computer version.
 
-## Use a separate counter
+## Count the words in only part of a document
 
-Sometimes you want to check text that is not in Google Docs, such as an email, a caption or a form answer. Paste it into the [Word Counter](/tools/word-counter/) to see words, characters and reading time right away. For text with a strict limit, the [Character Counter](/tools/character-counter/) is handy too.
+Select the paragraph or section first, then open Word count. The box shows the figures for the selection and the whole document side by side. This is useful when a limit leaves out the title, the bibliography or a quote.
 
-## Why counts can differ
+## How to see characters, not only words
 
-Different programs split words in slightly different ways, for example around numbers, symbols and links. If a limit is strict, count with the same program the reader will use, and leave a small margin.
+The same box shows characters with spaces and without spaces. Use characters with spaces for limits on forms, captions and social posts. The [Character Counter](/tools/character-counter/) is faster for short text, because it updates as you type.
 
-## Your text stays private
+## Does Google Docs count footnotes, headers and footers?
 
-The Word Counter works in your browser. What you paste is not uploaded or saved.
+The word count box is built for the main text of the page. If your limit includes footnotes, headers or footers, do not rely on the box alone. Copy that text into the [Word Counter](/tools/word-counter/), count it, and add the two numbers. Always check whether your teacher or publisher wants those parts counted.
+
+## Count words when the text is not in Google Docs
+
+Sometimes you want to check text that is not in a document, such as an email, a caption, a cover letter or a form answer. Paste it into the [Word Counter](/tools/word-counter/) to see words, characters, sentences and reading time right away. Your text is not uploaded, because the counting happens in your browser.
+
+If you are writing an essay, the [Essay Word Counter](/blog/essay-word-counter/) guide explains how teachers usually count and what to leave out.
+
+## Why word counts can differ between programs
+
+Different programs split words in slightly different ways, for example around numbers, symbols, hyphens and links. A document can show 1,002 words in one program and 998 in another. If a limit is strict, count with the same program the reader will use, and leave a small margin of a few words.
+
+## Common questions
+
+**How do I count words in Google Docs without the menu?** Use the shortcut, Ctrl + Shift + C on Windows or Command + Shift + C on a Mac.
+
+**Why does the word count button do nothing?** Click inside the document first, so the page has focus, then press the shortcut. Some browser extensions also take over the same keys, so try the Tools menu.
+
+**Can I show the count all the time?** Yes. Open Tools, then Word count, and tick Display word count while typing.
+
+**Is there a word counter I can use for any text?** Yes, the [Word Counter](/tools/word-counter/) on Pebblebox works for any text and keeps it on your device.
 
 [Open the Word Counter](/tools/word-counter/) and paste your text.

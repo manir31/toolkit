@@ -3,6 +3,7 @@
 // Icons are names from https://lucide.dev/icons
 
 import { aliasDefs } from './aliases';
+import { quickTextTools } from './quick-text';
 
 export type Category = { slug: string; name: string; blurb: string; icon: string };
 
@@ -8443,7 +8444,7 @@ const aliasTools: Tool[] = aliasDefs.map(([slug, name, description, parent, cate
   return { ...p, slug, name, description, category: category ?? p.category, popular: false, variantOf: p.variantOf ?? parent, ui: p.ui ?? parent };
 });
 
-export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools, ...aliasTools];
+export const tools: Tool[] = [...baseTools, ...converterTools, ...presetTools, ...aliasTools, ...quickTextTools];
 
 export const readyTools = tools.filter((t) => t.status === 'ready');
 export const categoryOf = (slug: string) => categories.find((c) => c.slug === slug)!;

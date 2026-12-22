@@ -1,0 +1,225 @@
+---
+// One screen for several small text tools. The page address picks which one runs (see src/data/quick-text.ts).
+// Each control carries data-for with the slugs that show it.
+import Icon from '../components/Icon.astro';
+---
+
+<div class="field-grid" id="qt-options">
+  <label class="field check" data-for="punctuation-remover"><input id="keep-apos" type="checkbox" checked /> Keep apostrophes and hyphens inside words</label>
+  <label class="field check" data-for="punctuation-remover"><input id="keep-end" type="checkbox" /> Keep . ! and ? at the end of sentences</label>
+
+  <label class="field" data-for="remove-words">Words to remove (separate with commas or spaces)
+    <input id="words" class="input" type="text" placeholder="very, really, just" />
+  </label>
+  <label class="field check" data-for="remove-words"><input id="match-case" type="checkbox" /> Match upper and lower case exactly</label>
+
+  <label class="field" data-for="add-quotes-to-text">Quote style
+    <select id="qstyle" class="select">
+      <option value='"|"'>"straight double"</option>
+      <option value="'|'">'straight single'</option>
+      <option value="“|”">“curly double”</option>
+      <option value="‘|’">‘curly single’</option>
+      <option value="«|»">«angle»</option>
+      <option value="`|`">`backtick`</option>
+    </select>
+  </label>
+  <label class="field" data-for="add-quotes-to-text">Put quotes around
+    <select id="qscope" class="select">
+      <option value="line">Each line</option>
+      <option value="word">Each word</option>
+      <option value="all">The whole text</option>
+    </select>
+  </label>
+  <label class="field" data-for="add-quotes-to-text">Join lines with
+    <select id="qjoin" class="select">
+      <option value="\n">Keep separate lines</option>
+      <option value=",">Comma</option>
+      <option value=", ">Comma and space</option>
+    </select>
+  </label>
+
+  <label class="field" data-for="column-to-comma">Separator
+    <select id="csep" class="select">
+      <option value=",">Comma</option>
+      <option value=", ">Comma and space</option>
+      <option value=";">Semicolon</option>
+      <option value="|">Pipe</option>
+      <option value="\t">Tab</option>
+      <option value=" ">Space</option>
+    </select>
+  </label>
+  <label class="field" data-for="column-to-comma">Wrap each item in
+    <select id="cwrap" class="select">
+      <option value="">Nothing</option>
+      <option value='"'>Double quotes</option>
+      <option value="'">Single quotes</option>
+    </select>
+  </label>
+  <label class="field check" data-for="column-to-comma"><input id="cdedupe" type="checkbox" /> Remove repeated items</label>
+
+  <label class="field" data-for="double-space-generator">Add extra space
+    <select id="dsmode" class="select">
+      <option value="lines">Between lines (blank line after each)</option>
+      <option value="words">Between words (two spaces)</option>
+      <option value="after">After each sentence</option>
+      <option value="letters">Between letters</option>
+    </select>
+  </label>
+
+  <label class="field" data-for="sort-paragraphs">Order
+    <select id="porder" class="select">
+      <option value="az">A to Z</option>
+      <option value="za">Z to A</option>
+      <option value="short">Shortest first</option>
+      <option value="long">Longest first</option>
+    </select>
+  </label>
+
+  <label class="field" data-for="multiply-words">Times
+    <input id="times" class="input" type="number" min="1" max="100" value="3" />
+  </label>
+  <label class="field" data-for="multiply-words">Repeat
+    <select id="mscope" class="select">
+      <option value="word">Each word in place (hi hi hi there there there)</option>
+      <option value="all">The whole text</option>
+      <option value="line">Each line</option>
+    </select>
+  </label>
+
+  <label class="field" data-for="discord-text-formatter">Style
+    <select id="dstyle" class="select">
+      <option value="bold">Bold</option>
+      <option value="italic">Italic</option>
+      <option value="bolditalic">Bold italic</option>
+      <option value="underline">Underline</option>
+      <option value="strike">Strikethrough</option>
+      <option value="spoiler">Spoiler</option>
+      <option value="code">Inline code</option>
+      <option value="block">Code block</option>
+      <option value="quote">Quote</option>
+      <option value="h1">Big heading</option>
+      <option value="h2">Medium heading</option>
+      <option value="h3">Small heading</option>
+      <option value="sub">Small grey text</option>
+    </select>
+  </label>
+  <label class="field check" data-for="discord-text-formatter"><input id="dline" type="checkbox" checked /> Format each line on its own</label>
+
+  <label class="field" data-for="linkedin-text-formatter">Style
+    <select id="lstyle" class="select">
+      <option value="bold">Bold</option>
+      <option value="italic">Italic</option>
+      <option value="bolditalic">Bold italic</option>
+      <option value="mono">Monospace</option>
+    </select>
+  </label>
+  <label class="field" data-for="linkedin-text-formatter">Start each line with
+    <select id="lbullet" class="select">
+      <option value="">Nothing</option>
+      <option value="• ">Bullet</option>
+      <option value="→ ">Arrow</option>
+      <option value="✅ ">Check mark</option>
+      <option value="1. ">Numbers</option>
+    </select>
+  </label>
+
+  <label class="field" data-for="add-symbols-to-text">Symbol or emoji
+    <input id="symbol" class="input" type="text" value="★" maxlength="12" />
+  </label>
+  <label class="field" data-for="add-symbols-to-text">Where
+    <select id="spos" class="select">
+      <option value="between">Between words</option>
+      <option value="start">Start of each line</option>
+      <option value="end">End of each line</option>
+      <option value="both">Both ends of each line</option>
+      <option value="after">After every word</option>
+    </select>
+  </label>
+
+  <label class="field" data-for="decimal-to-text">Direction
+    <select id="ddir" class="select">
+      <option value="decode">Decimal numbers to text</option>
+      <option value="encode">Text to decimal numbers</option>
+    </select>
+  </label>
+</div>
+<div class="split">
+  <div class="panel">
+    <div class="panel-head">
+      <label for="input">Your text</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="example">Example</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="clear"><Icon name="trash-2" size={16} />Clear</button>
+      </div>
+    </div>
+    <textarea id="input" class="textarea prose" placeholder="Type or paste here" spellcheck="false"></textarea>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <label for="output">Result</label>
+      <div class="panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="copy"><Icon name="copy" size={16} />Copy</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="download"><Icon name="download" size={16} />Download</button>
+      </div>
+    </div>
+    <textarea id="output" class="textarea prose" readonly placeholder="The result appears here"></textarea>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { clearStatus, copyText, downloadText, setStatus } from '../scripts/tool-utils';
+  import { quickTextModes } from '../data/quick-text';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const input = $<HTMLTextAreaElement>('input');
+  const output = $<HTMLTextAreaElement>('output');
+  const status = $('status');
+
+  const slug = location.pathname.split('/').filter(Boolean).pop() ?? '';
+  const mode = quickTextModes[slug];
+  const get = (id: string) => {
+    const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
+    if (!el) return '';
+    if (el instanceof HTMLInputElement && el.type === 'checkbox') return el.checked ? '1' : '';
+    return el.value.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  };
+
+  // Show only the controls that belong to this page.
+  document.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => {
+    el.hidden = el.dataset.for !== slug;
+  });
+  const opts = $('qt-options');
+  if (![...opts.children].some((c) => !(c as HTMLElement).hidden)) opts.hidden = true;
+
+  function update() {
+    if (!mode) return;
+    try {
+      output.value = mode.run(input.value, get);
+      clearStatus(status);
+    } catch (e) {
+      output.value = '';
+      setStatus(status, 'error', (e as Error).message || 'Something went wrong.');
+    }
+  }
+
+  input.addEventListener('input', update);
+  opts.addEventListener('input', update);
+  opts.addEventListener('change', update);
+  input.placeholder = mode?.placeholder ?? input.placeholder;
+  $('example').addEventListener('click', () => {
+    input.value = mode?.example ?? '';
+    update();
+  });
+  $('copy').addEventListener('click', () => copyText(output.value, status));
+  $('download').addEventListener('click', () => {
+    if (!output.value) return setStatus(status, 'error', 'There is nothing to download yet.');
+    downloadText(`${slug}.txt`, output.value);
+  });
+  $('clear').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>

@@ -10,6 +10,7 @@ import FormatConverter from '../../components/FormatConverter.astro';
 import ResizePreset from '../../components/ResizePreset.astro';
 import Faq from '../../components/Faq.astro';
 import { faqFor } from '../../data/faq';
+import { seo } from '../../data/seo';
 import { readyTools, categoryOf } from '../../data/tools';
 
 export function getStaticPaths() {
@@ -21,6 +22,8 @@ const cat = categoryOf(tool.category);
 const related = readyTools.filter((t) => t.category === tool.category && t.slug !== tool.slug && !t.variantOf).slice(0, 4);
 
 const faq = faqFor(tool, cat.name);
+const page = seo[tool.slug];
+const metaDescription = page?.description ?? `${tool.description} Free, private and runs in your browser.`;
 const site = (Astro.site ?? Astro.url).href.replace(/\/$/, '');
 const pageUrl = `${site}/tools/${tool.slug}/`;
 // Search engine data: what the page is, where it sits, and its questions.
@@ -30,7 +33,7 @@ const ld = [
     '@type': 'WebApplication',
     name: tool.name,
     url: pageUrl,
-    description: tool.description,
+    description: page?.description ?? tool.description,
     applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'Any',
     browserRequirements: 'Requires JavaScript',
@@ -61,8 +64,8 @@ const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="
 ---
 
 <Base
-  title={tool.name}
-  description={`${tool.description} Free, private and runs in your browser.`}
+  title={page?.title ?? tool.name}
+  description={metaDescription}
   currentCategory={cat.slug}
   currentTool={tool.slug}
 >
@@ -113,6 +116,15 @@ const hasImageInput = !tool.convert && !tool.preset && /type="file"[^>]*accept="
       </div>
     </section>
   </div>
+
+  {
+    page?.about && (
+      <section class="card about" aria-labelledby="about-title">
+        <h2 id="about-title">About {tool.name}</h2>
+        {page.about.map((p) => <p>{p}</p>)}
+      </section>
+    )
+  }
 
   <Faq items={faq} />
 
