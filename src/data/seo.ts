@@ -684,6 +684,13 @@ export const seo: Record<string, Seo> = {
     ],
   },
   'compound-interest': {
+    title: 'Compound Interest: See How Your Money Grows',
+    description: 'See how compound interest grows a starting amount and monthly deposits over the years, with a chart and a yearly table. Free and private.',
+    about: [
+      'Compound interest is interest earned on earlier interest. The longer the money stays in, the bigger that part gets. Change the years in the tool and watch the interest part of the chart grow faster than your deposits.',
+    ],
+  },
+  'compound-interest-calculator': {
     title: 'Compound Interest Calculator With Deposits',
     description: 'See how savings grow with compound interest. Add monthly deposits, choose daily, monthly or yearly compounding, and adjust for inflation. Free.',
     about: [
