@@ -3,7 +3,7 @@ import Icon from '../components/Icon.astro';
 ---
 
 <div class="dropzone" id="zone">
-  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose pictures" />
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif,.tif,.tiff" multiple aria-label="Choose pictures" />
   <Icon name="image-up" size={32} />
   <b>Drop pictures here, paste one, or tap to choose</b>
   <span class="muted">Each picture becomes one page. Nothing is uploaded.</span>
@@ -16,7 +16,7 @@ import Icon from '../components/Icon.astro';
         <span class="muted" id="summary"></span>
         <div class="grow">
           <button type="button" class="btn btn-secondary btn-sm" id="undo"><Icon name="undo-2" size={16} />Undo</button>
-          <label class="btn btn-secondary btn-sm file-btn"><Icon name="plus" size={16} />Add pictures<input type="file" class="dz-input" id="more" accept="image/*,.heic,.heif" multiple aria-label="Add more pictures" /></label>
+          <label class="btn btn-secondary btn-sm file-btn"><Icon name="plus" size={16} />Add pictures<input type="file" class="dz-input" id="more" accept="image/*,.heic,.heif,.tif,.tiff" multiple aria-label="Add more pictures" /></label>
         </div>
       </div>
       <span class="kbd-hint">Drag pages to reorder. Hover a page to turn, copy or delete it. Each page shows its real paper and margin.</span>
@@ -67,7 +67,7 @@ import Icon from '../components/Icon.astro';
 <script>
   import { PDFDocument, degrees } from 'pdf-lib';
   import { openSource, pagesOf, createPageGrid, previewPdf, showResults, pdfBlob, forgetThumbs, type Source, type PageRef } from '../scripts/pdf-workspace';
-  import { loadImage, drawToCanvas, canvasToBlob } from '../scripts/image-utils';
+  import { loadImage, drawToCanvas, canvasToBlob, expandTiffs } from '../scripts/image-utils';
   import { setupDropzone, setStatus, clearStatus, formatBytes } from '../scripts/tool-utils';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -186,6 +186,12 @@ import Icon from '../components/Icon.astro';
   async function add(files: File[]) {
     setStatus(status, 'info', 'Reading pictures...');
     const added: PageRef[] = [];
+    try {
+      files = await expandTiffs(files);
+    } catch (err) {
+      setStatus(status, 'error', (err as Error).message);
+      return;
+    }
     for (const f of files) {
       try {
         const s = await openSource(f, sources.length);
@@ -199,7 +205,7 @@ import Icon from '../components/Icon.astro';
     grid.insertAfter(null, added);
     if (added.length) clearStatus(status);
   }
-  const accept = (f: File) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name);
+  const accept = (f: File) => f.type.startsWith('image/') || /\.(heic|heif|tiff?)$/i.test(f.name);
   setupDropzone($('zone'), add, accept);
   $<HTMLInputElement>('more').addEventListener('change', (e) => {
     const inp = e.target as HTMLInputElement;

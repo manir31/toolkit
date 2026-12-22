@@ -846,4 +846,102 @@ export const seo: Record<string, Seo> = {
       { q: 'Why does my GIF not get any faster?', a: 'Its frames are already at the shortest time browsers play, 0.02 seconds.' },
     ],
   },
+
+  'tiff-to-pdf': {
+    title: 'TIFF to PDF Converter: Convert TIF and TIFF Free',
+    description: 'Convert TIFF and TIF files to PDF in your browser. A TIFF with many frames becomes one page for each frame. Free, and nothing is uploaded.',
+    about: [
+      'Drop one or more TIFF or TIF files (the tagged image file format) and each one becomes a PDF page. A scan saved as a TIFF with several frames gives one page per frame, so a 12 frame fax becomes a 12 page PDF.',
+      '**Example.** Drop scan1.tif and scan2.tif, drag the pages into the order you want, pick A4 or Letter, and press Download PDF. You can also mix TIFF files with JPG or PNG pictures in the same PDF.',
+      '**Private by design.** Browsers cannot open TIFF on their own, so a small decoder runs on your device to read the file. Nothing is sent to a server.',
+      'Very large TIFF scans (for example 600 dpi colour pages) need a lot of memory. If a file will not open, try a few pages at a time. Use the Picture quality setting to make the PDF smaller.',
+    ],
+    faq: [
+      { q: 'How do I convert a TIF or TIFF file to PDF?', a: 'Drop the file onto the box, check the page order, and press Download PDF. TIF and TIFF are the same format, only the file ending differs.' },
+      { q: 'Does it handle a TIFF with several pages?', a: 'Yes. Every frame in the file becomes its own page in the PDF, and you can reorder or delete pages before you download.' },
+      { q: 'Can I turn a PDF into a TIFF here?', a: 'Not yet. To get pictures of each page, use PDF to PNG or PDF to JPG on Pebblebox.' },
+      { q: 'Will the PDF look as sharp as the TIFF?', a: 'Pick Original in the Picture quality list to keep the full detail. The other choices make the file smaller but a little softer.' },
+      { q: 'Is it free and private?', a: 'Yes. It is free, there is no limit on files, and the files stay on your device.' },
+    ],
+  },
+  'heic-to-pdf': {
+    title: 'HEIC to PDF Converter: iPhone Photos to PDF',
+    description: 'Convert HEIC and HEIF photos from your iPhone to a PDF in your browser. Free, no app, and nothing is uploaded. Put many photos in one PDF.',
+    about: [
+      'Drop your HEIC photos, put them in order, and download one PDF with a page for each picture. It works for photos taken on an iPhone or iPad, and you can mix in JPG and PNG pictures.',
+      '**Example.** Ten photos of a signed lease, dropped here and sent as one PDF, take under a minute and keep the order you chose. Pick A4 or US Letter, or choose Same as the picture to give each page the size of its photo.',
+      '**No app and no upload.** The HEIC files are decoded on your device and the PDF is built there too, so your photos are never sent anywhere.',
+      'If the PDF is too big to email, set Picture quality to Smaller file, or run the result through Compress PDF.',
+    ],
+    faq: [
+      { q: 'How do I convert a HEIC photo to PDF?', a: 'Drop the photo on the box, press Download PDF. For several photos, drop them all, drag them into order first, and you get one PDF.' },
+      { q: 'Can I turn many HEIC photos into one PDF?', a: 'Yes. Each photo becomes one page, and you can drag pages to reorder, turn them or delete them before you download.' },
+      { q: 'Why do my iPhone photos end in HEIC?', a: 'It is the default iPhone photo format because the files are smaller. Many sites and printers do not accept it, which is why a PDF or JPG is often needed. You can change the camera format in Settings, Camera, Formats.' },
+      { q: 'Does it work on a phone?', a: 'Yes. Open this page in Safari or Chrome on your phone, tap the box and choose photos from your library.' },
+    ],
+  },
+  'delete-pdf-pages': {
+    title: 'Delete PDF Pages: Remove Pages From a PDF Free',
+    description: 'Delete pages from a PDF in your browser. Type the page numbers to remove, such as 2, 4 to 6, and download the new file. Free, and nothing is uploaded.',
+    about: [
+      'Drop a PDF, type the pages you want to remove, and press Delete and download. You get a new PDF with only the pages you kept. Your original file is not changed.',
+      '**Example.** To remove page 2 and pages 4 to 6, type 2, 4-6. The tool says how many pages were removed and how many are left.',
+      '**Want to see the pages first?** Use the PDF Page Organizer, which shows each page as a picture so you can pick the ones to drop. Use this page when you already know the page numbers.',
+      'You cannot delete every page. At least one page must stay. If your PDF has a password, take the password off first, then delete the pages.',
+    ],
+    faq: [
+      { q: 'How do I delete a page from a PDF?', a: 'Drop the PDF on the box, type the page number, such as 3, and press Delete and download.' },
+      { q: 'How do I delete several pages or a range?', a: 'Separate pages with commas and write ranges with a dash, for example 2, 5-8, 12. You can also write 10- to remove from page 10 to the end.' },
+      { q: 'Does it change the quality of the pages that stay?', a: 'No. The pages are copied as they are, so text and pictures keep their quality.' },
+      { q: 'Can I keep only one page and delete the rest?', a: 'It is quicker to use Split PDF, open Pages, choose Select pages and type the one you want to save as its own file.' },
+    ],
+  },
+  'text-to-pdf': {
+    title: 'Text to PDF Converter: Make a PDF From Text',
+    description: 'Turn typed or pasted text into a PDF. Pick A4 or Letter and a text size, then download. Free, in your browser, and nothing is uploaded.',
+    about: [
+      'Type or paste your text, choose the page size and text size, and press Make PDF. Long text flows onto as many pages as it needs, with lines wrapped to fit.',
+      '**Example.** Paste the text of a letter or notes, choose Letter and 12 pt, and you get a plain PDF you can email or print.',
+      '**What it does not do.** The PDF is plain text in one font. There is no bold, colour or pictures. It draws basic Latin letters, and any other character (such as Hindi, Chinese or emoji) shows as a question mark. For a styled document, write it in a word processor and save as PDF.',
+      'To go the other way and copy text out of a PDF, use PDF to Text.',
+    ],
+    faq: [
+      { q: 'How do I convert text to PDF?', a: 'Paste your text into the box, choose the page size, and press Make PDF. The file downloads at once.' },
+      { q: 'Can I convert a TXT file to PDF?', a: 'Open the TXT file in any editor, copy everything, and paste it here. The pasted text becomes the PDF.' },
+      { q: 'Why do some characters turn into question marks?', a: 'The PDF uses a standard font that has only Latin letters. Other scripts and emoji are not in it.' },
+      { q: 'How many pages can it make?', a: 'As many as your text needs. At 12 pt about 43 lines fit on an A4 page.' },
+    ],
+  },
+  'pdf-to-text': {
+    title: 'PDF to Text: Copy Text From a PDF Free',
+    description: 'Copy the text out of a PDF, or save it as a TXT file. Works in your browser, nothing is uploaded. Scanned PDFs with only pictures have no text to read.',
+    about: [
+      'Drop a PDF and the text from every page appears in the box. Edit it if you like, then press Copy text or Download .txt. Tick the box to add a line that marks where each page starts.',
+      '**Example.** A 20 page report becomes one block of text you can paste into an email, a document or a spreadsheet note.',
+      '**Scans.** If the PDF is a photo or scan, the pages are pictures of text and there is nothing to copy, so you will see a message that no text was found. This tool does not do OCR (turning a picture of text into text).',
+      '**Can you copy text from a PDF without a tool?** Often yes, by selecting it in a PDF viewer. This page is faster when you want all the text at once, or when the PDF will not let you select it cleanly.',
+    ],
+    faq: [
+      { q: 'How do I copy text from a PDF?', a: 'Drop the PDF on the box, wait while the pages are read, then press Copy text.' },
+      { q: 'How do I save a PDF as a text file?', a: 'After the text appears, press Download .txt. The file is named after your PDF.' },
+      { q: 'Why does it say no text was found?', a: 'The PDF is probably a scan, which holds pictures and not letters. It needs OCR, which this tool does not do.' },
+      { q: 'Is the layout kept?', a: 'Lines and pages are kept in reading order, but tables and columns come out as plain lines. For simple tables, try PDF to Excel, which saves a CSV.' },
+    ],
+  },
+  'split-pdf': {
+    title: 'Split PDF: Extract Pages or Save One Page',
+    description: 'Split a PDF by page range, every page, a size limit or bookmarks. Save just one page of a PDF, or pull out pages 3 to 7. Free, and nothing is uploaded.',
+    about: [
+      'Drop a PDF and choose how to split it. Use Range for custom ranges, fixed parts or bookmarks, Pages to extract every page or pick the pages you want, or Size to keep each file under a limit.',
+      '**To save one page of a PDF,** open the Pages tab, choose Select pages, type the page number, and press Split PDF. You get a new PDF with only that page.',
+      '**Example.** A 40 page contract with the signature on page 38: open Pages, choose Select pages, type 38, and download a one page PDF.',
+      'The previews show the pages you will get before you download. To delete pages from the original instead, use Delete PDF Pages.',
+    ],
+    faq: [
+      { q: 'How do I save one page of a PDF?', a: 'Open the Pages tab, choose Select pages, type the page number, and press Split PDF. The new file has only that page.' },
+      { q: 'How do I extract pages 3 to 7 from a PDF?', a: 'Open Pages, choose Select pages and type 3-7. With Merge the picked pages in one PDF file ticked, you get one PDF with pages 3, 4, 5, 6 and 7.' },
+      { q: 'Can I make each page its own file?', a: 'Yes. Open the Pages tab and choose Extract all pages. Every page becomes its own PDF, saved together in one ZIP.' },
+      { q: 'Is the original changed?', a: 'No. Your file stays as it was and the split files are new.' },
+    ],
+  },
 };

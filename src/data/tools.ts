@@ -1963,6 +1963,22 @@ const baseTools: Tool[] = [
     ],
   },
   {
+    slug: 'tiff-to-pdf',
+    name: "TIFF to PDF Converter",
+    category: 'pdf',
+    description: "Turn TIFF and TIF scans into a PDF, one page for each frame.",
+    icon: 'file-image',
+    status: 'ready',
+    variantOf: 'jpg-to-pdf',
+    ui: 'jpg-to-pdf',
+    howTo: [
+      "Drop your TIFF or TIF files onto the box, or tap it to choose them.",
+      "A TIFF with several frames becomes one page for each frame. Put the pages in the order you want.",
+      "Choose the page size and margin.",
+      "Press Download PDF.",
+    ],
+  },
+  {
     slug: 'image-to-pdf',
     name: "Image to PDF Converter",
     category: 'pdf',
