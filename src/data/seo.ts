@@ -293,4 +293,176 @@ export const seo: Record<string, Seo> = {
       'Copy the words into your document. The conversion runs in your browser.',
     ],
   },
+
+  // Round 2: image pages from the Dec 22 keyword gap against imagitool.com
+  'gif-compressor': {
+    title: 'Compress GIF: Make a GIF File Smaller',
+    description: 'Compress a GIF online. Reduce GIF file size for email, chat and websites, free, with nothing uploaded.',
+    about: ['Big GIFs fail to send and slow down pages. This GIF compressor makes the file smaller by cutting colours, frames or size, and shows you the new size before you download.', 'Start with a lower size or fewer colours. If it still looks smooth, try dropping some frames. Your GIF never leaves your device.'],
+    faq: [{ q: 'How do I make a GIF smaller?', a: 'Reduce the width and height first, because size has the biggest effect. Then lower the number of colours or the frame rate until the file is small enough.' }],
+  },
+  'compress-gif': {
+    title: 'Compress GIF: Make a GIF File Smaller',
+    description: 'Compress a GIF online. Reduce GIF file size for email, chat and websites, free, with nothing uploaded.',
+    about: ['Drop your GIF, choose a smaller size or fewer colours, and download the lighter file. It is made on your device.'],
+  },
+  'sharpen-image': {
+    title: 'Sharpen Image Online: Photo Sharpener',
+    description: 'Sharpen a blurry or soft photo online. Free image sharpener that runs in your browser.',
+    about: ['A sharpener raises the contrast along edges so detail looks crisper. It helps with slightly soft photos, scans and screenshots.', 'Move the slider a little at a time. Too much makes bright halos around edges. No tool can bring back detail that the camera never captured, so very blurry pictures stay blurry.'],
+    faq: [{ q: 'Can it fix a very blurry photo?', a: 'Only a little. Sharpening makes soft edges crisper, but it cannot recover detail that was never recorded.' }],
+  },
+  'photo-sharpener': {
+    title: 'Photo Sharpener: Sharpen a Soft Photo',
+    description: 'Sharpen soft photos online with a free photo sharpener. Nothing is uploaded.',
+    about: ['Move the slider until the edges look crisp, then download the sharper copy. A small amount works best.'],
+  },
+  'image-sharpener': {
+    title: 'Image Sharpener: Make Pictures Crisper',
+    description: 'Sharpen a picture to bring out detail. Free and private.',
+    about: ['Drop a picture, raise the sharpness a little at a time and download the result.'],
+  },
+  'hue-shift': {
+    title: 'Change Color of Image: Hue Shift Tool',
+    description: 'Change the colors of a picture online by shifting its hue. Free image color changer with a live preview.',
+    about: ['Hue shifting turns every colour a set distance around the colour wheel, so red can become orange, green or blue. It is a quick way to try a new colour for a product photo, logo or illustration.', 'Move the slider and watch the preview. It changes the whole picture, so to change only one object, crop it out first and recolour it on its own.'],
+    faq: [{ q: 'How do I change the color of an image?', a: 'Drop the picture, move the hue slider until the colour looks right, and download it. The whole picture shifts together.' }],
+  },
+  'image-color-changer': {
+    title: 'Image Color Changer: Change Colors Online',
+    description: 'Change the colors in a picture by shifting its hue. Free, with a live preview.',
+    about: ['Move the hue slider to turn the colours of your picture into new ones, then download it.'],
+  },
+  'change-color-of-image': {
+    title: 'Change Color of Image Online',
+    description: 'Change the color of a picture with a hue slider and a live preview. Free and private.',
+    about: ['Drop your picture and move the slider until you like the colour. Your picture stays on your device.'],
+  },
+  'color-changer': {
+    title: 'Color Changer for Photos and Graphics',
+    description: 'Change the colors in a photo or graphic online. Free and private.',
+    about: ['Shift every colour in a picture with one slider and download the result.'],
+  },
+  'black-and-white-photo': {
+    title: 'Black and White Photo Maker (Free)',
+    description: 'Turn any picture black and white online. Free, with nothing uploaded.',
+    about: ['Drop a photo and get a black and white copy right away. You can compare it with the original before you download.'],
+  },
+  'blur-image': {
+    title: 'Blur Image Online: Add a Blur Effect',
+    description: 'Blur a picture online with a free blur tool. Choose how strong the blur is. Nothing is uploaded.',
+    about: ['Blur a whole picture to soften it, to make a background for text, or to hide detail. Move the slider for a stronger or lighter blur.', 'To hide only a face or a number, use the Blur and Redact tool, which blurs just the part you choose.'],
+  },
+  'image-blur': {
+    title: 'Image Blur: Add a Blur Effect to a Picture',
+    description: 'Add a blur to any picture online. Free and private.',
+    about: ['Choose how strong the blur is and download the result.'],
+  },
+  'blur-photo': {
+    title: 'Blur Photo Online',
+    description: 'Blur a photo online with a strength slider. Free and private.',
+    about: ['Drop a photo, set the blur and download it.'],
+  },
+  'image-resizer': {
+    title: 'Resize Image Online: Change Size in Pixels',
+    description: 'Resize an image online by pixels or percent. Free image resizer that keeps your picture on your device.',
+    about: ['Type the width and height you need, or pick a percent, and download the resized picture. Keep the lock on to stop the picture from looking stretched.', 'Making a picture smaller keeps it sharp. Making it much larger can look soft. If you need a picture for a social site, the size presets for Instagram, YouTube and Facebook are on Pebblebox too.'],
+    faq: [{ q: 'How do I resize an image without losing quality?', a: 'Make it smaller rather than larger, and keep the width and height locked together so the shape stays the same.' }],
+  },
+  'picture-resizer': {
+    title: 'Picture Resizer: Resize Pictures Online',
+    description: 'Resize a picture to the width and height you need. Free picture resizer.',
+    about: ['Type a new size or a percent, check the preview, and download the picture.'],
+  },
+  'resize-picture': {
+    title: 'Resize Picture Online (Free)',
+    description: 'Make a picture bigger or smaller by pixels or percent. Free and private.',
+    about: ['Set the new size, keep the shape locked, and download the result.'],
+  },
+  'downsize-image': {
+    title: 'Downsize Image: Make a Picture Smaller',
+    description: 'Downsize an image in pixels so it loads fast and fits upload limits. Free and private.',
+    about: ['Pick a smaller width or a percent. The new size is shown before you download.'],
+  },
+  'image-size-changer': {
+    title: 'Image Size Changer: Change Width and Height',
+    description: 'Change the width and height of any picture online. Free and private.',
+    about: ['Enter the size you want and download the new picture.'],
+  },
+  'image-compressor': {
+    title: 'Image Compressor: Reduce Photo Size Online',
+    description: 'Compress JPG, PNG and WebP pictures online. Reduce image file size without uploading anything.',
+    about: ['This image compressor makes photos smaller in file size so they send faster and load faster. Pick WebP for the smallest files or JPG for the widest support, then lower the quality or the largest width.', 'Many sites ask for pictures under a size such as 100 KB or 1 MB. Watch the size shown for each picture and stop when it is under the limit. Everything runs on your device, so your photos stay private.'],
+  },
+  'photo-compressor': {
+    title: 'Photo Compressor: Make Photos Smaller',
+    description: 'Compress photos online without uploading them. Free photo compressor for JPG, PNG and WebP.',
+    about: ['Drop your photos, choose the quality and download smaller files, one by one or as a ZIP.'],
+  },
+  'compress-png': {
+    title: 'Compress PNG: Reduce PNG File Size',
+    description: 'Make PNG pictures smaller online. For the smallest file, convert to WebP. Free and private.',
+    about: ['PNG files are large because they keep every pixel. To make them smaller, lower the width, or save as WebP or JPG when you do not need see through areas.'],
+  },
+  'image-converter': {
+    title: 'Image Converter: JPG, PNG, WebP and HEIC',
+    description: 'Convert images between JPG, PNG, WebP, HEIC, AVIF and more. Free and private.',
+    about: ['Switch a picture to the format a site or app asks for. Drop your picture, choose JPG, PNG or WebP, and download it.', 'Use PNG for sharp graphics and see through backgrounds, JPG for photos, and WebP for small files on the web. iPhone HEIC photos open here too.'],
+  },
+  'convert-to-png': {
+    title: 'Convert to PNG: Change Any Picture to PNG',
+    description: 'Convert JPG, WebP, HEIC and other pictures to PNG online. Free and private.',
+    about: ['Drop your picture and get a PNG copy. PNG keeps every pixel as it is.'],
+  },
+  'png-file-converter': {
+    title: 'PNG File Converter (Free, Private)',
+    description: 'Convert pictures to and from PNG in your browser.',
+    about: ['Pick the format you need, drop your files and download the result.'],
+  },
+  'photo-editor': {
+    title: 'Online Photo Editor: Fix, Crop and Filter',
+    description: 'Edit photos online for free. Fix light and colour, crop, turn, add a filter and hide private parts. Nothing is uploaded.',
+    about: ['Fix a dull photo in a few clicks. Adjust brightness, contrast and colour, add a filter look, crop to the part you want, turn the picture, and blur out private details.', 'Your photo stays on your device, so there is no upload and no account.'],
+  },
+  'online-photo-editor': {
+    title: 'Online Photo Editor (Free, No Upload)',
+    description: 'Edit photos online with light, colour, crop and filters. Free and private.',
+    about: ['Open a photo, adjust it and download the result. Nothing leaves your browser.'],
+  },
+  'edit-photo-online': {
+    title: 'Edit Photo Online: Free Photo Editor',
+    description: 'Edit a photo online without uploading it. Free and private.',
+    about: ['Drop a photo, make your changes and download the new copy.'],
+  },
+  'photo-cropper': {
+    title: 'Photo Cropper: Crop Photos Online',
+    description: 'Crop a photo to the part you want. Free and private.',
+    about: ['Drag to choose the area, or pick a set shape, then download the cropped photo.'],
+  },
+  'pictures-cropper': {
+    title: 'Pictures Cropper Online',
+    description: 'Crop pictures to a size or shape. Free and private.',
+    about: ['Choose the crop area and download the result.'],
+  },
+  'social-image-sizes': {
+    title: 'Instagram Photo Size and Social Image Sizes',
+    description: 'Find the right image size for Instagram, Facebook, YouTube, X and LinkedIn. Free size guide.',
+    about: ['Each social site wants a different picture size. A square Instagram post is 1080 by 1080 pixels, a portrait post is 1080 by 1350, and stories and reels are 1080 by 1920. A YouTube thumbnail is 1280 by 720.', 'Use the resizer pages on Pebblebox to cut a picture to the exact size.'],
+    faq: [{ q: 'What size should an Instagram photo be?', a: 'Square posts are 1080 by 1080 pixels. Portrait posts are 1080 by 1350. Stories and reels are 1080 by 1920.' }],
+  },
+  'resize-image-1000x1000': {
+    title: 'Resize Image to 1000 x 1000 Pixels',
+    description: 'Resize any picture to exactly 1000 by 1000 pixels. Crop or fit, free and private.',
+    about: ['A 1000 by 1000 pixel square is a common size for product photos and marketplaces. Choose crop to fill the square, or fit to keep the whole picture with padding.'],
+  },
+  'resize-image-1024x576': {
+    title: 'Resize Image to 1024 x 576 Pixels',
+    description: 'Resize any picture to 1024 by 576 pixels, a 16 by 9 shape. Free and private.',
+    about: ['1024 by 576 is a 16 by 9 shape that fits video thumbnails, slides and wide banners. Crop to fill the shape, or fit to keep the whole picture.'],
+  },
+  'resize-image-1920x1080': {
+    title: 'Resize Image to 1920 x 1080 (Full HD)',
+    description: 'Resize any picture to 1920 by 1080 pixels for full HD screens. Free and private.',
+    about: ['1920 by 1080 is the full HD size used for screens, slides and video frames. Crop or fit your picture to it and download.'],
+  },
 };
