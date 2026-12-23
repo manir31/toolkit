@@ -12,12 +12,14 @@ export interface Sponsor {
   logo?: string;
 }
 
-/** Launch prices in US dollars per month. Raise them as traffic grows. */
-export const sponsorPrices = { slot: 9, top: 29 };
 /** How many regular slots the panel shows next to the top spot. */
 export const sponsorSlotCount = 4;
 
 /** The one wide top spot. Leave null while it is open. */
-export const topSponsor: Sponsor | null = null;
+export const topSponsor: Sponsor | null = {
+  name: 'naukriwire.in',
+  tagline: 'Visit naukriwire.in',
+  url: 'https://naukriwire.in',
+};
 /** Regular slots in order. Leave empty while they are open. */
 export const sponsors: Sponsor[] = [];

@@ -72,6 +72,11 @@ const dropData = Object.fromEntries(
       </ul>
     </div>
 
+    <SponsorPanel />
+  </section>
+  <script type="application/json" id="drop-data" set:html={JSON.stringify(dropData)} />
+
+  <section class="drop-row" aria-label="Universal drop">
     <div class="ud" id="ud" data-state="idle">
       <div class="ud-bar">
         <span class="ud-dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -121,9 +126,6 @@ const dropData = Object.fromEntries(
       <p class="sr-only" role="status" aria-live="polite" data-ud-live></p>
     </div>
   </section>
-  <script type="application/json" id="drop-data" set:html={JSON.stringify(dropData)} />
-
-  <SponsorPanel />
 
   <section class="section" aria-labelledby="quick-title">
     <div class="section-head">
