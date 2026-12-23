@@ -13,13 +13,15 @@ export interface Sponsor {
 }
 
 /** How many regular slots the panel shows next to the top spot. */
-export const sponsorSlotCount = 4;
+export const sponsorSlotCount = 5;
 
 /** The one wide top spot. Leave null while it is open. */
 export const topSponsor: Sponsor | null = {
-  name: 'naukriwire.in',
-  tagline: 'Visit naukriwire.in',
+  name: 'NaukriWire',
+  badge: 'Sarkari jobs',
+  tagline: 'Latest government job vacancies, admit cards, results and answer keys, with last dates and official links.',
   url: 'https://naukriwire.in',
+  logo: '/sponsors/naukriwire.png',
 };
 /** Regular slots in order. Leave empty while they are open. */
 export const sponsors: Sponsor[] = [];
