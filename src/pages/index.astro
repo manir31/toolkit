@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import ArtIcon from '../components/ArtIcon.astro';
 import ToolCard from '../components/ToolCard.astro';
+import SponsorPanel from '../components/SponsorPanel.astro';
 import { categories, readyTools, readyIn, toolsIn } from '../data/tools';
 import { artIcons } from '../data/art-icons';
 import { dropKinds } from '../data/drop-kinds';
@@ -121,6 +122,8 @@ const dropData = Object.fromEntries(
     </div>
   </section>
   <script type="application/json" id="drop-data" set:html={JSON.stringify(dropData)} />
+
+  <SponsorPanel />
 
   <section class="section" aria-labelledby="quick-title">
     <div class="section-head">
