@@ -16,7 +16,7 @@ const slots: (Sponsor | null)[] = Array.from({ length: sponsorSlotCount }, (_, i
     {
       topSponsor ? (
         <a class="sp-card sp-top" href={topSponsor.url} target="_blank" rel="sponsored noopener noreferrer">
-          <span class="sp-logo">{topSponsor.logo ? <img src={topSponsor.logo} alt="" width="48" height="48" loading="lazy" /> : topSponsor.name.charAt(0)}</span>
+          <span class:list={['sp-logo', { bare: topSponsor.logo }]}>{topSponsor.logo ? <img src={topSponsor.logo} alt="" width="48" height="48" loading="lazy" /> : topSponsor.name.charAt(0)}</span>
           <span class="sp-text">
             <strong>{topSponsor.name}{topSponsor.badge && <em>{topSponsor.badge}</em>}</strong>
             <span>{topSponsor.tagline}</span>
@@ -38,7 +38,7 @@ const slots: (Sponsor | null)[] = Array.from({ length: sponsorSlotCount }, (_, i
       slots.map((s) =>
         s ? (
           <a class="sp-card" href={s.url} target="_blank" rel="sponsored noopener noreferrer">
-            <span class="sp-logo">{s.logo ? <img src={s.logo} alt="" width="48" height="48" loading="lazy" /> : s.name.charAt(0)}</span>
+            <span class:list={['sp-logo', { bare: s.logo }]}>{s.logo ? <img src={s.logo} alt="" width="48" height="48" loading="lazy" /> : s.name.charAt(0)}</span>
             <span class="sp-text">
               <strong>{s.name}{s.badge && <em>{s.badge}</em>}</strong>
               <span>{s.tagline}</span>
@@ -78,7 +78,8 @@ const slots: (Sponsor | null)[] = Array.from({ length: sponsorSlotCount }, (_, i
   .sp-top { grid-column: 1 / -1; background: var(--color-yellow); }
   .sp-top:hover, .sp-top:focus-visible { background: #f6ecc6; }
   .sp-logo { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 2px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 800; font-size: 20px; overflow: hidden; }
-  .sp-logo img { width: 100%; height: 100%; object-fit: cover; }
+  .sp-logo.bare { border: 0; background: transparent; border-radius: 0; }
+  .sp-logo img { width: 100%; height: 100%; object-fit: contain; }
   .sp-plus { border-style: dashed; color: var(--color-text-muted); }
   .sp-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
   .sp-text strong { font-size: var(--text-body); font-weight: 800; display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }

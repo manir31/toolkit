@@ -16,12 +16,15 @@ export interface Sponsor {
 export const sponsorSlotCount = 5;
 
 /** The one wide top spot. Leave null while it is open. */
-export const topSponsor: Sponsor | null = {
-  name: 'NaukriWire',
-  badge: 'Sarkari jobs',
-  tagline: 'Latest government job vacancies, admit cards, results and answer keys, with last dates and official links.',
-  url: 'https://naukriwire.in',
-  logo: '/sponsors/naukriwire.png',
-};
-/** Regular slots in order. Leave empty while they are open. */
-export const sponsors: Sponsor[] = [];
+export const topSponsor: Sponsor | null = null;
+/** Regular slots in order. Use null to keep a slot open between two sponsors. */
+export const sponsors: (Sponsor | null)[] = [
+  null,
+  null,
+  {
+    name: 'NaukriWire',
+    tagline: 'Government job vacancies, admit cards and results.',
+    url: 'https://naukriwire.in',
+    logo: '/sponsors/naukriwire.png',
+  },
+];
