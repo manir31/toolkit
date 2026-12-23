@@ -223,6 +223,12 @@ const dropData = Object.fromEntries(
     <ul class="tool-grid" hidden></ul>
     <div class="empty" data-empty><p>You have tried every live tool. New ones are coming.</p></div>
   </section>
+  {/* Needed for the free launch on DivvLaunches (Jan 20 2027). They check for this exact link in the page HTML. */}
+  <p class="featured-on">
+    <a href="https://www.divvlaunches.com/product/pebblebox" aria-label="Featured on DivvLaunches">
+      <img src="https://www.divvlaunches.com/badges/divvlaunches-featured-light.svg" alt="Featured on DivvLaunches" width="248" height="54" loading="lazy">
+    </a>
+  </p>
   <script>
     import '../scripts/universal-drop';
   </script>

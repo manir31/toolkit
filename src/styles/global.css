@@ -1446,3 +1446,8 @@ html[data-focus="on"] .app-shell { grid-template-columns: minmax(0, 1fr); }
 .about ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-2); }
 .about li a { text-decoration: underline; text-underline-offset: 3px; }
 [data-for][hidden] { display: none !important; }
+
+/* Launch site badge at the end of the home page */
+.featured-on { margin-top: var(--space-8); }
+.featured-on a { display: inline-block; }
+.featured-on img { display: block; max-width: 100%; height: auto; }
