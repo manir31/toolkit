@@ -67,6 +67,7 @@ const here = (path: string) => (currentPath === path ? 'page' : undefined);
   <nav class="nav sb-foot" aria-label="About">
     {coffeeUrl && <a class="nav-link coffee-link" href={coffeeUrl} target="_blank" rel="noopener noreferrer" title="Buy me a coffee"><span class="nav-ico"><Icon name="coffee" size={16} /></span><span class="label">Buy me a coffee</span></a>}
       <a class="nav-link blog-cta" href="/blog/" title="Blog" aria-current={currentPath.startsWith('/blog') ? 'page' : undefined}><span class="nav-ico"><ArtIcon name="nav-blog" size={18} /></span><span class="label">Blog</span></a>
+    <a class="nav-link" href="/sponsor/" title="Advertise" aria-current={here('/sponsor/')}><span class="nav-ico"><Icon name="megaphone" size={16} /></span><span class="label">Advertise</span></a>
     <a class="nav-link" href="/contact/" title="Contact" aria-current={here('/contact/')}><span class="nav-ico"><ArtIcon name="nav-contact" size={18} /></span><span class="label">Contact</span></a>
     <a class="nav-link" href="/privacy/" title="Privacy" aria-current={here('/privacy/')}><span class="nav-ico"><ArtIcon name="nav-privacy" size={18} /></span><span class="label">Privacy</span></a>
     <a class="nav-link" href="/settings/" title="Settings" aria-current={here('/settings/')}><span class="nav-ico"><ArtIcon name="nav-settings" size={18} /></span><span class="label">Settings</span></a>

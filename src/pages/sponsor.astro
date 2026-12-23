@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { contactEmail, xHandle } from '../data/site';
+import { sponsorSlotCount } from '../data/sponsors';
+
+const subject = encodeURIComponent('Pebblebox sponsor slot');
+---
+
+<Base title="Advertise on Pebblebox" description="Put your product in front of people who use free browser tools. Sponsor slots are open.">
+  <article class="info-page">
+    <h1>Advertise on Pebblebox</h1>
+    <p class="info-lead">Pebblebox is a free toolkit of image, PDF, data and developer tools that run in the browser. There is one top spot and {sponsorSlotCount} regular slots in the Sponsored by panel at the top of the home page.</p>
+
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li>Message me with your product name, link and the line you want shown.</li>
+      <li>I send the price and a payment link. Once it is paid, your slot goes live, usually within a day.</li>
+      <li>It runs for 30 days. I will message you before it ends if you want to renew.</li>
+    </ol>
+
+    <h2>Good to know</h2>
+    <ul class="notes">
+      <li>Every sponsor link is marked rel="sponsored" so search engines know it is paid.</li>
+      <li>I do not show visitor numbers or promise clicks. Pebblebox is new.</li>
+      <li>Not accepted: adult, gambling, scams, and anything that asks visitors to upload their files somewhere.</li>
+      <li>I can remove a sponsor that breaks these rules and refund the unused days.</li>
+    </ul>
+
+    <div class="contact-buttons">
+      <a class="btn" href={`https://x.com/${xHandle}`} rel="noopener" target="_blank"><Icon name="at-sign" size={18} />DM @{xHandle} on X</a>
+      {contactEmail && <a class="btn btn-yellow" href={`mailto:${contactEmail}?subject=${subject}`}><Icon name="mail" size={18} />{contactEmail}</a>}
+    </div>
+  </article>
+</Base>
+
+<style>
+  .info-page > h2 { font-size: var(--text-h3); font-weight: 800; margin-top: var(--space-8); }
+  .steps { list-style: decimal; }
+  .notes { list-style: disc; }
+  .steps, .notes { margin: var(--space-3) 0 var(--space-6); padding-left: var(--space-5); display: grid; gap: var(--space-2); }
+</style>

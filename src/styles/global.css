@@ -1151,8 +1151,9 @@ body.cmdk-open { overflow: hidden; }
 @media (min-width: 1100px) {
   .hero { grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr); gap: var(--space-10); }
   .hero h1 { font-size: clamp(44px, 5.6vw, 76px); }
-  .ud { position: sticky; top: var(--space-6); }
+  .hero .sponsors { position: sticky; top: var(--space-6); }
 }
+.drop-row { margin-top: var(--space-10); }
 .ud { position: relative; padding: var(--space-6); background: #fdf3c4; border: 2px solid var(--ink); border-radius: var(--radius-xl, 20px); box-shadow: 8px 8px 0 var(--shadow-ink); color: #0a0a0a; transition: background 0.15s; min-width: 0; }
 .ud[data-drag="true"] { background: var(--color-primary-light); outline: 3px dashed var(--ink); outline-offset: 5px; }
 .ud[data-state="ready"] { background: #fff; }
