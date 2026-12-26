@@ -3,6 +3,7 @@ title: "A free QR code generator that never expires"
 description: "Make a QR code that works forever, with no sign up, no tracking link and no end date."
 date: 2026-12-05
 tool: qr-code-generator
+showTool: true
 image: "/blog/qr-code-generator-free-no-expiration.svg"
 tags: ["qr code", "free qr code"]
 ---
@@ -15,7 +16,7 @@ A **dynamic** QR code contains a link to the generator's server, which then send
 
 ## Make a static code
 
-1. Open the [QR Code Generator](/tools/qr-code-generator/).
+1. Go to the [QR Code Generator](#article-tool-title) at the top of this page.
 2. Type or paste your link or text.
 3. Pick a size. **Large (1024 px)** is best for print.
 4. Set **Error correction**. Use Medium for screens, and High if the code may get scuffed or carry a logo.

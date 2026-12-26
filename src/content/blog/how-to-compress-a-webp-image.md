@@ -3,6 +3,7 @@ title: "How to compress a WebP image"
 description: "Make WebP pictures smaller, or convert a large JPG or PNG to WebP, right in your browser."
 date: 2026-12-05
 tool: image-compressor
+showTool: true
 image: "/blog/how-to-compress-a-webp-image.svg"
 tags: ["webp", "image compressor"]
 ---
@@ -11,7 +12,7 @@ WebP is a picture format made for the web. At the same visual quality, a WebP fi
 
 ## Compress an existing WebP
 
-1. Open the [Image Compressor](/tools/image-compressor/).
+1. Go to the [Image Compressor](#article-tool-title) at the top of this page.
 2. Drop in your WebP file.
 3. Keep **WebP (smallest)** as the output format.
 4. Lower the quality a little at a time. Watch the preview, and stop when you first see the picture getting blurry or blocky.

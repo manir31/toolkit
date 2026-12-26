@@ -3,6 +3,7 @@ title: "How to reduce a PDF to 200 KB, 100 KB or 1 MB"
 description: "Shrink a PDF for an upload form or an email, and learn which setting makes the biggest difference."
 date: 2026-12-05
 tool: compress-pdf
+showTool: true
 image: "/blog/how-to-reduce-a-pdf-to-200kb.svg"
 tags: ["compress pdf", "reduce pdf size"]
 ---
@@ -11,7 +12,7 @@ Job portals, visa forms and email systems often cap PDF size at 200 KB, 500 KB o
 
 ## Steps
 
-1. Open [Compress PDF](/tools/compress-pdf/) and drop your file onto the box.
+1. Go to [Compress PDF](#article-tool-title) at the top of this page and drop your file onto the box.
 2. Pick a **Method**.
    * **Strong** turns pages into pictures. It gives the biggest saving, and it is best for scans.
    * **Light** keeps the text and tidies the file. The saving is small, but text stays selectable.

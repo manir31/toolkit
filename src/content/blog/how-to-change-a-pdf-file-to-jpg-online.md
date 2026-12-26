@@ -3,6 +3,7 @@ title: "How to change a PDF to JPG online"
 description: "Save every page of a PDF as a picture, choose the quality, and download them all in one go."
 date: 2026-12-05
 tool: pdf-to-images
+showTool: true
 image: "/blog/how-to-change-a-pdf-file-to-jpg-online.svg"
 tags: ["pdf to jpg", "convert pdf", "images"]
 ---
@@ -11,7 +12,7 @@ Sometimes you need a PDF page as a picture: to post it, to put it in a slide, or
 
 ## Steps
 
-1. Open [PDF to Images](/tools/pdf-to-images/).
+1. Go to [PDF to Images](#article-tool-title) at the top of this page.
 2. Drop your PDF onto the box.
 3. Under **Save as**, choose JPG. PNG is sharper and good for text, and WebP is the smallest.
 4. Pick the quality. **Good, 144 dpi** suits screens. Choose **High** or **Very high** if you plan to print or zoom in.

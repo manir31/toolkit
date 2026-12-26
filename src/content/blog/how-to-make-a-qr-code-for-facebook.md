@@ -3,6 +3,7 @@ title: "How to make a QR code for your Facebook page"
 description: "Make a QR code that opens your Facebook page or profile, so people can follow you from a flyer or a shop window."
 date: 2026-12-05
 tool: url-qr-code-generator
+showTool: true
 image: "/blog/how-to-make-a-qr-code-for-facebook.svg"
 tags: ["facebook qr code", "qr code"]
 ---
@@ -12,7 +13,7 @@ A QR code on a flyer, a shop window or a business card makes it easy for people 
 ## Steps
 
 1. Open your Facebook page in a browser and copy the address from the top bar.
-2. Open the [URL QR Code Generator](/tools/url-qr-code-generator/).
+2. Go to the [URL QR Code Generator](#article-tool-title) at the top of this page.
 3. Paste the address into the **Web address** box.
 4. Download the code and add it to your design or print it.
 

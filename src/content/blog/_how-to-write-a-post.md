@@ -9,4 +9,4 @@ draft: true
 
 Every post is a Markdown file in `src/content/blog`. The file name becomes the address, so `compress-images-without-losing-quality.md` lives at `/blog/compress-images-without-losing-quality/`.
 
-Set `tool` to a tool slug to show an "Open the tool" button under the post. Set `draft: false` when the post is ready.
+Set `tool` to a tool slug to show an "Open the tool" button under the post. Add `showTool: true` to put the working tool at the top of the post. Set `draft: false` when the post is ready.

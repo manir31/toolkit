@@ -3,6 +3,7 @@ title: "How to split a PDF into multiple files"
 description: "Pull out the pages you need, or cut a long PDF into smaller files, without any software."
 date: 2026-12-05
 tool: split-pdf
+showTool: true
 image: "/blog/how-to-split-a-pdf-file-into-multiple-files.svg"
 tags: ["split pdf", "pdf pages"]
 ---
@@ -11,7 +12,7 @@ A long PDF is awkward to share. Maybe you only need pages 4 to 9, or you want ea
 
 ## Steps
 
-1. Open [Split PDF](/tools/split-pdf/) and drop your file onto the box.
+1. Go to [Split PDF](#article-tool-title) at the top of this page and drop your file onto the box.
 2. Choose how to split it.
 3. Press the split button and download the result.
 

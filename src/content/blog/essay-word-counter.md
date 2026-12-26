@@ -3,6 +3,7 @@ title: "Essay word counter: how to hit your word limit"
 description: "Count the words in your essay, see your reading time, and trim or extend it to fit the limit."
 date: 2026-12-05
 tool: word-counter
+showTool: true
 image: "/blog/essay-word-counter.svg"
 tags: ["essay", "word count", "writing"]
 ---
@@ -12,7 +13,7 @@ Most essays come with a limit, such as 500, 1000 or 2000 words. Going far over o
 ## Count your essay
 
 1. Copy your essay from your document.
-2. Open the [Word Counter](/tools/word-counter/) and paste it in.
+2. Go to the [Word Counter](#article-tool-title) at the top of this page and paste it in.
 3. Read the number of words. The counter also shows characters and an estimated reading time.
 
 ## Know what counts

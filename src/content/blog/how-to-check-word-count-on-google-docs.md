@@ -4,6 +4,7 @@ description: "See the word count in Google Docs with the menu, a shortcut or you
 date: 2026-12-05
 updated: 2026-12-22
 tool: word-counter
+showTool: true
 image: "/blog/how-to-check-word-count-on-google-docs.svg"
 tags: ["word count", "google docs"]
 ---

@@ -3,6 +3,7 @@ title: "How to make a WiFi QR code"
 description: "Let guests join your WiFi by scanning a code, with no password to read out."
 date: 2026-12-05
 tool: wifi-qr-code-generator
+showTool: true
 image: "/blog/how-to-make-a-wifi-qr-code.svg"
 tags: ["wifi qr code", "qr code"]
 ---
@@ -11,7 +12,7 @@ Reading a long WiFi password out loud to every guest gets old fast. A WiFi QR co
 
 ## Steps
 
-1. Open the [WiFi QR Code Generator](/tools/wifi-qr-code-generator/).
+1. Go to the [WiFi QR Code Generator](#article-tool-title) at the top of this page.
 2. Type your **Network name (SSID)** exactly as it appears, with the same capital letters.
 3. Type the **Password**.
 4. Choose the **Security** type. **WPA or WPA2** is right for almost every home router. Pick **No password** for an open network.

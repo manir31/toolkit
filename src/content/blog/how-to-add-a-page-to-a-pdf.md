@@ -3,6 +3,7 @@ title: "How to add a page to a PDF (free, no software)"
 description: "Add a page, a photo or another PDF to an existing PDF, and put it exactly where you want it. Works on a phone or computer and nothing is uploaded."
 date: 2026-12-23
 tool: merge-pdf
+showTool: true
 image: "/blog/how-to-add-a-page-to-a-pdf.svg"
 tags: ["add page to pdf", "merge pdf", "pdf"]
 ---
@@ -11,7 +12,7 @@ You have a PDF and you need to put one more page into it. It might be a signed p
 
 ## Steps
 
-1. Open [Merge PDF](/tools/merge-pdf/).
+1. Go to [Merge PDF](#article-tool-title) at the top of this page.
 2. Drop your PDF and the new page onto the box. The new page can be another PDF or a picture such as a JPG or PNG.
 3. Switch to the **Pages** view. Every page of both files is shown as a small picture.
 4. Drag the new page to the spot you want. You can also turn a page or delete one here.
