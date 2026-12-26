@@ -38,7 +38,7 @@ Select the paragraph or section first, then open Word count. The box shows the f
 
 ## How to see characters, not only words
 
-The same box shows characters with spaces and without spaces. Use characters with spaces for limits on forms, captions and social posts. The [Character Counter](/tools/character-counter/) is faster for short text, because it updates as you type.
+The same box shows characters with spaces and without spaces. Use characters with spaces for limits on forms, captions and social posts. The [Character Counter](/tools/character-counter/) is faster for short text, because it updates as you type. If you only know the limit in characters, see [how many words that is](/blog/how-many-words-is-1000-characters/).
 
 ## Does Google Docs count footnotes, headers and footers?
 

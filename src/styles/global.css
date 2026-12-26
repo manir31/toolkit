@@ -1452,3 +1452,12 @@ html[data-focus="on"] .app-shell { grid-template-columns: minmax(0, 1fr); }
 .featured-on { margin-top: var(--space-8); }
 .featured-on a { display: inline-block; }
 .featured-on img { display: block; max-width: 100%; height: auto; }
+
+/* Tables in blog posts */
+.post-body table { width: 100%; margin: var(--space-4) 0; border-collapse: collapse; background: var(--paper); border: 2px solid var(--ink); font-size: var(--text-body-sm); font-variant-numeric: tabular-nums; }
+.post-body th, .post-body td { padding: 10px var(--space-3); text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); }
+.post-body th { background: #ffe14d; color: #0a0a0a; border-bottom: 2px solid #0a0a0a; font-weight: 700; vertical-align: bottom; }
+.post-body [align="right"], .post-body [style*="right"] { text-align: right; }
+@media (max-width: 600px) { .post-body th, .post-body td { padding: 8px 6px; } }
+.post-body p + p, .post-body ul + p, .post-body ol + p { margin-top: var(--space-4); }
+.post-body p + ul, .post-body p + ol { margin-top: var(--space-3); }
