@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
+import markdownPages from './integrations/markdown-pages.mjs';
 import { aliasDefs } from './src/data/aliases.ts';
 
 // Fully static site: every tool is its own page and runs in the visitor's browser.
@@ -19,7 +20,7 @@ const aliasUrls = new Set(aliasDefs.map(([slug]) => `https://pebblebox.site/tool
 
 export default defineConfig({
   site: 'https://pebblebox.site',
-  integrations: [sitemap({ filter: (page) => !aliasUrls.has(page) })],
+  integrations: [sitemap({ filter: (page) => !aliasUrls.has(page) }), markdownPages()],
   // Pages start loading when a link is hovered or touched, so moving around feels instant.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   vite: {
