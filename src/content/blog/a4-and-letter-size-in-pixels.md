@@ -63,7 +63,7 @@ If your size is in millimetres, divide by 25.4 first. A4 is 210 x 297 mm, so 210
 
 ## Resize a picture to A4 or Letter
 
-1. Go to the [Image Resizer](/tools/image-resizer/) at the top of this page and add your picture.
+1. Go to the [Image Resizer](#article-tool-title) at the top of this page and add your picture.
 2. Unlock the shape, then type the width and height from the table.
 3. Choose **Fill and crop** to cover the whole page, or **Fit inside** to keep the whole picture.
 4. If your picture is smaller than the page, tick **Allow making pictures bigger**.

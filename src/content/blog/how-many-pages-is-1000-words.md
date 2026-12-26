@@ -85,7 +85,7 @@ Follow the format in the brief first, then fill the pages. If it gives no format
 
 ## Count your words
 
-1. Go to the [Word Counter](/tools/word-counter/) at the top of this page.
+1. Go to the [Word Counter](#article-tool-title) at the top of this page.
 2. Paste your text.
 3. Read the number of words, then find it in the table above.
 

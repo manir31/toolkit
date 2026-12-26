@@ -53,7 +53,7 @@ If you are not sure, choose steady. Many people speed up when they are nervous, 
 
 ## Time your own script
 
-1. Go to the [Reading Time Calculator](/tools/reading-time-calculator/) at the top of this page.
+1. Go to the [Reading Time Calculator](#article-tool-title) at the top of this page.
 2. Paste your script.
 3. Look at **Reading aloud** for a quick pace and **Slow speech** for a slow one. Most talks land between the two.
 

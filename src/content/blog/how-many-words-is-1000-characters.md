@@ -77,7 +77,7 @@ Some forms count characters without spaces. In that case, divide by 5 instead of
 
 An average is good for planning. When you have a strict limit, count the real text.
 
-1. Go to the [Character Counter](/tools/character-counter/) at the top of this page.
+1. Go to the [Character Counter](#article-tool-title) at the top of this page.
 2. Paste your text.
 3. Read the total with spaces and without spaces.
 
