@@ -53,7 +53,7 @@ All sizes are width x height for a page standing up. For a page on its side, swa
 | Large photo | 8 x 10 | 2,400 x 3,000 |
 | US business card | 3.5 x 2 | 1,050 x 600 |
 
-Print shops often ask for a little extra on each edge, called bleed. Check their guide before you export.
+Print shops often ask for a little extra on each edge, called bleed. Check their guide before you export. For every photo size, see [photo sizes in pixels](/blog/photo-sizes-in-pixels/).
 
 ## Work out any size yourself
 

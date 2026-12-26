@@ -1,0 +1,275 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" aria-label="Choose a picture" />
+  <Icon name="image-up" size={32} />
+  <b>Drop a picture here or tap to choose</b>
+  <span class="muted">Get a PDF that prints it across many sheets. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <div class="field-grid">
+    <label class="field">Paper
+      <select id="paper" class="select"><option value="8.5x11">Letter (8.5 x 11 in)</option><option value="8.26772x11.69291">A4</option><option value="8.5x14">Legal (8.5 x 14 in)</option><option value="11x17">Tabloid (11 x 17 in)</option><option value="11.69291x16.53543">A3</option></select>
+    </label>
+    <label class="field">Paper direction
+      <select id="dir" class="select"><option value="auto">Auto, least waste</option><option value="p">Portrait</option><option value="l">Landscape</option></select>
+    </label>
+    <label class="field">Set the size by
+      <select id="mode" class="select"><option value="pages">Pages across</option><option value="in">Width in inches</option><option value="cm">Width in cm</option></select>
+    </label>
+    <label class="field" id="across-field">Pages across: <b id="across-label">2</b>
+      <input id="across" class="range" type="range" min="1" max="10" value="2" />
+    </label>
+    <label class="field" id="width-field" hidden>Poster width
+      <input id="width" class="input" type="number" min="1" step="any" inputmode="decimal" value="24" />
+    </label>
+    <label class="field">Overlap for glue
+      <select id="overlap" class="select"><option value="0">None</option><option value="0.25" selected>1/4 inch (6 mm)</option><option value="0.5">1/2 inch (13 mm)</option></select>
+    </label>
+    <label class="field">White margin
+      <select id="margin" class="select"><option value="0.25" selected>1/4 inch (6 mm)</option><option value="0.5">1/2 inch (13 mm)</option></select>
+    </label>
+  </div>
+  <label class="field check"><input id="marks" type="checkbox" checked /> Cut marks and page numbers in the margin</label>
+  <div class="stage"><canvas id="preview" role="img" aria-label="Preview of the picture split over the sheets"></canvas></div>
+  <div class="stat-grid" id="results" aria-live="polite"></div>
+  <p class="warn" id="soft" style="margin-block: var(--space-3)" hidden></p>
+  <div class="controls">
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PDF</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, baseName, setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const status = $('status');
+  const MAX_PAGES = 100;
+  let img: Loaded | null = null;
+  let name = 'picture';
+
+  // All lengths are in inches. pw and ph are the sheet, cw and ch the part of it that holds the picture.
+  type Plan = { pw: number; ph: number; cw: number; ch: number; w: number; h: number; cols: number; rows: number; x0: number; y0: number; margin: number; overlap: number };
+
+  function planFor(pw: number, ph: number): Plan {
+    const margin = Number(val('margin'));
+    const overlap = Number(val('overlap'));
+    const cw = pw - margin * 2;
+    const ch = ph - margin * 2;
+    const span = (n: number, size: number) => n * size - (n - 1) * overlap;
+    const count = (len: number, size: number) => Math.max(1, Math.ceil((len - overlap) / (size - overlap) - 1e-6));
+    const mode = val('mode');
+    const w = mode === 'pages' ? span(Number(val('across')), cw) : Number(val('width')) / (mode === 'cm' ? 2.54 : 1);
+    const h = (w * img!.height) / img!.width;
+    const cols = count(w, cw);
+    const rows = count(h, ch);
+    // The picture sits in the middle, so spare paper is shared by the outer sheets.
+    return { pw, ph, cw, ch, w, h, cols, rows, x0: (span(cols, cw) - w) / 2, y0: (span(rows, ch) - h) / 2, margin, overlap };
+  }
+
+  function plan(): Plan {
+    const [a, b] = val('paper').split('x').map(Number);
+    const dir = val('dir');
+    if (dir === 'p') return planFor(a, b);
+    if (dir === 'l') return planFor(b, a);
+    const used = (p: Plan) => (p.w * p.h) / (p.cols * p.rows * p.pw * p.ph);
+    const p = planFor(a, b);
+    const l = planFor(b, a);
+    return used(l) > used(p) + 0.001 ? l : p;
+  }
+
+  const num = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
+
+  function problem(p: Plan): string {
+    if (!(p.w > 0)) return 'Type a poster width above zero.';
+    if (p.cols * p.rows > MAX_PAGES) return `That needs ${(p.cols * p.rows).toLocaleString('en-US')} sheets. The limit is ${MAX_PAGES}, so choose a smaller size.`;
+    return '';
+  }
+
+  function draw() {
+    if (!img) return;
+    $('across-field').hidden = val('mode') !== 'pages';
+    $('width-field').hidden = val('mode') === 'pages';
+    $('across-label').textContent = val('across');
+    const p = plan();
+    const bad = problem(p);
+    $<HTMLButtonElement>('save').disabled = !!bad;
+    if (bad) {
+      setStatus(status, 'error', bad);
+      return;
+    }
+    clearStatus(status);
+
+    const totalW = p.cols * p.cw - (p.cols - 1) * p.overlap;
+    const totalH = p.rows * p.ch - (p.rows - 1) * p.overlap;
+    const k = Math.min(720 / totalW, 560 / totalH);
+    const canvas = $<HTMLCanvasElement>('preview');
+    canvas.width = Math.round(totalW * k);
+    canvas.height = Math.round(totalH * k);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img.source, p.x0 * k, p.y0 * k, p.w * k, p.h * k);
+    const line = (x1: number, y1: number, x2: number, y2: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#0a0a0a';
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+    };
+    for (let c = 1; c < p.cols; c++) {
+      const x = (c * (p.cw - p.overlap) + p.overlap / 2) * k;
+      line(x, 0, x, canvas.height);
+    }
+    for (let r = 1; r < p.rows; r++) {
+      const y = (r * (p.ch - p.overlap) + p.overlap / 2) * k;
+      line(0, y, canvas.width, y);
+    }
+    const size = Math.max(12, Math.min(26, (canvas.width / p.cols) * 0.18));
+    ctx.font = `700 ${size}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let r = 0; r < p.rows; r++)
+      for (let c = 0; c < p.cols; c++) {
+        const x = (canvas.width * (c + 0.5)) / p.cols;
+        const y = (canvas.height * (r + 0.5)) / p.rows;
+        ctx.fillStyle = '#0a0a0a';
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(r * p.cols + c + 1), x, y);
+      }
+
+    const ppi = Math.round(img.width / p.w);
+    const pages = p.cols * p.rows;
+    const rows: [string, string][] = [
+      [String(pages), pages === 1 ? 'Sheet of paper' : `Sheets, ${p.cols} across and ${p.rows} down`],
+      [`${num(p.w)} x ${num(p.h)} in`, `Finished size, ${num(p.w * 2.54)} x ${num(p.h * 2.54)} cm`],
+      [`${ppi.toLocaleString('en-US')} PPI`, 'Print sharpness'],
+    ];
+    $('results').replaceChildren(
+      ...rows.map(([value, label]) => {
+        const d = document.createElement('div');
+        d.className = 'stat';
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }),
+    );
+    $('soft').hidden = ppi >= 100;
+    $('soft').textContent = 'Under 100 PPI the print looks soft up close. It is fine for a poster seen from across a room. For a sharper print use a larger picture or fewer pages.';
+  }
+
+  ['paper', 'dir', 'overlap', 'margin'].forEach((id) => $(id).addEventListener('change', draw));
+  ['across', 'width'].forEach((id) => $(id).addEventListener('input', draw));
+  let unit = 'in';
+  $('mode').addEventListener('change', () => {
+    const next = val('mode');
+    if (next !== 'pages' && next !== unit) {
+      const input = $<HTMLInputElement>('width');
+      input.value = String(Math.round(Number(input.value) * (next === 'cm' ? 2.54 : 1 / 2.54) * 10) / 10);
+      unit = next;
+    }
+    draw();
+  });
+
+  setupDropzone($('zone'), async (files) => {
+    try {
+      const next = await loadImage(files[0]);
+      img?.close();
+      img = next;
+      name = baseName(files[0].name);
+      $('work').hidden = false;
+      draw();
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message);
+    }
+  });
+
+  $('clear').addEventListener('click', () => {
+    img?.close();
+    img = null;
+    $('work').hidden = true;
+    clearStatus(status);
+  });
+
+  // Phones and tablets from Apple refuse very large canvases, so the picture is made smaller there.
+  const canvasLimit = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 16_000_000 : 100_000_000;
+
+  $('save').addEventListener('click', async () => {
+    if (!img) return;
+    const button = $<HTMLButtonElement>('save');
+    button.disabled = true;
+    setStatus(status, 'info', 'Making the PDF...');
+    try {
+      const { PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = await import('pdf-lib');
+      const p = plan();
+      const shrink = Math.min(1, Math.sqrt(canvasLimit / (img.width * img.height)));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * shrink);
+      canvas.height = Math.round(img.height * shrink);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img.source, 0, 0, canvas.width, canvas.height);
+      const blob = await canvasToBlob(canvas, 'image/jpeg', 0.95);
+      if (!blob) throw new Error('This browser could not read the picture. Try a smaller one.');
+
+      const doc = await PDFDocument.create();
+      doc.setTitle(`${name} poster`);
+      const picture = await doc.embedJpg(await blob.arrayBuffer());
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const pt = 72;
+      const m = p.margin * pt;
+      const cw = p.cw * pt;
+      const ch = p.ch * pt;
+      const o = p.overlap * pt;
+      const marks = $<HTMLInputElement>('marks').checked;
+      const black = rgb(0, 0, 0);
+      for (let r = 0; r < p.rows; r++)
+        for (let c = 0; c < p.cols; c++) {
+          const page = doc.addPage([p.pw * pt, p.ph * pt]);
+          const top = p.ph * pt - m;
+          const x = m + p.x0 * pt - c * (cw - o);
+          const y = top - p.y0 * pt + r * (ch - o) - p.h * pt;
+          page.pushOperators(pushGraphicsState(), rectangle(m, m, cw, ch), clip(), endPath());
+          page.drawImage(picture, { x, y, width: p.w * pt, height: p.h * pt });
+          page.pushOperators(popGraphicsState());
+          if (!marks) continue;
+          const tick = (x1: number, y1: number, x2: number, y2: number) => page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 0.5, color: black });
+          const len = m * 0.7;
+          for (const px of [m, m + cw]) {
+            tick(px, m - len, px, m - 2);
+            tick(px, top + 2, px, top + len);
+          }
+          for (const py of [m, top]) {
+            tick(m - len, py, m - 2, py);
+            tick(m + cw + 2, py, m + cw + len, py);
+          }
+          const label = `Sheet ${r * p.cols + c + 1} of ${p.cols * p.rows}   Row ${r + 1}, column ${c + 1}`;
+          page.drawText(label, { x: m + 8, y: m - 11, size: 7, font, color: black });
+        }
+      const bytes = await doc.save();
+      downloadBlob(`${name}-poster.pdf`, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      setStatus(status, 'success', `${p.cols * p.rows} ${p.cols * p.rows === 1 ? 'page' : 'pages'} saved. Print the PDF at 100% or Actual size.`);
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'The PDF could not be made.');
+    }
+    button.disabled = false;
+  });
+</script>

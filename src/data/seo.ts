@@ -1021,6 +1021,40 @@ export const seo: Record<string, Seo> = {
     ],
   },
 
+  'print-image-on-multiple-pages': {
+    title: 'Print a Large Image on Multiple Pages, Free',
+    description: 'Split one picture over many Letter or A4 sheets and get a PDF to print. Overlap, cut marks and page numbers included. Free, and nothing is uploaded.',
+    about: [
+      'Drop a picture, choose your paper and pick how many pages across the poster should be. You get a PDF with one sheet for each part of the picture. The whole picture is always kept, and the number of rows is worked out for you.',
+      '**Example.** A 3 by 2 landscape photo at three Letter sheets across, with a 1/4 inch margin and overlap, prints as a poster of about 31 by 20.7 inches.',
+      '**Overlap and cut marks.** Each sheet repeats a small strip of the sheet beside it, so you can trim one edge and glue it over the next with no white gap. The margin shows cut marks, the sheet number, the row and the column.',
+      '**Sharpness.** The tool shows the PPI of the finished print and warns you under 100. A poster seen from across a room can go lower than a photo you hold in your hand.',
+      '**Limits.** One picture at a time and up to 100 sheets. Print the PDF at 100% or Actual size. If your printer shrinks the page to fit, the sheets come out smaller than planned.',
+    ],
+    faq: [
+      { q: 'How do I print one picture on several pages?', a: 'Drop it here, choose the paper and the pages across, download the PDF, and print it at 100%.' },
+      { q: 'Which size can I make with four sheets?', a: 'Four Letter sheets in portrait, two across and two down, hold up to 15.8 x 20.8 inches with a 1/4 inch margin and overlap.' },
+      { q: 'Can I set an exact poster size?', a: 'Yes. Set the size by width in inches or cm and type the number. The height follows the shape of the picture.' },
+      { q: 'Why is there a white border on each sheet?', a: 'Most home printers cannot print to the edge of the paper. Trim along the cut marks to remove it.' },
+      { q: 'Is my picture uploaded?', a: 'No. The PDF is made in your browser.' },
+    ],
+  },
+  'photo-storage-calculator': {
+    title: 'Photo Storage Calculator: How Many Fit?',
+    description: 'Work out how many photos fit on a 32GB, 64GB, 128GB or 256GB card or phone. Pick the kind of photo or type your own size. Free, no sign up.',
+    about: [
+      'Choose the size of your memory card, USB stick or phone, then the kind of photo you take. The calculator shows about how many fit and how much space that leaves for each day of a month.',
+      '**Example.** A 32 GB card holds about 8,680 phone photos in JPG at 3.5 MB each, or about 1,120 camera RAW files at 27 MB each.',
+      '**How it counts.** One GB is 1,000 MB, the way makers label cards. Formatting takes a little, so the calculator uses 95% of the size on the label.',
+      '**Limits.** Photo sizes change with the scene. Leaves, crowds and night shots make bigger files than a plain sky. For a closer answer, look at the size of a few of your own photos and choose My own size. On a phone, add the space that the system and your apps already use.',
+    ],
+    faq: [
+      { q: 'How many photos can 64GB hold?', a: 'About 17,300 phone photos in JPG at 3.5 MB each, or about 6,750 camera JPGs at 9 MB each.' },
+      { q: 'How do I find the size of one photo?', a: 'Open the photo details in your gallery, or right click the file on a computer and look at its properties or info.' },
+      { q: 'Why is there less space than the label says?', a: 'The file system keeps some space for itself, and many computers count 1 GB as a slightly larger amount, so a 32 GB card can show as about 29.8 GB.' },
+      { q: 'How can I fit more photos?', a: 'Use HEIC on your phone, or make copies smaller with the Image Compressor before you move them.' },
+    ],
+  },
   'csv-to-pdf': {
     title: 'CSV to PDF Converter: Turn a Table Into a PDF',
     description: 'Convert a CSV file or pasted data into a clean table PDF. Header row repeats on every page, wide tables turn sideways. Free, and nothing is uploaded.',

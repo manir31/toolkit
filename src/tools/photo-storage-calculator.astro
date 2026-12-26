@@ -1,0 +1,68 @@
+---
+import { cardSizes, photoKinds } from '../data/photo-storage';
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Card or phone size
+      <select id="size" class="select" style="width: 100%">{cardSizes.map((s) => <option value={s} selected={s === 32}>{s >= 1000 ? `${s / 1000} TB` : `${s} GB`}</option>)}</select>
+    </label>
+    <label class="field">Kind of photo
+      <select id="kind" class="select" style="width: 100%">{photoKinds.map((k) => <option value={k.mb} selected={k.mb === 3.5}>{k.name}, about {k.mb} MB</option>)}<option value="own">My own size</option></select>
+    </label>
+    <label class="field" id="own-field" hidden>Size of one photo (MB)<input id="own" class="input" type="number" min="0.01" step="any" inputmode="decimal" value="4" /></label>
+    <label class="field">Space already used (GB)<input id="used" class="input" type="number" min="0" step="any" inputmode="decimal" value="0" /></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { photosThatFit, usableMb } from '../data/photo-storage';
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const status = $('status');
+  const fmt = (n: number, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d });
+
+  function render() {
+    const own = val('kind') === 'own';
+    $('own-field').hidden = !own;
+    const mb = Number(own ? val('own') : val('kind'));
+    const gb = Number(val('size'));
+    const used = Number(val('used'));
+    const box = $('results');
+    if (!(mb > 0) || !(used >= 0)) {
+      box.replaceChildren();
+      setStatus(status, 'error', 'Type a photo size above zero.');
+      return;
+    }
+    const left = Math.max(0, usableMb(gb) - used * 1000);
+    const count = photosThatFit(gb, mb, used);
+    if (!left) setStatus(status, 'error', 'That is more than the card can hold.');
+    else clearStatus(status);
+    const rows: [string, string, boolean?][] = [
+      [fmt(count), 'Photos that fit, about', true],
+      [`${fmt(left / 1000, 1)} GB`, 'Free space for photos'],
+      [fmt(count / 30), 'Photos a day for a month'],
+    ];
+    box.replaceChildren(
+      ...rows.map(([value, label, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }),
+    );
+  }
+
+  ['size', 'kind', 'own', 'used'].forEach((id) => $(id).addEventListener('input', render));
+  render();
+</script>

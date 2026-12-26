@@ -13,6 +13,8 @@ const picks: Record<string, string[]> = {
   'percentage-calculator': ['percentage-increase-calculator', 'percentage-decrease-calculator', 'discount-calculator', 'tip-calculator', 'grade-calculator', 'fraction-calculator'],
   'bmi-calculator': ['calorie-calculator', 'ideal-weight-calculator', 'body-fat-calculator', 'bmr-calculator', 'tdee-calculator', 'waist-to-hip-ratio-calculator'],
   'jpg-to-pdf': ['pdf-to-jpg', 'merge-pdf', 'compress-pdf', 'png-to-pdf', 'tiff-to-pdf', 'heic-to-pdf'],
+  'print-image-on-multiple-pages': ['image-splitter', 'image-resizer', 'jpg-to-pdf', 'image-compressor', 'image-converter', 'merge-pdf'],
+  'photo-storage-calculator': ['image-compressor', 'image-resizer', 'image-converter', 'exif-tool', 'zip-tool', 'social-image-sizes'],
   'csv-to-pdf': ['csv-to-html-table', 'csv-to-json', 'text-to-pdf', 'csv-cleaner', 'merge-pdf', 'compress-pdf'],
   'svg-to-pdf': ['svg-to-png', 'jpg-to-pdf', 'svg-optimizer', 'tiff-to-pdf', 'merge-pdf', 'compress-pdf'],
   'resize-image-512x512': ['resize-image-256x256', 'resize-image-1000x1000', 'make-square-image', 'image-to-ico', 'image-compressor', 'image-resizer'],

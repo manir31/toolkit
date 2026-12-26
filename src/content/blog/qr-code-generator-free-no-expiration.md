@@ -20,7 +20,7 @@ A **dynamic** QR code contains a link to the generator's server, which then send
 2. Type or paste your link or text.
 3. Pick a size. **Large (1024 px)** is best for print.
 4. Set **Error correction**. Use Medium for screens, and High if the code may get scuffed or carry a logo.
-5. Choose the code color and background. Keep strong contrast, dark on light, so phones can read it.
+5. Choose the code color and background. Keep strong contrast, dark on light, so phones can read it. See [which QR code colors work](/blog/can-qr-codes-be-different-colors/).
 6. Download the image.
 
 ## Print tips

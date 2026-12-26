@@ -697,6 +697,20 @@ const baseTools: Tool[] = [
     ],
   },
   {
+    slug: 'print-image-on-multiple-pages',
+    name: 'Print Image on Multiple Pages',
+    category: 'images',
+    description: 'Split a picture over many sheets to make a poster.',
+    icon: 'printer',
+    status: 'ready',
+    howTo: [
+      'Drop a picture onto the box.',
+      'Choose your paper and how many pages across, or type a poster width.',
+      'Check the sheets on the preview and download the PDF.',
+      'Print at 100% or Actual size, then trim, overlap and glue the sheets.',
+    ],
+  },
+  {
     slug: 'meme-maker',
     name: 'Meme Maker',
     category: 'images',
@@ -2356,6 +2370,19 @@ const baseTools: Tool[] = [
       "Type the distance of the trip.",
       "Type your fuel use and the price of fuel.",
       "Read the fuel you need and what it costs.",
+    ],
+  },
+  {
+    slug: 'photo-storage-calculator',
+    name: 'Photo Storage Calculator',
+    category: 'utilities',
+    description: 'See how many photos fit on a card or phone.',
+    icon: 'image',
+    status: 'ready',
+    howTo: [
+      'Choose the size of the card or phone.',
+      'Pick the kind of photo, or type the size of one of your own.',
+      'Read about how many photos fit.',
     ],
   },
   {
