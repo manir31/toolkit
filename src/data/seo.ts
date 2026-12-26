@@ -1055,6 +1055,52 @@ export const seo: Record<string, Seo> = {
       { q: 'How can I fit more photos?', a: 'Use HEIC on your phone, or make copies smaller with the Image Compressor before you move them.' },
     ],
   },
+  'print-multiple-photos-on-one-page': {
+    title: 'Print Multiple Photos on One Page, Free',
+    description: 'Put 2, 4, 6, 9 or more photos on one page, or print exact 4x6, 5x7 and wallet sizes. Get a PDF for Letter or A4. Free, and nothing is uploaded.',
+    about: [
+      'Drop your photos and choose how many go on each page. You get a PDF that prints the same way from Windows, a Mac or a phone. You can also pick an exact print size, and the tool fits as many as it can on your paper.',
+      '**Example.** Eight wallet photos of 2.5 x 3.5 inches fit on one Letter page with a small space between them. Set Copies of each photo to 8 to fill the page with one picture.',
+      '**Crop or keep.** Fill the box covers the whole space and trims the edges of the photo. Show the whole photo keeps everything and may leave white at the sides.',
+      '**Limits.** Up to 100 pages at a time. Each photo is saved at 300 pixels for each inch of its box. Print at 100% or Actual size, or the exact sizes will come out smaller.',
+    ],
+    faq: [
+      { q: 'How do I print 4 pictures on one page?', a: 'Drop four photos, choose 4 per page, download the PDF and print it.' },
+      { q: 'How many 4x6 photos fit on a Letter page?', a: 'Two. A Letter page also holds two 5x7 photos, four 3.5x5 photos or eight wallet photos with a small space between them.' },
+      { q: 'Can I print the same photo many times on one page?', a: 'Yes. Add the photo once and raise Copies of each photo.' },
+      { q: 'Are my photos uploaded?', a: 'No. The PDF is made in your browser.' },
+    ],
+  },
+  'inches-to-pixels-calculator': {
+    title: 'Inches to Pixels Calculator, Any PPI or DPI',
+    description: 'Convert inches to pixels or pixels to inches at 72, 96, 150, 300 or any PPI. See the size in cm and megapixels too. Free, no sign up.',
+    about: [
+      'Type a size in inches and pick how many pixels go in each inch. You get the size in pixels, in cm and in megapixels. Switch the direction to see how large a picture will print.',
+      '**Example.** 8 x 10 inches at 300 PPI is 2,400 x 3,000 pixels, or 7.2 megapixels. The same size at 96 PPI is only 768 x 960 pixels.',
+      '**Which number to use.** Choose 300 for photos and print, 150 for a large poster, and 96 for web pages. PPI and DPI mean the same thing here.',
+      '**Limits.** Pixels are rounded to whole numbers. A browser counts 96 pixels as one inch, but a real screen can be more or less than that.',
+    ],
+    faq: [
+      { q: 'How many pixels are in an inch?', a: 'It depends on the use. Web pages count 96, and a sharp photo print uses 300.' },
+      { q: 'How do I convert pixels to inches?', a: 'Divide the pixels by the PPI. 1,200 pixels at 300 PPI is 4 inches.' },
+      { q: 'What is 1920 x 1080 in inches?', a: 'It is 6.4 x 3.6 inches at 300 PPI, and 20 x 11.25 inches at 96 PPI.' },
+    ],
+  },
+  'image-size-checker': {
+    title: 'Image Size and DPI Checker, Free Online',
+    description: 'Check the pixels, DPI, print size, megapixels and file size of one or many pictures. Works on phones and computers, and nothing is uploaded.',
+    about: [
+      'Drop one or many pictures and read the width and height in pixels, the DPI saved in the file, the largest sharp print, the shape, the file size and the type.',
+      '**Example.** A 3,000 x 2,000 picture prints sharp at 10 x 6.7 inches, even if the DPI in the file says 72.',
+      '**DPI in file.** This is a note for printers that some programs save. If the file has none, the checker says Not set. It does not guess a number.',
+      '**Limits.** The sharp print size is based on 300 pixels for each inch. It shows the size only and does not change the picture.',
+    ],
+    faq: [
+      { q: 'How do I check the DPI of an image?', a: 'Drop the picture here and read the DPI in file column.' },
+      { q: 'Why does it say Not set?', a: 'The file has no DPI saved in it. This is common for screenshots and web pictures. Use the pixels to judge the print size.' },
+      { q: 'Does a higher DPI number make a picture sharper?', a: 'No. Only the pixels matter. Changing the number alone does not add detail.' },
+    ],
+  },
   'csv-to-pdf': {
     title: 'CSV to PDF Converter: Turn a Table Into a PDF',
     description: 'Convert a CSV file or pasted data into a clean table PDF. Header row repeats on every page, wide tables turn sideways. Free, and nothing is uploaded.',

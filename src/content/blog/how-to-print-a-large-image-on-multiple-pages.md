@@ -84,6 +84,8 @@ Make the PDF on this page, save it, and print it from your files app. If the pri
 
 **Why did my sheets come out smaller?** The printer shrank the page to fit. Print again with Actual size or 100%.
 
+**How do I put many small photos on one page?** See [how to print multiple pictures on one page](/blog/how-to-print-multiple-pictures-on-one-page/).
+
 **Can I print with no white border?** Most home printers leave a thin edge blank. Trim it off along the cut marks.
 
 **How many pages is a 24 x 36 inch poster?** On Letter paper it takes 15 sheets on their side, 3 across and 5 down. Standing up it takes 16. Both use 1/4 inch margins and overlap.

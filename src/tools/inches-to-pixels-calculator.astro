@@ -1,0 +1,80 @@
+---
+---
+
+<div class="split">
+  <div class="panel">
+    <label class="field">Convert
+      <select id="way" class="select" style="width: 100%"><option value="to">Inches to pixels</option><option value="from">Pixels to inches</option></select>
+    </label>
+    <label class="field"><span id="w-label">Width (inches)</span><input id="w" class="input" type="number" min="0" step="any" inputmode="decimal" value="1" /></label>
+    <label class="field"><span id="h-label">Height (inches)</span><input id="h" class="input" type="number" min="0" step="any" inputmode="decimal" value="1" /></label>
+    <label class="field">Pixels in each inch
+      <select id="ppi" class="select" style="width: 100%"><option value="96">96, web pages and Windows</option><option value="72">72, PDF and older design files</option><option value="150">150, large posters and drafts</option><option value="300" selected>300, photos and print</option><option value="600">600, fine line art</option><option value="own">My own number</option></select>
+    </label>
+    <label class="field" id="own-field" hidden>Your PPI or DPI<input id="own" class="input" type="number" min="1" step="any" inputmode="decimal" value="200" /></label>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+  <div class="panel">
+    <div class="stat-grid two" id="results" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+  import { setStatus, clearStatus } from '../scripts/tool-utils';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const status = $('status');
+  const fmt = (n: number, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d });
+
+  function render() {
+    const toPixels = val('way') === 'to';
+    const own = val('ppi') === 'own';
+    $('own-field').hidden = !own;
+    $('w-label').textContent = `Width (${toPixels ? 'inches' : 'pixels'})`;
+    $('h-label').textContent = `Height (${toPixels ? 'inches' : 'pixels'})`;
+    const w = Number(val('w'));
+    const h = Number(val('h'));
+    const ppi = Number(own ? val('own') : val('ppi'));
+    const box = $('results');
+    if (!(w > 0) || !(h > 0) || !(ppi > 0)) {
+      box.replaceChildren();
+      setStatus(status, 'error', 'Type numbers above zero.');
+      return;
+    }
+    clearStatus(status);
+    const px: [number, number] = toPixels ? [Math.round(w * ppi), Math.round(h * ppi)] : [w, h];
+    const inch: [number, number] = toPixels ? [w, h] : [w / ppi, h / ppi];
+    const rows: [string, string, boolean?][] = [
+      toPixels ? [`${fmt(px[0])} x ${fmt(px[1])}`, 'Pixels', true] : [`${fmt(inch[0], 2)} x ${fmt(inch[1], 2)}`, 'Inches', true],
+      [`${fmt(inch[0] * 2.54, 2)} x ${fmt(inch[1] * 2.54, 2)}`, 'Size in cm'],
+      [`${fmt((px[0] * px[1]) / 1e6, 2)} MP`, 'Megapixels'],
+    ];
+    box.replaceChildren(
+      ...rows.map(([value, label, wide]) => {
+        const d = document.createElement('div');
+        d.className = 'stat' + (wide ? ' wide-stat' : '');
+        const b = document.createElement('b');
+        b.textContent = value;
+        const s = document.createElement('span');
+        s.textContent = label;
+        d.append(b, s);
+        return d;
+      }),
+    );
+  }
+
+  // Switching direction keeps the same real size, so the numbers are converted.
+  $('way').addEventListener('change', () => {
+    const ppi = Number(val('ppi') === 'own' ? val('own') : val('ppi'));
+    const toPixels = val('way') === 'to';
+    if (ppi > 0)
+      for (const id of ['w', 'h']) {
+        const n = Number(val(id));
+        if (n > 0) $<HTMLInputElement>(id).value = String(toPixels ? Math.round((n / ppi) * 1000) / 1000 : Math.round(n * ppi));
+      }
+    render();
+  });
+  ['w', 'h', 'ppi', 'own'].forEach((id) => $(id).addEventListener('input', render));
+  render();
+</script>
