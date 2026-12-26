@@ -3,6 +3,7 @@ title: "How many words is a 2, 3, 5 or 10 minute speech?"
 description: "A table of words for speeches from 1 to 30 minutes at three speaking speeds, plus how to time your own script."
 date: 2026-12-26
 tool: reading-time-calculator
+showTool: true
 image: "/blog/how-many-words-in-a-5-minute-speech.svg"
 tags: ["speech", "word count", "presentations"]
 ---
@@ -52,7 +53,7 @@ If you are not sure, choose steady. Many people speed up when they are nervous, 
 
 ## Time your own script
 
-1. Open the [Reading Time Calculator](/tools/reading-time-calculator/).
+1. Go to the [Reading Time Calculator](/tools/reading-time-calculator/) at the top of this page.
 2. Paste your script.
 3. Look at **Reading aloud** for a quick pace and **Slow speech** for a slow one. Most talks land between the two.
 

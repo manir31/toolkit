@@ -1461,3 +1461,17 @@ html[data-focus="on"] .app-shell { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 600px) { .post-body th, .post-body td { padding: 8px 6px; } }
 .post-body p + p, .post-body ul + p, .post-body ol + p { margin-top: var(--space-4); }
 .post-body p + ul, .post-body p + ol { margin-top: var(--space-3); }
+/* A working tool at the top of a blog post (ArticleTool.astro) */
+.article-tool { margin-top: var(--space-5); }
+.article-tool-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.article-tool-head h2 { font-size: var(--text-h4); font-weight: 800; }
+.article-tool-head a { text-decoration: underline; text-underline-offset: 3px; }
+.article-tool .workspace { margin-top: var(--space-3); padding: var(--space-4); }
+/* Compact inside a post, so the answer below stays close. The full page has the side cards. */
+.article-tool .workspace .textarea { min-height: 150px; height: 170px; }
+.article-tool .hl { min-height: 0; }
+@media (min-width: 900px) { .article-tool .wb-kpi { flex-basis: 80px; padding-inline: 10px; } }
+.article-tool .wb-rail { display: none; }
+.article-tool .wb-main.with-rail { grid-template-columns: minmax(0, 1fr); }
+.article-tool .wb-kpis { position: static; }
+.article-tool .status:empty { display: none; }

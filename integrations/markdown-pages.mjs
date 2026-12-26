@@ -28,7 +28,7 @@ export function toMarkdown(html, td, urlPath) {
   const root = parse(html);
   const main = root.querySelector('main');
   if (!main) return null;
-  for (const el of main.querySelectorAll('[hidden], .sr-only, nav.breadcrumb, .support-popup, dialog')) el.remove();
+  for (const el of main.querySelectorAll('[hidden], .sr-only, .article-tool .workspace, nav.breadcrumb, .support-popup, dialog')) el.remove();
   const title = (root.querySelector('title')?.text || '').trim();
   const description = root.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() || '';
   const canonical = root.querySelector('link[rel="canonical"]')?.getAttribute('href') || `${SITE}${urlPath}`;

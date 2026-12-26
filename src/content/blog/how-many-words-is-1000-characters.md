@@ -3,6 +3,7 @@ title: "How many words is 1000, 2000 or 5000 characters?"
 description: "A full table from 100 to 10,000 characters, the simple rule behind it, and how to check the exact number for your own text."
 date: 2026-12-26
 tool: character-counter
+showTool: true
 image: "/blog/how-many-words-is-1000-characters.svg"
 tags: ["word count", "characters", "writing"]
 ---
@@ -76,7 +77,7 @@ Some forms count characters without spaces. In that case, divide by 5 instead of
 
 An average is good for planning. When you have a strict limit, count the real text.
 
-1. Open the [Character Counter](/tools/character-counter/).
+1. Go to the [Character Counter](/tools/character-counter/) at the top of this page.
 2. Paste your text.
 3. Read the total with spaces and without spaces.
 

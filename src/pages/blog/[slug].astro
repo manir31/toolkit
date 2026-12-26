@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Breadcrumb from '../../components/Breadcrumb.astro';
+import ArticleTool from '../../components/ArticleTool.astro';
 import { tools } from '../../data/tools';
 
 export async function getStaticPaths() {
@@ -33,7 +34,8 @@ const ld = {
       <h1>{post.data.title}</h1>
       <p class="lede">{post.data.description}</p>
     </header>
-    {post.data.image && <img class="post-hero" src={post.data.image} alt="" width="1200" height="630" decoding="async" />}
+    {tool && post.data.showTool && <ArticleTool tool={tool} />}
+    {post.data.image && !post.data.showTool && <img class="post-hero" src={post.data.image} alt="" width="1200" height="630" decoding="async" />}
     <div class="prose-page post-body"><Content /></div>
     {
       tool && (

@@ -3,6 +3,7 @@ title: "How many pages is 600, 1000 or 2000 words?"
 description: "A table from 200 to 10,000 words for single and double spacing, and what we found when we measured real pages in Times New Roman and Arial."
 date: 2026-12-26
 tool: word-counter
+showTool: true
 image: "/blog/how-many-pages-is-1000-words.svg"
 tags: ["word count", "essays", "pages"]
 ---
@@ -84,7 +85,7 @@ Follow the format in the brief first, then fill the pages. If it gives no format
 
 ## Count your words
 
-1. Open the [Word Counter](/tools/word-counter/).
+1. Go to the [Word Counter](/tools/word-counter/) at the top of this page.
 2. Paste your text.
 3. Read the number of words, then find it in the table above.
 

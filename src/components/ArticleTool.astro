@@ -1,0 +1,24 @@
+---
+// Shows a working tool inside a blog post. It is the same component the tool page uses, not a copy.
+import type { Tool } from '../data/tools';
+import FormatConverter from './FormatConverter.astro';
+import ResizePreset from './ResizePreset.astro';
+
+interface Props { tool: Tool }
+const { tool } = Astro.props;
+const modules = import.meta.glob('../tools/*.astro', { eager: true }) as Record<string, any>;
+const ToolUI = tool.convert ? FormatConverter : tool.preset ? ResizePreset : modules[`../tools/${tool.ui ?? tool.slug}.astro`].default;
+---
+
+<section class="article-tool" aria-labelledby="article-tool-title">
+  <div class="article-tool-head">
+    <h2 id="article-tool-title">{tool.name}</h2>
+    <a href={`/tools/${tool.slug}/`}>Open full page</a>
+  </div>
+  {/* Masked for the same reason as tool pages: people type private text here. */}
+  <div class="workspace" data-clarity-mask="true">
+    <ToolUI convert={tool.convert} preset={tool.preset} />
+  </div>
+  <p class="sr-only" id="tool-live" role="status" aria-live="polite"></p>
+</section>
+<script>import '../scripts/tool-page';</script>

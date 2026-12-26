@@ -3,6 +3,7 @@ title: "A4 and Letter size in pixels"
 description: "A4 is 2,480 x 3,508 pixels at 300 PPI and Letter is 2,550 x 3,300. See every size for screen and print, and how to resize a picture to fit."
 date: 2026-12-26
 tool: image-resizer
+showTool: true
 image: "/blog/a4-and-letter-size-in-pixels.svg"
 tags: ["image size", "paper size", "print"]
 ---
@@ -62,7 +63,7 @@ If your size is in millimetres, divide by 25.4 first. A4 is 210 x 297 mm, so 210
 
 ## Resize a picture to A4 or Letter
 
-1. Open the [Image Resizer](/tools/image-resizer/) and add your picture.
+1. Go to the [Image Resizer](/tools/image-resizer/) at the top of this page and add your picture.
 2. Unlock the shape, then type the width and height from the table.
 3. Choose **Fill and crop** to cover the whole page, or **Fit inside** to keep the whole picture.
 4. If your picture is smaller than the page, tick **Allow making pictures bigger**.
