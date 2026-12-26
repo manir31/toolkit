@@ -3,6 +3,7 @@ title: "How to merge two PDF files into one"
 description: "Join PDFs in the order you want and download a single file. It runs in your browser."
 date: 2026-12-05
 tool: merge-pdf
+showTool: true
 image: "/blog/how-to-merge-2-pdf-files-into-one.svg"
 tags: ["merge pdf", "combine pdf"]
 ---
@@ -11,7 +12,7 @@ Sending three separate PDFs is untidy. One file is easier to read, store and att
 
 ## Steps
 
-1. Open [Merge PDF](/tools/merge-pdf/).
+1. Go to [Merge PDF](#article-tool-title) at the top of this page.
 2. Drop in your PDF files, or tap the box to choose them. You can pick several at once.
 3. Put them in the order you want. The first file in the list comes first in the result.
 4. Press the merge button and download your new PDF.

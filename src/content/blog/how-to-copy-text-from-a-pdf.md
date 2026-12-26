@@ -3,6 +3,7 @@ title: "How to copy text from a PDF (and what to do when you cannot)"
 description: "Copy all the text from a PDF at once, or save it as a text file. See why some PDFs will not let you select text, and what a scanned PDF needs."
 date: 2026-12-23
 tool: pdf-to-text
+showTool: true
 image: "/blog/how-to-copy-text-from-a-pdf.svg"
 tags: ["pdf to text", "copy text from pdf", "pdf"]
 ---
@@ -11,7 +12,7 @@ Most PDFs hold real text, so you can copy it. Selecting a few lines in a PDF vie
 
 ## Copy all the text with Pebblebox
 
-1. Open [PDF to Text](/tools/pdf-to-text/).
+1. Go to [PDF to Text](#article-tool-title) at the top of this page.
 2. Drop your PDF onto the box. The pages are read on your device, and nothing is uploaded.
 3. The text of every page appears in a box. Fix anything you like.
 4. Press **Copy text** to paste it somewhere, or **Download .txt** to save it as a text file.

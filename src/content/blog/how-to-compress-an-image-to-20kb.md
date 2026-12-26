@@ -3,6 +3,7 @@ title: "How to compress an image to 20 KB"
 description: "Get a picture down to 20 KB or 50 KB for a form upload, in your browser, without sending it anywhere."
 date: 2026-12-05
 tool: image-compressor
+showTool: true
 image: "/blog/how-to-compress-an-image-to-20kb.svg"
 tags: ["image compressor", "compress image", "20kb"]
 ---
@@ -15,7 +16,7 @@ A modern phone photo is 4000 pixels wide or more. A form field that accepts 20 K
 
 ## Steps
 
-1. Open the [Image Compressor](/tools/image-compressor/) and drop your picture onto the box.
+1. Go to the [Image Compressor](#article-tool-title) at the top of this page and drop your picture onto the box.
 2. Choose **JPG** if the form says JPG or JPEG. Choose **WebP** only if the form accepts it, because it gives the smallest file.
 3. Set the largest width to **800 px** first. For a passport style photo or a signature, **400 px** is often enough, so pick the smallest option that still looks clear.
 4. Lower the quality slider until the size shown drops below your limit. Quality between 50 and 70 looks fine on screen.

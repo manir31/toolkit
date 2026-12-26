@@ -3,6 +3,7 @@ title: "How to turn a screenshot into a PDF (phone or computer, free)"
 description: "Save one or many screenshots as a PDF on an iPhone, Android phone, Windows or Mac. Put them in order and download one file, with nothing uploaded."
 date: 2026-12-23
 tool: jpg-to-pdf
+showTool: true
 image: "/blog/how-to-turn-a-screenshot-into-a-pdf.svg"
 tags: ["screenshot to pdf", "png to pdf", "pdf"]
 ---
@@ -12,7 +13,7 @@ A screenshot is a picture, usually a PNG. Sometimes you need it as a PDF instead
 ## Steps
 
 1. Take your screenshots as usual.
-2. Open [JPG to PDF](/tools/jpg-to-pdf/). It takes PNG screenshots as well as JPG photos.
+2. Go to [JPG to PDF](#article-tool-title) at the top of this page. It takes PNG screenshots as well as JPG photos.
 3. Drop the screenshots onto the box, or tap it and pick them from your gallery or screenshots folder.
 4. Drag the pages into the order you want. Each screenshot is one page.
 5. Choose a page size. **Same as the picture** gives each page the exact shape of the screenshot, which is best for phone screens. **A4** or **US Letter** suits printing.

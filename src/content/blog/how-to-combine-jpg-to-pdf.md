@@ -4,6 +4,7 @@ description: "Combine several JPG photos or pictures into one PDF in the order y
 updated: 2026-12-22
 date: 2026-12-05
 tool: jpg-to-pdf
+showTool: true
 image: "/blog/how-to-combine-jpg-to-pdf.svg"
 tags: ["jpg to pdf", "combine images", "pdf"]
 ---
@@ -12,7 +13,7 @@ You have a few photos of a form, a receipt or notes, and you need to send them a
 
 ## Steps
 
-1. Open [JPG to PDF](/tools/jpg-to-pdf/).
+1. Go to [JPG to PDF](#article-tool-title) at the top of this page.
 2. Drop all your pictures onto the box, or tap it to choose them from your phone or computer.
 3. Check the order. Each picture becomes one page, in the order shown. Rearrange them if something is out of place.
 4. Pick a page size. **US Letter** suits most print jobs, and **Same as the picture** keeps each page the shape of its photo.
