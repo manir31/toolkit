@@ -32,6 +32,10 @@ Ask your teacher or read the brief for the rules. Many courses count the main te
 * Explain why a point matters, not only what it is.
 * Write a stronger introduction and conclusion.
 
+## How many pages will it be?
+
+With double spacing, 1,000 words is about 4 pages. See [how many pages your words fill](/blog/how-many-pages-is-1000-words/) for other lengths and fonts.
+
 ## A good target
 
 Aim to land within 5 percent of the limit. For a 1000 word essay, that means roughly 950 to 1050 words, unless your instructions say otherwise.
