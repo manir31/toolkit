@@ -1,0 +1,243 @@
+---
+import Icon from '../components/Icon.astro';
+---
+
+<div class="dropzone" id="zone">
+  <input type="file" id="file" class="dz-input" accept="image/*,.heic,.heif" multiple aria-label="Choose photos" />
+  <Icon name="image-up" size={32} />
+  <b>Drop photos here or tap to choose</b>
+  <span class="muted">Get a PDF with several photos on each page. Nothing is uploaded.</span>
+</div>
+
+<div id="work" hidden>
+  <ul class="file-list" id="items"></ul>
+  <div class="field-grid">
+    <label class="field">Photos on a page
+      <select id="layout" class="select">
+        <optgroup label="Share the page"><option value="n2">2 per page</option><option value="n4" selected>4 per page</option><option value="n6">6 per page</option><option value="n9">9 per page</option><option value="n12">12 per page</option><option value="n20">20 per page</option></optgroup>
+        <optgroup label="Exact print size"><option value="5x7">5 x 7 in</option><option value="4x6">4 x 6 in</option><option value="3.5x5">3.5 x 5 in</option><option value="2.5x3.5">Wallet, 2.5 x 3.5 in</option><option value="2x2">2 x 2 in</option></optgroup>
+      </select>
+    </label>
+    <label class="field">Paper
+      <select id="paper" class="select"><option value="8.5x11">Letter (8.5 x 11 in)</option><option value="8.26772x11.69291">A4</option><option value="4x6">Photo paper 4 x 6 in</option><option value="5x7">Photo paper 5 x 7 in</option></select>
+    </label>
+    <label class="field">Each photo
+      <select id="fit" class="select"><option value="fill">Fill the box, crop the edges</option><option value="whole">Show the whole photo</option></select>
+    </label>
+    <label class="field">Space between
+      <select id="gap" class="select"><option value="0">None</option><option value="0.125" selected>1/8 inch (3 mm)</option><option value="0.25">1/4 inch (6 mm)</option></select>
+    </label>
+    <label class="field">Copies of each photo
+      <input id="copies" class="input" type="number" min="1" max="50" step="1" value="1" inputmode="numeric" />
+    </label>
+  </div>
+  <label class="field check"><input id="turn" type="checkbox" checked /> Turn photos sideways when that fits better</label>
+  <label class="field check"><input id="lines" type="checkbox" /> Thin cut lines around each photo</label>
+  <div class="stage"><canvas id="preview" role="img" aria-label="Preview of the first page"></canvas></div>
+  <p class="muted" id="info" aria-live="polite"></p>
+  <div class="controls">
+    <button type="button" class="btn" id="save"><Icon name="download" size={16} />Download PDF</button>
+    <button type="button" class="btn btn-ghost" id="clear"><Icon name="trash-2" size={16} />Start over</button>
+  </div>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  import { loadImage, canvasToBlob, type Loaded } from '../scripts/image-utils';
+  import { setupDropzone, downloadBlob, setStatus, clearStatus, nextFrame } from '../scripts/tool-utils';
+  import { sheetForCount, sheetForSize, type Sheet } from '../data/photo-layout';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const val = (id: string) => $<HTMLInputElement | HTMLSelectElement>(id).value;
+  const checked = (id: string) => $<HTMLInputElement>(id).checked;
+  const status = $('status');
+  const MAX_PAGES = 100;
+  const PRINT_PPI = 300;
+  type Photo = { name: string; img: Loaded };
+  let photos: Photo[] = [];
+
+  const pair = (s: string) => s.split('x').map(Number) as [number, number];
+
+  function sheet(): Sheet | null {
+    const layout = val('layout');
+    const gap = Number(val('gap'));
+    if (layout[0] !== 'n') return sheetForSize(pair(val('paper')), pair(layout), gap);
+    // The middle photo shape decides which way the paper goes.
+    const shapes = photos.map((p) => p.img.width / p.img.height).sort((a, b) => a - b);
+    return sheetForCount(pair(val('paper')), Number(layout.slice(1)), gap, shapes[Math.floor(shapes.length / 2)]);
+  }
+
+  /** Every copy in print order. */
+  const queue = () => photos.flatMap((p) => Array<Photo>(Math.min(50, Math.max(1, Math.round(Number(val('copies')) || 1)))).fill(p));
+
+  /** Draws one photo into a box of w by h pixels, cropped or whole, turned if that suits the box. */
+  function paint(ctx: CanvasRenderingContext2D, img: Loaded, x: number, y: number, w: number, h: number) {
+    const turned = checked('turn') && w !== h && img.width !== img.height && w > h !== img.width > img.height;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.translate(x + w / 2, y + h / 2);
+    if (turned) ctx.rotate(Math.PI / 2);
+    const [bw, bh] = turned ? [h, w] : [w, h];
+    const k = (val('fit') === 'fill' ? Math.max : Math.min)(bw / img.width, bh / img.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img.source, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
+    ctx.restore();
+  }
+
+  function draw() {
+    if (!photos.length) return;
+    const s = sheet();
+    const save = $<HTMLButtonElement>('save');
+    save.disabled = true;
+    if (!s) {
+      setStatus(status, 'error', 'That print size does not fit on this paper. Choose larger paper or a smaller print.');
+      $('info').textContent = '';
+      return;
+    }
+    const all = queue();
+    const each = s.cols * s.rows;
+    const pages = Math.ceil(all.length / each);
+    const k = Math.min(520 / s.pw, 520 / s.ph);
+    const canvas = $<HTMLCanvasElement>('preview');
+    canvas.width = Math.round(s.pw * k);
+    canvas.height = Math.round(s.ph * k);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < each; i++) {
+      const x = (s.x0 + (i % s.cols) * (s.cw + s.gap)) * k;
+      const y = (s.y0 + Math.floor(i / s.cols) * (s.ch + s.gap)) * k;
+      if (all[i]) paint(ctx, all[i].img, x, y, s.cw * k, s.ch * k);
+      if (!all[i] || checked('lines')) {
+        ctx.strokeStyle = all[i] ? '#8a8a8a' : '#d0d0d0';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, s.cw * k, s.ch * k);
+      }
+    }
+    const size = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    $('info').textContent = `${each} photos fit on a page, each ${size(s.cw)} x ${size(s.ch)} in. ${all.length} ${all.length === 1 ? 'photo' : 'photos'} on ${pages} ${pages === 1 ? 'page' : 'pages'}.${pages > 1 ? ' The preview shows page 1.' : ''}`;
+    if (pages > MAX_PAGES) {
+      setStatus(status, 'error', `That makes ${pages} pages. The limit is ${MAX_PAGES}.`);
+      return;
+    }
+    clearStatus(status);
+    save.disabled = false;
+  }
+
+  function renderList() {
+    $('items').replaceChildren(
+      ...photos.map((p, i) => {
+        const li = document.createElement('li');
+        li.className = 'file-row';
+        const b = document.createElement('b');
+        b.textContent = `${i + 1}. ${p.name}`;
+        const up = document.createElement('button');
+        up.type = 'button';
+        up.className = 'btn btn-ghost btn-sm';
+        up.textContent = 'Move up';
+        up.disabled = i === 0;
+        up.setAttribute('aria-label', `Move up ${p.name}`);
+        up.addEventListener('click', () => {
+          [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]];
+          renderList();
+        });
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'btn btn-ghost btn-sm';
+        rm.textContent = 'Remove';
+        rm.setAttribute('aria-label', `Remove ${p.name}`);
+        rm.addEventListener('click', () => {
+          p.img.close();
+          photos.splice(i, 1);
+          renderList();
+        });
+        li.append(b, up, rm);
+        return li;
+      }),
+    );
+    $('work').hidden = !photos.length;
+    draw();
+  }
+
+  ['layout', 'paper', 'fit', 'gap', 'turn', 'lines'].forEach((id) => $(id).addEventListener('change', draw));
+  $('copies').addEventListener('input', draw);
+
+  setupDropzone(
+    $('zone'),
+    async (files) => {
+      let failed = 0;
+      for (let i = 0; i < files.length; i++) {
+        setStatus(status, 'info', `Opening photo ${i + 1} of ${files.length}...`);
+        await nextFrame();
+        try {
+          photos.push({ name: files[i].name, img: await loadImage(files[i]) });
+        } catch {
+          failed++;
+        }
+      }
+      clearStatus(status);
+      renderList();
+      if (failed) setStatus(status, 'info', `${failed} ${failed === 1 ? 'file' : 'files'} could not be read.`);
+    },
+    (f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name),
+  );
+
+  $('clear').addEventListener('click', () => {
+    photos.forEach((p) => p.img.close());
+    photos = [];
+    clearStatus(status);
+    renderList();
+  });
+
+  $('save').addEventListener('click', async () => {
+    const s = sheet();
+    if (!s) return;
+    const button = $<HTMLButtonElement>('save');
+    button.disabled = true;
+    try {
+      const { PDFDocument, rgb } = await import('pdf-lib');
+      const doc = await PDFDocument.create();
+      doc.setTitle('Photos to print');
+      const all = queue();
+      const each = s.cols * s.rows;
+      const done = new Map<Photo, Awaited<ReturnType<typeof doc.embedJpg>>>();
+      let page = doc.addPage([s.pw * 72, s.ph * 72]);
+      for (let i = 0; i < all.length; i++) {
+        if (i && i % each === 0) page = doc.addPage([s.pw * 72, s.ph * 72]);
+        let pic = done.get(all[i]);
+        if (!pic) {
+          setStatus(status, 'info', `Adding photo ${done.size + 1} of ${photos.length}...`);
+          await nextFrame();
+          const c = document.createElement('canvas');
+          c.width = Math.round(s.cw * PRINT_PPI);
+          c.height = Math.round(s.ch * PRINT_PPI);
+          const ctx = c.getContext('2d')!;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          paint(ctx, all[i].img, 0, 0, c.width, c.height);
+          const blob = await canvasToBlob(c, 'image/jpeg', 0.93);
+          if (!blob) throw new Error('This browser could not prepare the photos.');
+          pic = await doc.embedJpg(await blob.arrayBuffer());
+          done.set(all[i], pic);
+        }
+        const slot = i % each;
+        const box = {
+          x: (s.x0 + (slot % s.cols) * (s.cw + s.gap)) * 72,
+          y: (s.ph - s.y0 - Math.floor(slot / s.cols) * (s.ch + s.gap) - s.ch) * 72,
+          width: s.cw * 72,
+          height: s.ch * 72,
+        };
+        page.drawImage(pic, box);
+        if (checked('lines')) page.drawRectangle({ ...box, borderColor: rgb(0.55, 0.55, 0.55), borderWidth: 0.5 });
+      }
+      downloadBlob('photos-to-print.pdf', new Blob([(await doc.save()) as BlobPart], { type: 'application/pdf' }));
+      const n = doc.getPageCount();
+      setStatus(status, 'success', `${n} ${n === 1 ? 'page' : 'pages'} saved. Print the PDF at 100% or Actual size.`);
+    } catch (e) {
+      setStatus(status, 'error', (e as Error).message || 'The PDF could not be made.');
+    }
+    button.disabled = false;
+  });
+</script>

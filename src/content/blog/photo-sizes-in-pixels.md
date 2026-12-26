@@ -10,7 +10,7 @@ tags: ["image size", "photo", "print"]
 
 **A 5x7 photo is 1,500 x 2,100 pixels at 300 PPI, the usual sharpness for a photo print.** A 4x6 is 1,200 x 1,800, an 8x10 is 2,400 x 3,000, a 4x4 is 1,200 x 1,200 and a wallet photo is 750 x 1,050 pixels.
 
-To find any size, multiply the inches by 300. PPI means pixels per inch.
+To find any size, multiply the inches by 300. PPI means [pixels per inch](/blog/how-many-pixels-in-an-inch/).
 
 ## Photo sizes in pixels, inches and cm
 
