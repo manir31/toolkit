@@ -4,7 +4,7 @@ import { readyTools, type Tool } from './tools';
 
 /** Hand picked neighbours for the main tools. */
 const picks: Record<string, string[]> = {
-  'word-counter': ['character-counter', 'readability-score-checker', 'keyword-density-checker', 'reading-time-calculator', 'case-converter', 'duplicate-word-finder'],
+  'word-counter': ['character-counter', 'readability-score-checker', 'keyword-density-checker', 'reading-time-calculator', 'syllable-counter', 'paragraph-counter'],
   'character-counter': ['word-counter', 'social-media-character-limits', 'social-post-counter', 'sentence-counter', 'case-converter', 'remove-extra-spaces'],
   'case-converter': ['title-case-converter', 'sentence-case-converter', 'word-counter', 'character-counter', 'remove-extra-spaces', 'slug-generator'],
   'qr-code-generator': ['wifi-qr-code-generator', 'vcard-qr-code-generator', 'url-qr-code-generator', 'barcode-generator', 'qr-menu-maker', 'image-resizer'],
@@ -34,7 +34,7 @@ const picks: Record<string, string[]> = {
   'image-cropper': ['image-resizer', 'circle-crop', 'image-compressor', 'image-rotate-flip', 'photo-editor', 'remove-background'],
   'favicon-generator': ['text-to-favicon-generator', 'image-to-ico', 'app-icon-generator', 'svg-to-png', 'meta-tag-generator', 'image-resizer'],
   'unit-converter': ['length-converter', 'weight-converter', 'temperature-converter', 'volume-converter', 'area-converter', 'speed-converter'],
-  'loan-calculator': ['mortgage-calculator', 'car-loan-calculator', 'student-loan-calculator', 'amortization-schedule', 'compound-interest-calculator', 'debt-to-income-calculator'],
+  'loan-calculator': ['mortgage-calculator', 'car-loan-calculator', 'credit-utilization-calculator', 'amortization-schedule', 'compound-interest-calculator', 'debt-to-income-calculator'],
   'compound-interest-calculator': ['simple-interest-calculator', 'savings-goal-calculator', 'retirement-calculator', 'inflation-calculator', 'rule-of-72-calculator', 'loan-calculator'],
   'invoice-generator': ['vat-gst-calculator', 'sales-tax-calculator', 'timesheet-calculator', 'number-to-words', 'expense-tracker', 'business-card-maker'],
   base64: ['image-to-base64', 'url-encoder-decoder', 'base32-encoder', 'jwt-decoder', 'text-to-binary', 'json-formatter'],
@@ -68,6 +68,12 @@ for (const row of families) {
     picks[slug] ??= [...row.slice(i + 1), ...row.slice(0, i)].slice(0, 6);
   });
 }
+
+// Links added for pages that already rank near page one. They sit below `leads`, so they do not change how other pages are ranked.
+picks['readability-score-checker'] = ['syllable-counter', 'word-counter', 'sentence-counter', 'paragraph-counter', 'keyword-density-checker', 'reading-time-calculator'];
+picks['debt-to-income-calculator'] = ['credit-utilization-calculator', 'credit-card-payoff-calculator', 'loan-calculator', 'budget-planner', 'net-worth-calculator', 'compound-interest-calculator'];
+picks['text-to-hex'] = ['hex-to-text-converter']; // Hex decoder and Hex encoder use this list too.
+picks['age-calculator'] = picks['age-calculator'].map((s) => (s === 'love-calculator' ? 'baby-age-calculator' : s));
 
 const bySlug = new Map(readyTools.map((t) => [t.slug, t]));
 for (const [slug, list] of Object.entries(picks)) {
